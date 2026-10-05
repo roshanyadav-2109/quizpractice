@@ -740,9 +740,11 @@ export function ExamRunner(props: ExamRunnerProps) {
             /></div> : null}
           </div>
 
+          {/* An OPPE paper moves between questions from its list on the left, as the OPPE screen does. */}
           {/* The CBT action bar, pinned under the question. We save as you go,
               so "Save & Next" advances — but the label is what students' hands
               expect. */}
+          {oppeList ? null : (
           <div className="shrink-0 border-t border-rule bg-surface px-3 py-3 sm:px-5">
             <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-2">
               <ReportButton questionId={question.id} isSignedIn={isSignedIn} />
@@ -802,6 +804,7 @@ export function ExamRunner(props: ExamRunnerProps) {
               </div>
             </div>
           </div>
+          )}
         </main>
 
         {/* The palette pane, from `lg` up: on the left for an OPPE paper, as on the OPPE screen. */}
