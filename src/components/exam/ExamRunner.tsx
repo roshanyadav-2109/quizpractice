@@ -101,6 +101,9 @@ interface GradeResponse {
   results: QuestionResult[]
 }
 
+/** On the OPPE exam, Final Submit opens after 1 hr 30 min. */
+const OPPE_SUBMIT_AFTER_SECONDS = 90 * 60
+
 const TYPE_LABEL: Record<QuestionWithOptions['type'], string> = {
   mcq: 'Single correct',
   msq: 'Multiple correct',
@@ -160,6 +163,17 @@ export function ExamRunner(props: ExamRunnerProps) {
   // Learning mode keeps the key back until asked: the questions checked so far.
   const [checked, setChecked] = useState<Set<string>>(() => new Set())
   const elapsedRef = useRef(0)
+  // An OPPE paper in an exam, as on the OPPE exam: it can be submitted once 1 hr 30 min have gone
+  // (or its time is up), not before. Checked every few seconds against the clock, and the screen
+  // only redraws when the minutes left change.
+  const oppeExam = !learning && questions.length > 0 && questions.every((q) => q.type === 'programming' && props.codeSpecs?.[q.id])
+  const unlockAfter = Math.min(OPPE_SUBMIT_AFTER_SECONDS, meta.durationMinutes ? meta.durationMinutes * 60 : Infinity)
+  const [submitWait, setSubmitWait] = useState(oppeExam ? Math.ceil(unlockAfter / 60) : 0)
+  useEffect(() => {
+    if (!oppeExam) return
+    const timer = window.setInterval(() => setSubmitWait(Math.max(0, Math.ceil((unlockAfter - elapsedRef.current) / 60))), 5000)
+    return () => window.clearInterval(timer)
+  }, [oppeExam, unlockAfter])
   const scroller = useRef<HTMLDivElement>(null)
   const questionPane = useRef<HTMLDivElement>(null)
   const questionColumn = useRef<HTMLDivElement>(null)
@@ -501,10 +515,10 @@ export function ExamRunner(props: ExamRunnerProps) {
             <button
               type="button"
               onClick={() => submitDialog.current?.showModal()}
-              disabled={submitting}
+              disabled={submitting || submitWait > 0}
               className={buttonClass('primary', 'lg', 'w-full')}
             >
-              Submit paper
+              {submitWait > 0 ? `Submit opens in ${submitWait} min` : 'Submit paper'}
             </button>
           </div>
         )
@@ -904,7 +918,7 @@ export function ExamRunner(props: ExamRunnerProps) {
           <button type="button" onClick={() => submitDialog.current?.close()} className={buttonClass('outline', 'md')}>
             Keep going
           </button>
-          <button type="button" onClick={submit} disabled={submitting} className={buttonClass('primary', 'md')}>
+          <button type="button" onClick={submit} disabled={submitting || submitWait > 0} className={buttonClass('primary', 'md')}>
             {submitting ? 'Marking…' : 'Submit paper'}
           </button>
         </div>
