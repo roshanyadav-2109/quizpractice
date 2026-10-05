@@ -5,6 +5,7 @@
  *   npx tsx scripts/oppe/import-oppe.mts <oppe-pyqs.json>            # check only
  *   npx tsx scripts/oppe/import-oppe.mts <oppe-pyqs.json> --commit   # write
  *   npx tsx scripts/oppe/import-oppe.mts <oppe-pyqs.json> --dump=out.json   # also write what it built
+ *   npx tsx scripts/oppe/import-oppe.mts <oppe-pyqs.json> --commit --only=dbms-6-apr-2025   # one paper
  *
  * Python papers are filed under OPPE 1 and DBMS papers under OPPE 2; a paper can be refiled
  * from its admin page. Papers are written as drafts: nothing shows until one is published.
@@ -288,7 +289,9 @@ await insert('code_databases?on_conflict=key', databases).catch(async () => {
   for (const d of databases) await rest(`code_databases?key=eq.${d.key}`, { method: 'PATCH', body: JSON.stringify(d) })
 })
 
+const only = flags.find((f) => f.startsWith('--only='))?.slice('--only='.length)
 for (const { paper, tests } of built) {
+  if (only && paper.key !== only) continue
   const existing = await rest(`question_papers?select=id&notes=eq.${encodeURIComponent(`oppe-import:${paper.key}`)}`)
   if (existing.length) { console.log(`skip ${paper.title} (already imported)`); continue }
   const [qp] = await insert('question_papers', {
