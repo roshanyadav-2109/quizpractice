@@ -284,6 +284,8 @@ export type AnswerResponse =
   | { option_ids: string[] }
   | { value: string }
   | { text: string }
+  /** OPPE code, with how many of all its tests passed when last submitted. */
+  | { code: string; passed: number; total: number }
 
 export interface SubjectStats {
   subject_id: string

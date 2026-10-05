@@ -6,6 +6,8 @@ import type { QuestionResult } from '@/lib/scoring'
 import { responseValue, selectedOptionIds } from '@/lib/scoring'
 import { CheckCircle, XCircle } from '@/components/ui/icons'
 import { SuggestAnswer } from '@/components/exam/SuggestAnswer'
+import { CodeWorkspace } from '@/components/code/CodeWorkspace'
+import type { CodeSpec } from '@/lib/code/types'
 
 /**
  * The input for one question, matched to its type. A numerical answer needs a
@@ -19,6 +21,7 @@ export function AnswerInput({
   disabled,
   isSignedIn,
   onChange,
+  codeSpec,
 }: {
   question: QuestionWithOptions
   response: AnswerResponse | null
@@ -26,7 +29,23 @@ export function AnswerInput({
   disabled: boolean
   isSignedIn: boolean
   onChange: (response: AnswerResponse) => void
+  /** An OPPE question: how to run and check it. */
+  codeSpec?: CodeSpec
 }) {
+  if (question.type === 'programming' && codeSpec) {
+    const code = response && 'code' in response ? response.code : null
+    return (
+      <CodeWorkspace
+        spec={codeSpec}
+        code={code}
+        disabled={disabled}
+        // Editing after a Submit means the old result no longer describes this code.
+        onChange={(next) => onChange({ code: next, passed: 0, total: 0 })}
+        onSubmitted={({ passed, total }) => onChange({ code: code ?? codeSpec.starterCode ?? '', passed, total })}
+      />
+    )
+  }
+
   if (question.type === 'mcq' || question.type === 'msq') {
     return (
       <ChoiceInput

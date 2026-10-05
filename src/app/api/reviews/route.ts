@@ -21,6 +21,7 @@ const bodySchema = z.object({
       z.object({ option_ids: z.array(z.string()) }),
       z.object({ value: z.string() }),
       z.object({ text: z.string() }),
+      z.object({ code: z.string().max(200_000), passed: z.number().int().min(0), total: z.number().int().min(0) }),
     ])
     .nullable(),
   timeSpentSeconds: z.number().int().min(0).max(86_400).optional(),

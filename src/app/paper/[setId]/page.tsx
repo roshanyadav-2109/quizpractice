@@ -74,7 +74,8 @@ export default async function PaperIntroPage({ params }: { params: Params }) {
   const duration = paper.duration_minutes ?? examType.default_duration_minutes
   const marks = Number(paper.total_marks ?? 0) || questions.reduce((sum, q) => sum + Number(q.marks), 0)
   const penalised = questions.filter((q) => Number(q.negative_marks) > 0).length
-  const written = questions.filter((q) => q.type === 'subjective' || q.type === 'programming').length
+  const written = questions.filter((q) => q.type === 'subjective').length
+  const coding = questions.filter((q) => q.type === 'programming').length
 
   // Back goes to this exam's papers for the subject — where "Start paper" was.
   const examHref = paths.subjectExam(subject.slug, examType.slug)
@@ -191,8 +192,12 @@ export default async function PaperIntroPage({ params }: { params: Params }) {
                     and <Key>→</Key> keys also move between questions.
                   </li>
                   <li className="pl-1">Your answers are saved on this device as you go.</li>
-                  {written > 0 ? (
-                    <li className="pl-1">Written and programming answers are not marked automatically.</li>
+                  {written > 0 ? <li className="pl-1">Written answers are not marked automatically.</li> : null}
+                  {coding > 0 ? (
+                    <li className="pl-1">
+                      Your code runs in this browser. <Key>Run</Key> checks the sample tests, <Key>Submit</Key> checks the
+                      hidden tests too, and a question scores its marks times the share of tests your last Submit passed.
+                    </li>
                   ) : null}
                   <li className="pl-1">
                     Do not press <Key>Submit</Key> before you finish. A submitted paper cannot be resumed.

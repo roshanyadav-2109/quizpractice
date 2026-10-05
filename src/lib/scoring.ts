@@ -10,8 +10,10 @@ import type { AnswerResponse, QuestionWithOptions } from '@/types/db'
  *  - mcq        exact option match, negative marking applied when configured
  *  - msq        exact set match only; no partial credit is guessed at
  *  - numerical  within answer_tolerance (default 0), inclusive
- *  - subjective and programming are never auto-marked; they are excluded from
- *    the score entirely rather than counted as wrong
+ *  - programming the share of its test cases that passed on the last Submit (in the
+ *               student's browser), times the marks; code never submitted scores zero
+ *  - subjective is never auto-marked; it is excluded from the score entirely
+ *    rather than counted as wrong
  */
 
 export interface QuestionResult {
@@ -33,7 +35,7 @@ function penalty(question: { negative_marks: number }): number {
 }
 
 export function isAutoMarkable(question: { type: string }): boolean {
-  return question.type === 'mcq' || question.type === 'msq' || question.type === 'numerical'
+  return question.type === 'mcq' || question.type === 'msq' || question.type === 'numerical' || question.type === 'programming'
 }
 
 export function selectedOptionIds(response: AnswerResponse | null | undefined): string[] {
@@ -58,6 +60,7 @@ export function isAnswered(response: AnswerResponse | null | undefined): boolean
   if ('option_ids' in response) return response.option_ids.length > 0
   if ('value' in response) return response.value.trim().length > 0
   if ('text' in response) return response.text.trim().length > 0
+  if ('code' in response) return response.code.trim().length > 0
   return false
 }
 
@@ -99,6 +102,14 @@ export function gradeQuestion(
     base.marksAwarded = matches
       ? Number(question.marks)
       : penalty(question)
+    return base
+  }
+
+  if (question.type === 'programming') {
+    const checked = response && 'code' in response ? response : null
+    const fraction = checked && checked.total > 0 ? Math.min(1, checked.passed / checked.total) : 0
+    base.isCorrect = fraction === 1
+    base.marksAwarded = Math.round(Number(question.marks) * fraction * 100) / 100
     return base
   }
 

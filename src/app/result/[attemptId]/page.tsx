@@ -99,7 +99,7 @@ export default async function ResultPage({ params }: { params: Params }) {
   const lost = new Map<string, { lost: number; right: number; total: number }>()
   for (const question of questions) {
     const answer = answerBy.get(question.id)
-    if (question.type === 'subjective' || question.type === 'programming') continue
+    if (question.type === 'subjective') continue
     const earned = Number(answer?.marks_awarded ?? 0)
     const groups = useTopics ? question.topics : [TYPE_GROUP[question.type]]
     for (const group of groups.length ? groups : ['Untagged']) {

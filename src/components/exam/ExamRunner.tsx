@@ -14,6 +14,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { BlockRenderer } from '@/components/blocks/BlockRenderer'
 import { AnswerInput } from './AnswerInput'
+import type { CodeSpec } from '@/lib/code/types'
 import { ExamTimer } from './ExamTimer'
 import { LazySolutionPanel } from '@/components/question/LazySolutionPanel'
 import { SolutionVideoDock } from '@/components/question/SolutionVideoDock'
@@ -50,6 +51,8 @@ export interface ExamRunnerProps {
   setId: string
   mode: 'exam' | 'learning'
   questions: QuestionWithOptions[]
+  /** How to run and check each OPPE (programming) question, by question id. */
+  codeSpecs?: Record<string, CodeSpec>
   meta: {
     examTypeName: string
     subjectName: string
@@ -616,6 +619,7 @@ export function ExamRunner(props: ExamRunnerProps) {
                 disabled={revealed}
                 isSignedIn={isSignedIn}
                 onChange={(response) => setResponse(question.id, response)}
+                codeSpec={props.codeSpecs?.[question.id]}
               />
 
               {learning && !graded ? (

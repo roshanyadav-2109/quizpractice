@@ -13,6 +13,7 @@ import { buttonClass } from '@/components/ui/primitives'
 import { leadIn, openSet, recordSignal, refusal } from '@/lib/access'
 import { watermark } from '@/lib/watermark'
 import { ExamRunner } from '@/components/exam/ExamRunner'
+import { getCodeSpecs } from '@/lib/code/queries'
 import { PaperBeacon } from '@/components/exam/PaperBeacon'
 import { blocksToText } from '@/lib/blocks/schema'
 import { formatSession } from '@/lib/format'
@@ -84,6 +85,10 @@ export default async function PracticePage({
     questions = watermark(context.questions, profile.id)
   }
 
+  // OPPE questions: how to run and check each one, for the questions this visitor may see.
+  const codeIds = questions.filter((question) => question.type === 'programming').map((question) => question.id)
+  const codeSpecs = await getCodeSpecs(setId, codeIds)
+
   const totalMarks = context.questions.reduce(
     (sum, question) => sum + Number(question.marks),
     0,
@@ -96,6 +101,7 @@ export default async function PracticePage({
         setId={setId}
         mode={mode}
         questions={questions}
+        codeSpecs={codeSpecs}
         locked={profile ? undefined : { total: context.questions.length }}
         isSignedIn={Boolean(profile)}
         startAt={q ? Number(q) : undefined}

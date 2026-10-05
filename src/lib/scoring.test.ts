@@ -97,23 +97,33 @@ test('numerical: non-numeric input is wrong, not a crash', () => {
   assert.equal(gradeQuestion(question, { value: 'ten' }).isCorrect, false)
 })
 
-test('programming questions are never auto-marked', () => {
+test('programming: the share of tests passed on Submit, times the marks', () => {
+  const question = mcq({ type: 'programming', options: [], marks: 10 })
+  const all = gradeQuestion(question, { code: 'print(1)', passed: 5, total: 5 })
+  assert.equal(all.autoMarked, true)
+  assert.equal(all.isCorrect, true)
+  assert.equal(all.marksAwarded, 10)
+  const some = gradeQuestion(question, { code: 'print(1)', passed: 2, total: 3 })
+  assert.equal(some.isCorrect, false)
+  assert.equal(some.marksAwarded, 6.67)
+})
+
+test('programming: code never submitted, or plain text, scores zero', () => {
   const question = mcq({ type: 'programming', options: [], marks: 5 })
-  const result = gradeQuestion(question, { text: 'SELECT 1' })
-  assert.equal(result.autoMarked, false)
-  assert.equal(result.isCorrect, null)
-  assert.equal(result.marksAwarded, 0)
+  assert.equal(gradeQuestion(question, { code: 'x = 1', passed: 0, total: 0 }).marksAwarded, 0)
+  assert.equal(gradeQuestion(question, { text: 'SELECT 1' }).marksAwarded, 0)
+  assert.equal(gradeQuestion(question, null).isCorrect, false)
 })
 
 test('attempt total excludes manually marked questions from max score', () => {
   const questions = [
     mcq({ id: 'q1', marks: 2 }),
-    mcq({ id: 'q2', type: 'programming', options: [], marks: 5 }),
+    mcq({ id: 'q2', type: 'subjective', options: [], marks: 5 }),
   ]
   const graded = gradeAttempt(questions, { q1: { option_ids: ['b'] } })
 
   assert.equal(graded.score, 2)
-  assert.equal(graded.maxScore, 2, 'the 5-mark programming question is not in the denominator')
+  assert.equal(graded.maxScore, 2, 'the 5-mark written question is not in the denominator')
   assert.equal(graded.manualCount, 1)
   assert.equal(graded.correctCount, 1)
 })
