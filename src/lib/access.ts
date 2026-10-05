@@ -125,6 +125,20 @@ export async function noteSearch(term?: string): Promise<boolean> {
   return data === true
 }
 
+/**
+ * Count a Java run against the signed-in student's limit (public.note_code_run, 0053). 'limit' when the account
+ * is over it; 'error' when it could not be checked, in which case nothing runs (fails closed, like noteSearch).
+ */
+export async function noteCodeRun(): Promise<'ok' | 'limit' | 'error'> {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('note_code_run')
+  if (error) {
+    console.error(`note_code_run failed — ${error.message}`)
+    return 'error'
+  }
+  return data === true ? 'ok' : 'limit'
+}
+
 /** Count an explanation read on the paper's record, after the response is sent so it never slows the answer. */
 export function noteExplanation(questionId: string) {
   after(async () => {

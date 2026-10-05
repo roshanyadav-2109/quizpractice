@@ -1,13 +1,15 @@
 import type { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
+import { noteCodeRun } from '@/lib/access'
 
 /**
  * Runs a Java program for an OPPE question, on the Java runner beside the app on our server
  * (deploy/java-runner). Every other language runs in the student's browser; a JVM does not.
  *
- * Signing in is required, since each run costs the server a JVM. One run per person at a time,
- * and the runner itself queues the rest, so a rush of Java runs waits rather than slowing the site.
+ * Signing in is required, since each run costs the server a JVM. One run per person at a time, a limit
+ * per account an hour and a day (the code_run_limit rule on the Protection page, migration 0053), and the
+ * runner itself queues the rest, so a rush of Java runs waits rather than slowing the site.
  */
 const bodySchema = z.object({
   code: z.string().min(1).max(100_000),
@@ -44,6 +46,12 @@ export async function POST(request: NextRequest) {
 
   running.add(user.id)
   try {
+    const allowance = await noteCodeRun()
+    if (allowance === 'limit') {
+      return Response.json({ error: 'You have run a lot of Java programs in a short time. Take a break and try again in a little while.' }, { status: 429 })
+    }
+    if (allowance === 'error') return Response.json({ error: 'Java could not be started just now. Try again in a few seconds.' }, { status: 503 })
+
     const res = await fetch(new URL('/run', url), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Runner-Key': key },

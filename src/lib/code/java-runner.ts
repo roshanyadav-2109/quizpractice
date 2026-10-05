@@ -24,7 +24,7 @@ export function useJavaRunner(runTimeoutMs = 15000) {
         })
         const body = (await res.json().catch(() => null)) as Partial<RunResult> & { error?: string } | null
         if (!res.ok || !body) {
-          const reason = res.status === 429 ? 'Too many runs at once. Wait a few seconds and try again.' : body?.error ?? 'The Java runner is not available right now. Please try again.'
+          const reason = body?.error ?? (res.status === 429 ? 'Too many runs at once. Wait a few seconds and try again.' : 'The Java runner is not available right now. Please try again.')
           return { ok: false, stdout: '', stderr: reason }
         }
         return { ok: !!body.ok, stdout: body.stdout ?? '', stderr: body.stderr ?? '', timedOut: body.timedOut, files: body.files }
