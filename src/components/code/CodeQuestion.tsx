@@ -41,6 +41,7 @@ export function CodeQuestion({
   disabled,
   onChange,
   onSubmitted,
+  solution,
 }: {
   /** The question's number, marks and instructions link, as for every question. */
   header: ReactNode
@@ -51,6 +52,8 @@ export function CodeQuestion({
   disabled: boolean
   onChange: (code: string) => void
   onSubmitted: (result: { passed: number; total: number }) => void
+  /** Learning mode: the question's solution, on its own tab beside the test cases. */
+  solution?: ReactNode
 }) {
   const value = code ?? spec.starterCode ?? ''
   const sqlLike = spec.language === 'sql'
@@ -59,7 +62,7 @@ export function CodeQuestion({
   const shell = useShellRunner(spec.timeLimitMs)
   const java = useJavaRunner(spec.timeLimitMs)
   const sql = useSqlRunner()
-  const [tab, setTab] = useState<'question' | 'tests'>('question')
+  const [tab, setTab] = useState<'question' | 'tests' | 'solution'>('question')
   const [busy, setBusy] = useState<'run' | 'submit' | null>(null)
   const [result, setResult] = useState<{ scope: 'visible' | 'all'; check: CheckResult } | null>(null)
   const [fontSize, setFontSize] = useState(14)
@@ -109,6 +112,11 @@ export function CodeQuestion({
             <Tab active={tab === 'tests'} onClick={() => setTab('tests')}>
               Test cases
             </Tab>
+            {solution ? (
+              <Tab active={tab === 'solution'} onClick={() => setTab('solution')}>
+                Solution
+              </Tab>
+            ) : null}
           </div>
           {tab === 'question' ? (
             // Coding questions are long and full of examples: roomier paragraphs, and code that
@@ -117,6 +125,8 @@ export function CodeQuestion({
               {body}
               {spec.tables.length ? <SchemaDiagram tables={spec.tables} label={spec.databaseLabel} /> : null}
             </div>
+          ) : tab === 'solution' && solution ? (
+            <div className="mt-5">{solution}</div>
           ) : (
             <Tests spec={spec} result={result} outcomeOf={outcomeOf} busy={busy === 'run' || busy === 'submit'} />
           )}
