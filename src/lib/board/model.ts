@@ -735,6 +735,18 @@ function sanitizeFigure(value: unknown): PinnedFigure | null {
   return { id, image: image.data, ...rect }
 }
 
+/** How far right anything on a page reaches, in board units. */
+function contentRight(strokes: Stroke[], figures: PinnedFigure[]): number {
+  let right = 0
+  for (const stroke of strokes) {
+    // Pen strokes are x, y, pressure; shapes are two corners, x, y each.
+    const step = isFreehandTool(stroke.tool) ? 3 : 2
+    for (let i = 0; i < stroke.pts.length; i += step) right = Math.max(right, stroke.pts[i] + stroke.size / 2)
+  }
+  for (const figure of figures) right = Math.max(right, figure.x + figure.w)
+  return right
+}
+
 /**
  * Reads pages back from untrusted JSON (localStorage, a saved draft): keeps
  * what is well formed and drops the rest. Null when there is nothing usable.
@@ -759,8 +771,11 @@ export function sanitizePages(value: unknown): BoardPage[] | null {
           .slice(0, MAX_FIGURES)
       : []
     const bg = BACKGROUNDS.includes(raw.bg as BoardBackground) ? (raw.bg as BoardBackground) : 'plain'
+    // A page full screen once widened goes back to 16:9, the video's shape,
+    // unless something on it reaches past the 16:9 edge: nothing is cut off.
     const w = pageWidth({ w: typeof raw.w === 'number' ? raw.w : undefined })
-    pages.push(w > BOARD_W ? { id, bg, strokes, figures, w } : { id, bg, strokes, figures })
+    const wide = w > BOARD_W && contentRight(strokes, figures) > BOARD_W
+    pages.push(wide ? { id, bg, strokes, figures, w } : { id, bg, strokes, figures })
   }
   return pages.length ? pages : null
 }

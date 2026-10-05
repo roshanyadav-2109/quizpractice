@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { WhiteboardHandle } from '@/components/board/Whiteboard'
 import { QuestionWithAnswer } from '@/components/question/QuestionWithAnswer'
@@ -107,6 +107,7 @@ export function RecordPanel({
   onTake,
   onActivity,
   onCardReady,
+  compact = false,
 }: {
   question: QuestionWithOptions
   orderVaries: boolean
@@ -120,6 +121,8 @@ export function RecordPanel({
   onActivity: () => void
   /** The question card's pictures are ready, so the board can show the question. */
   onCardReady?: () => void
+  /** Full screen: in the floating bar, without the box around it or the explainer line. */
+  compact?: boolean
 }) {
   const support = useSyncExternalStore(subscribeNever, getSupport, getServerSupport)
   const mounted = useSyncExternalStore(subscribeNever, getMounted, getServerMounted)
@@ -172,6 +175,16 @@ export function RecordPanel({
     document.addEventListener('fullscreenchange', onChange)
     return () => document.removeEventListener('fullscreenchange', onChange)
   }, [])
+
+  // One home for the preview for the life of the panel, moved into the full
+  // screen and back. Pointing the portal at a new parent instead would make
+  // React build a fresh, blank canvas while the recorder went on drawing to the
+  // old one: the preview would show white in full screen.
+  const [overlayHost] = useState(() => (typeof document === 'undefined' ? null : document.createElement('div')))
+  useLayoutEffect(() => {
+    if (overlayHost) (fullscreenHost ?? document.body).appendChild(overlayHost)
+  }, [overlayHost, fullscreenHost])
+  useEffect(() => () => overlayHost?.remove(), [overlayHost])
 
   // A take left unfinished on an earlier visit, offered back.
   useEffect(() => {
@@ -487,7 +500,7 @@ export function RecordPanel({
     }`
 
   return (
-    <section aria-label="Recorder" className="rounded-card border border-rule bg-surface p-3">
+    <section aria-label="Recorder" className={compact ? '' : 'rounded-card border border-rule bg-surface p-3'}>
       {recoverable && !takePending && !busy ? (
         <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control bg-accent-soft px-3 py-2 text-meta text-ink">
           <span className="min-w-0 flex-1">
@@ -505,7 +518,7 @@ export function RecordPanel({
 
       {phase === 'idle' || phase === 'permissions' ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <p className="min-w-0 flex-1 basis-72 text-meta text-ink-muted">
+          <p className={`min-w-0 flex-1 basis-72 text-meta text-ink-muted ${compact && support?.ok ? 'hidden' : ''}`}>
             {support === null
               ? 'Checking what this browser can record…'
               : support.ok
@@ -658,7 +671,7 @@ export function RecordPanel({
 
       {/* Outside the tab panel, which is hidden on the Write tab: the preview
           stays on screen while a take runs, and the card copies stay laid out. */}
-      {mounted
+      {mounted && overlayHost
         ? createPortal(
             <>
               <OnAirPreview
@@ -677,7 +690,7 @@ export function RecordPanel({
                 <RasterSource question={question} hideLabels={orderVaries} plainRef={plainRef} answerRef={answerRef} />
               ) : null}
             </>,
-            fullscreenHost ?? document.body,
+            overlayHost,
           )
         : null}
     </section>

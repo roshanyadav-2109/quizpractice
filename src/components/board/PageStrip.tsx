@@ -18,11 +18,14 @@ export function PageStrip({
   current,
   images,
   dispatch,
+  compact = false,
 }: {
   pages: BoardPage[]
   current: number
   images: FigureImages
   dispatch: (command: BoardCommand) => void
+  /** Full screen: the arrows and "Page 1 of 3" without the thumbnails. */
+  compact?: boolean
 }) {
   const imagesVersion = useSyncExternalStore(images.subscribe, images.getVersion, () => 0)
   const list = useRef<HTMLOListElement>(null)
@@ -58,7 +61,11 @@ export function PageStrip({
         <CaretLeft size={18} />
       </IconButton>
 
-      <ol ref={list} aria-label="Board pages" className="rail relative flex min-w-0 flex-1 gap-2 overflow-x-auto px-0.5 py-1">
+      <ol
+        ref={list}
+        aria-label="Board pages"
+        className={compact ? 'hidden' : 'rail relative flex min-w-0 flex-1 gap-2 overflow-x-auto px-0.5 py-1'}
+      >
         {pages.map((item, index) => (
           <li key={item.id} className="shrink-0">
             <button
@@ -85,7 +92,10 @@ export function PageStrip({
         <CaretRight size={18} />
       </IconButton>
 
-      <p className="hidden px-1 text-meta whitespace-nowrap text-ink-muted tabular-nums sm:block" aria-live="polite">
+      <p
+        className={`px-1 text-meta whitespace-nowrap text-ink-muted tabular-nums ${compact ? 'block' : 'hidden sm:block'}`}
+        aria-live="polite"
+      >
         Page {current + 1} of {pages.length}
       </p>
 

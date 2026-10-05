@@ -6,7 +6,6 @@ import { QuestionWithAnswer } from '@/components/question/QuestionWithAnswer'
 import { SolutionPanel } from '@/components/question/SolutionPanel'
 import {
   ArrowUpRight,
-  ClockCountdown,
   Flag,
   PencilSimpleLine,
   Shuffle,
@@ -54,7 +53,6 @@ export function ReferencePane({
   others,
   viewer,
   claim,
-  released,
   claimBusy,
   onRelease,
   onTakeOver,
@@ -70,8 +68,6 @@ export function ReferencePane({
   others: GroupExplanation[]
   viewer: StudioViewer
   claim: StudioClaim | null
-  /** The teacher let the question go in this visit. */
-  released: boolean
   claimBusy: boolean
   onRelease: () => void
   onTakeOver: () => void
@@ -86,7 +82,6 @@ export function ReferencePane({
     <div className="flex flex-col gap-5 p-4 sm:p-5">
       <ClaimBanner
         claim={claim}
-        released={released}
         busy={claimBusy}
         isAdmin={viewer.isAdmin}
         onRelease={onRelease}
@@ -146,46 +141,25 @@ export function ReferencePane({
 
 function ClaimBanner({
   claim,
-  released,
   busy,
   isAdmin,
   onRelease,
   onTakeOver,
 }: {
   claim: StudioClaim | null
-  released: boolean
   busy: boolean
   isAdmin: boolean
   onRelease: () => void
   onTakeOver: () => void
 }) {
-  if (!claim) {
-    return (
-      <p className="flex items-start gap-2 rounded-control bg-surface-2 px-3 py-2 text-meta text-ink-muted">
-        <ClockCountdown size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
-        {released
-          ? 'You let this question go, so another teacher can take it. Reload the page to hold it again.'
-          : 'Nobody is working on this question. It is held for you once you start writing or recording.'}
-      </p>
-    )
-  }
-  if (claim.mine) {
-    return (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control bg-accent-soft px-3 py-2 text-meta text-ink">
-        <ClockCountdown size={16} aria-hidden="true" className="shrink-0 text-accent" />
-        <span className="min-w-0 flex-1">Held for you until {formatWhen(claim.expiresAt)}.</span>
-        <button type="button" onClick={onRelease} disabled={busy} className={buttonClass('ghost', 'sm')}>
-          Release
-        </button>
-      </div>
-    )
-  }
+  // The question is kept for whoever is working on it, on its own; a teacher
+  // needs to hear about that only when it is someone else.
+  if (!claim || claim.mine) return null
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control bg-marked-soft px-3 py-2 text-meta text-marked">
       <Warning size={16} aria-hidden="true" className="shrink-0" />
       <span className="min-w-0 flex-1">
-        {claim.holderName ?? 'Another teacher'} is working on this until {formatWhen(claim.expiresAt)}. You can still
-        write, but you may be doing the same work twice.
+        {claim.holderName ?? 'Another teacher'} is working on this.
       </span>
       {isAdmin ? (
         <span className="flex gap-1">
@@ -193,7 +167,7 @@ function ClaimBanner({
             Take over
           </button>
           <button type="button" onClick={onRelease} disabled={busy} className={buttonClass('ghost', 'sm')}>
-            Release
+            Unlock
           </button>
         </span>
       ) : null}

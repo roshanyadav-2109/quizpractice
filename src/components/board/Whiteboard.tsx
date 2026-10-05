@@ -118,7 +118,7 @@ export function Whiteboard({
   handleRef,
   className = '',
   storageKey, layout = 'stacked' }: {
-  /** 'fill' (full screen): the board takes the height it is given and widens the page to the space beside it. */
+  /** 'fill' (full screen): the 16:9 page as large as the space allows, centred in it. */
   layout?: 'stacked' | 'fill'
   handleRef?: Ref<WhiteboardHandle>
   className?: string
@@ -188,8 +188,9 @@ export function Whiteboard({
 
   const page = state.pages[state.current]
 
-  // Full screen: measure the space the board is given, and widen the page to
-  // its shape. Pages only grow, so leaving full screen cuts nothing off.
+  // Full screen: measure the space the board is given, and fit the page in it.
+  // The page stays 16:9, the video's own shape, so what is written is what is
+  // recorded, edge to edge; the space beside it on a wide screen is not.
   const boxRef = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState<{ w: number; h: number } | null>(null)
   useEffect(() => {
@@ -202,21 +203,16 @@ export function Whiteboard({
     observer.observe(element)
     return () => observer.disconnect()
   }, [layout])
-  const wantW = layout === 'fill' && box ? Math.round((BOARD_H * box.w) / box.h) : 0
-  const currentW = pageWidth(page)
-  useEffect(() => {
-    if (wantW > currentW) store.dispatch({ type: 'setPageWidth', w: wantW })
-  }, [wantW, currentW, store])
   const cursor = state.tool === 'eraser' || state.tool === 'laser' ? 'cursor-none' : 'cursor-crosshair'
 
-  // 'fill' (full screen): the page takes all the height it is given and
-  // widens to the space beside it, so the board is as wide as the screen.
+  // 'fill' (full screen): the page as large as the space allows.
   const fill = layout === 'fill'
   const pw = pageWidth(page)
 
   return (
-    <div className={fill ? `flex h-full min-h-0 flex-col gap-2 ${className}` : `flex flex-col gap-2 ${className}`}>
-      <div>
+    <div className={fill ? `relative flex h-full min-h-0 flex-col gap-2 p-2 ${className}` : `flex flex-col gap-2 ${className}`}>
+      {/* Full screen: the pens in a slim bar above the page, never over it. */}
+      <div className={fill ? 'flex justify-center' : undefined}>
         <BoardToolbar
           state={state}
           dispatch={store.dispatch}
@@ -226,6 +222,7 @@ export function Whiteboard({
         />
       </div>
 
+      {/* In full screen the page is as large as the screen allows; the grey beside it is not recorded. */}
       <div ref={boxRef} className={fill ? 'relative flex min-h-0 flex-1 items-center justify-center' : 'contents'}>
       <div
         ref={stageRef}
@@ -252,8 +249,8 @@ export function Whiteboard({
       </div>
       </div>
 
-      <div>
-        <PageStrip pages={state.pages} current={state.current} images={painter.images} dispatch={store.dispatch} />
+      <div className={fill ? 'absolute bottom-3 left-3 z-20 rounded-card border border-rule bg-surface/95 px-1 py-0.5 shadow-lg' : undefined}>
+        <PageStrip pages={state.pages} current={state.current} images={painter.images} dispatch={store.dispatch} compact={fill} />
       </div>
     </div>
   )

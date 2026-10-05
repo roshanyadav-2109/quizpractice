@@ -1,7 +1,17 @@
 'use client'
 
 import Link from 'next/link'
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from 'react'
 import { Whiteboard, type WhiteboardHandle } from '@/components/board/Whiteboard'
 import { BackLink } from '@/components/site/BackLink'
 import { Trail } from '@/components/site/Page'
@@ -10,8 +20,11 @@ import {
   Article,
   BookOpenText,
   CheckCircle,
+  CaretDown,
+  CaretUp,
   CornersIn,
   CornersOut,
+  DotsSixVertical,
   PushPin,
   Question,
   VideoCamera,
@@ -216,6 +229,34 @@ export function Studio({
     return () => document.removeEventListener('fullscreenchange', onChange)
   }, [])
 
+  // In full screen the controls float over the board: dragged by their grip
+  // anywhere on the screen, or folded down to a small bar.
+  const dock = useRef<HTMLDivElement>(null)
+  const [dockAt, setDockAt] = useState<{ x: number; y: number } | null>(null)
+  const [dockOpen, setDockOpen] = useState(true)
+  const dragging = useRef<{ dx: number; dy: number; id: number } | null>(null)
+  function dockDown(event: ReactPointerEvent<HTMLElement>) {
+    const box = dock.current?.getBoundingClientRect()
+    if (!box || (event.pointerType === 'mouse' && event.button !== 0)) return
+    dragging.current = { dx: event.clientX - box.left, dy: event.clientY - box.top, id: event.pointerId }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+  function dockMove(event: ReactPointerEvent<HTMLElement>) {
+    const from = dragging.current
+    const box = dock.current?.getBoundingClientRect()
+    if (!from || !box || from.id !== event.pointerId) return
+    setDockAt({
+      x: Math.min(Math.max(event.clientX - from.dx, 8), window.innerWidth - box.width - 8),
+      y: Math.min(Math.max(event.clientY - from.dy, 8), window.innerHeight - box.height - 8),
+    })
+  }
+  function dockUp(event: ReactPointerEvent<HTMLElement>) {
+    if (dragging.current?.id === event.pointerId) dragging.current = null
+  }
+  const dockStyle: CSSProperties = dockAt
+    ? { left: dockAt.x, top: dockAt.y }
+    : { left: '50%', bottom: 16, transform: 'translateX(-50%)' }
+
   function toggleFullBoard() {
     const next = !fullBoard
     setFullBoard(next)
@@ -265,7 +306,6 @@ export function Studio({
   const [claim, setClaim] = useState(initialClaim)
   const [claimBusy, setClaimBusy] = useState(false)
   /** The teacher let the question go in this visit: it is not taken again until a reload. */
-  const [releasedNow, setReleasedNow] = useState(false)
   const claimRef = useRef(initialClaim)
   const claimAsked = useRef(false)
   const released = useRef(false)
@@ -491,7 +531,6 @@ export function Studio({
     setClaimBusy(false)
     if (result.ok) {
       released.current = true
-      setReleasedNow(true)
       setClaim(null)
     }
   }
@@ -504,7 +543,6 @@ export function Studio({
     if (!result) return
     claimAsked.current = true
     released.current = false
-    setReleasedNow(false)
     lastRenewal.current = Date.now()
     setClaim(claimFrom(result, claimRef.current))
   }
@@ -633,7 +671,6 @@ export function Studio({
               others={others}
               viewer={viewer}
               claim={claim}
-              released={releasedNow}
               claimBusy={claimBusy}
               onRelease={() => void release()}
               onTakeOver={() => void takeOver()}
@@ -739,12 +776,62 @@ export function Studio({
                 hidden={tab !== 'board'}
                 className={
                   fullBoard
-                    ? 'fixed inset-0 z-50 flex w-full flex-col gap-3 overflow-hidden bg-surface p-3 sm:p-4'
+                    ? 'fixed inset-0 z-50 w-full overflow-hidden bg-surface-2'
                     : 'flex w-full flex-col gap-4 p-4 sm:p-6'
                 }
               >
-                <div className="contents">
+                {/* The controls: above the board on the page; in full screen, one
+                    bar floating over it. Only the board is ever recorded. */}
+                <div
+                  ref={dock}
+                  className={
+                    fullBoard
+                      ? `fixed z-40 flex ${dockOpen ? 'w-[min(48rem,calc(100vw-1.5rem))]' : 'w-auto'} flex-col gap-2 rounded-card border border-rule bg-surface p-2 shadow-xl`
+                      : 'flex flex-col gap-4'
+                  }
+                  style={fullBoard ? dockStyle : undefined}
+                >
+                {fullBoard ? (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onPointerDown={dockDown}
+                      onPointerMove={dockMove}
+                      onPointerUp={dockUp}
+                      onPointerCancel={dockUp}
+                      className="flex h-8 cursor-grab touch-none items-center gap-1.5 rounded-control px-1.5 text-meta text-ink-muted hover:bg-surface-2 active:cursor-grabbing"
+                      aria-label="Move the controls"
+                      title="Drag to move"
+                    >
+                      <DotsSixVertical size={18} aria-hidden="true" />
+                      Controls
+                    </button>
+                    {recording ? (
+                      <span className="flex items-center gap-1.5 text-meta text-incorrect">
+                        <span aria-hidden className={`h-2 w-2 rounded-full bg-incorrect ${phase === 'recording' ? 'animate-pulse' : ''}`} />
+                        {phase === 'paused' ? 'Paused' : phase === 'countdown' ? 'Starting' : 'Recording'}
+                      </span>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => setDockOpen(!dockOpen)}
+                      aria-expanded={dockOpen}
+                      className={`${buttonClass('ghost', 'sm')} ml-auto`}
+                    >
+                      {dockOpen ? <CaretDown size={16} aria-hidden="true" /> : <CaretUp size={16} aria-hidden="true" />}
+                      {dockOpen ? 'Hide' : 'Show'}
+                    </button>
+                    {dockOpen ? null : (
+                      <button type="button" onClick={toggleFullBoard} className={buttonClass('outline', 'sm')}>
+                        <CornersIn size={16} aria-hidden="true" />
+                        Exit
+                      </button>
+                    )}
+                  </div>
+                ) : null}
+                <div className={fullBoard && !dockOpen ? 'hidden' : 'contents'}>
                 <RecordPanel
+                  compact={fullBoard}
                   question={question}
                   orderVaries={orderVaries}
                   boardRef={boardRef}
@@ -755,7 +842,6 @@ export function Studio({
                   onActivity={touch}
                   onCardReady={onCardReady}
                 />
-                </div>
 
                 {take ? (
                   <ReviewPanel
@@ -836,6 +922,8 @@ export function Studio({
                     </span>
                   ) : null}
                 </div>
+                </div>
+                </div>
 
                 {/* As wide as the column allows, but never taller than the screen can show whole. */}
                 {/* One board in both layouts — the same element, only restyled — so
@@ -843,7 +931,7 @@ export function Studio({
                     recording in progress. Full screen: as large as the screen
                     allows, full width on a 16:9 screen. */}
                 <div
-                  className={fullBoard ? 'flex min-h-0 w-full flex-1 flex-col' : 'mx-auto w-full'}
+                  className={fullBoard ? 'absolute inset-0 flex flex-col' : 'mx-auto w-full'}
                   style={fullBoard ? undefined : { maxWidth: 'max(560px, calc((100dvh - 19rem) * 16 / 9))' }}
                 >
                   <div className={fullBoard ? 'flex h-full min-h-0 w-full flex-col' : 'w-full'}>

@@ -340,3 +340,13 @@ test('load replaces the pages and starts history afresh', () => {
   assert.equal(activePage(state).bg, 'dots')
   assert.ok(!canUndo(state))
 })
+
+test('a page widened by full screen loads back as 16:9 unless something reaches past the 16:9 edge', () => {
+  const pen = (x: number) => ({ id: `p${x}`, tool: 'pen', color: '#111111', size: 4, pts: [100, 100, 0.5, x, 200, 0.5] })
+  const [inside] = sanitizePages([{ id: 'a', bg: 'plain', strokes: [pen(900)], figures: [], w: 1580 }])!
+  assert.equal(inside.w, undefined)
+  const [beyond] = sanitizePages([{ id: 'b', bg: 'plain', strokes: [pen(1400)], figures: [], w: 1580 }])!
+  assert.equal(beyond.w, 1580)
+  const [rect] = sanitizePages([{ id: 'c', bg: 'plain', strokes: [{ id: 'r', tool: 'rect', color: '#111111', size: 4, pts: [10, 10, BOARD_W + 50, 300] }], figures: [], w: 1580 }])!
+  assert.equal(rect.w, 1580)
+})
