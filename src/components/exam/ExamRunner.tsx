@@ -38,6 +38,7 @@ import {
   BookmarkSimple,
   CaretRight,
   CaretUp,
+  CaretDown,
   ChatCircleText,
   Check,
   CheckCircle,
@@ -1004,12 +1005,31 @@ function QuestionList({
   activeId: string
   onJump: (id: string) => void
 }) {
+  // Each topic opens and closes like a tab; the one holding the open question starts open.
+  const [open, setOpen] = useState<Set<number>>(() => new Set([Math.max(0, sections.findIndex((s) => s.items.some((q) => q.id === activeId)))]))
+  const toggle = (i: number) =>
+    setOpen((now) => {
+      const next = new Set(now)
+      if (next.has(i)) next.delete(i)
+      else next.add(i)
+      return next
+    })
   return (
-    <div className="-mx-5 flex flex-col">
+    <div className="-mx-5 -mt-5 flex flex-col">
       {sections.map((section, i) => (
-        <div key={section.name ?? i} className={i ? 'mt-3 border-t border-rule pt-3' : ''}>
-          {section.name ? <p className="px-5 pb-1.5 text-micro font-medium text-ink-muted uppercase">{section.name}</p> : null}
-          <ol>
+        <div key={section.name ?? i} className="border-b border-rule">
+          {section.name ? (
+            <button
+              type="button"
+              onClick={() => toggle(i)}
+              aria-expanded={open.has(i)}
+              className="flex w-full items-center justify-between gap-2 px-5 py-3 text-left text-meta font-medium text-ink transition-colors hover:bg-surface-2"
+            >
+              <span className="truncate">{section.name}</span>
+              <CaretDown size={16} aria-hidden="true" className={`shrink-0 text-ink-muted transition-transform ${open.has(i) ? 'rotate-180' : ''}`} />
+            </button>
+          ) : null}
+          <ol hidden={Boolean(section.name) && !open.has(i)} className="pb-1">
             {section.items.map((item) => {
               const active = item.id === activeId
               return (
