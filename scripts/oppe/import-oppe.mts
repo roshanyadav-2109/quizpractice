@@ -35,11 +35,12 @@ interface SrcQuestion {
   language: 'python' | 'sql' | 'python-pg'; starter_code?: string; harness?: string; input_labels?: string[]
   db?: string; reference_sql?: string; ordered?: boolean; tests: SrcTest[]
 }
-interface SrcPaper { key: string; subject: string; title: string; durationMinutes: number; sections: { name: string; best_of: number | null; note: string | null }[]; questions: SrcQuestion[] }
+/** exam: which OPPE. Python's papers here are all OPPE 1 (past papers and mocks); DBMS has one OPPE. */
+interface SrcPaper { key: string; subject: string; exam: 'oppe' | 'oppe-1' | 'oppe-2'; title: string; durationMinutes: number; sections: { name: string; best_of: number | null; note: string | null }[]; questions: SrcQuestion[] }
 
 const papers: SrcPaper[] = []
 const pythonPaper = (key: string, title: string, seconds: number, qs: Omit<SrcQuestion, 'language'>[]): SrcPaper => ({
-  key, subject: 'python', title, durationMinutes: Math.round(seconds / 60), sections: [],
+  key, subject: 'python', exam: 'oppe-1', title, durationMinutes: Math.round(seconds / 60), sections: [],
   questions: qs.map((q) => ({ ...q, language: 'python' as const })),
 })
 const setLabel = (t: string) => t.replace(/^PYQ\s*-\s*/i, '').trim()
@@ -58,6 +59,7 @@ const setupFor = (key?: string) => {
 papers.push({
   key: `dbms-${dbms.slug}`,
   subject: 'dbms',
+  exam: 'oppe',
   title: `DBMS OPPE, ${dbms.title.replace(/^.*?(Jan|May|Sep)/i, '$1')}`,
   durationMinutes: Math.round(dbms.durationSeconds / 60),
   sections: dbms.sections.map((s: { name: string; bestOf: number | null; note: string | null }) => ({ name: s.name, best_of: s.bestOf, note: s.note })),
@@ -149,7 +151,12 @@ console.log(`\n${built.length} papers, ${qCount} questions, ${tCount} tests (${h
 if (problems.length) { console.log(`\n${problems.length} problems:\n${problems.join('\n')}`); if (COMMIT) process.exit(1) }
 if (!COMMIT) { console.log('\nChecked only. Add --commit to write (papers go in as drafts).'); process.exit(0) }
 
-const [{ id: oppeId }] = await rest('exam_types?select=id&slug=eq.oppe')
+const examTypes: { id: string; slug: string }[] = await rest('exam_types?select=id,slug&slug=in.(oppe,oppe-1,oppe-2)')
+const examId = (slug: string) => {
+  const id = examTypes.find((e) => e.slug === slug)?.id
+  if (!id) throw new Error(`No exam type ${slug}: apply migration 0051 first.`)
+  return id
+}
 const subjects: { id: string; slug: string }[] = await rest('subjects?select=id,slug&slug=in.(python,dbms)')
 const subjectId = (slug: string) => subjects.find((s) => s.slug === slug)!.id
 
@@ -160,7 +167,7 @@ for (const { paper, tests } of built) {
   const existing = await rest(`question_papers?select=id&notes=eq.${encodeURIComponent(`oppe-import:${paper.key}`)}`)
   if (existing.length) { console.log(`skip ${paper.title} (already imported)`); continue }
   const [qp] = await insert('question_papers', {
-    subject_id: subjectId(paper.subject), exam_type_id: oppeId, title: paper.title, duration_minutes: paper.durationMinutes,
+    subject_id: subjectId(paper.subject), exam_type_id: examId(paper.exam), title: paper.title, duration_minutes: paper.durationMinutes,
     total_marks: paper.questions.reduce((a, q) => a + (q.marks ?? 0), 0), status: 'draft', notes: `oppe-import:${paper.key}`,
   })
   const [set] = await insert('question_sets', { paper_id: qp.id, set_code: 'A', sort_order: 0 })

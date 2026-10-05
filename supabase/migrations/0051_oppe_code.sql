@@ -9,6 +9,18 @@
 -- the browser only what it may see: visible tests in full, hidden tests as a SHA-256 digest of
 -- the expected output (or, for SQL, of the expected rows), never the expected text itself.
 
+-- Some courses sit two OPPEs a term (Python: OPPE 1 and OPPE 2), others one (DBMS: OPPE). Each is
+-- its own exam type, as Quiz 1 and Quiz 2 are, with its own pages. They follow End Term; the
+-- exams after them move down (in that order, so no two share a place on the way).
+update public.exam_types set sort_order = 9 where slug = 'project';
+update public.exam_types set sort_order = 8 where slug = 'diploma-qualifier';
+update public.exam_types set sort_order = 7 where slug = 'gaa';
+update public.exam_types set sort_order = 6 where slug = 'oppe';
+insert into public.exam_types (slug, name, description, default_duration_minutes, sort_order, is_active) values
+  ('oppe-1', 'OPPE 1', 'First Online Proctored Programming Exam of the term.', 180, 4, true),
+  ('oppe-2', 'OPPE 2', 'Second Online Proctored Programming Exam of the term.', 180, 5, true)
+on conflict (slug) do nothing;
+
 create table public.code_databases (
   key        text primary key,
   label      text not null,

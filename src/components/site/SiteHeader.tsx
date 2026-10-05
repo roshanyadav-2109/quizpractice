@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { paths, programSlug } from '@/lib/seo/paths'
-import { examLabel } from '@/lib/seo/names'
+import { examLabel, isOppe } from '@/lib/seo/names'
 import {
   getBrowseTree,
   getCatalogueCounts,
@@ -137,7 +137,7 @@ function examMenu(examTypes: ExamType[], index: PaperIndexRow[], tree: ProgramWi
   const columns = examTypes
     .map((exam) => {
       const rows = index.filter((row) => row.exam_type_id === exam.id)
-      if (exam.slug === 'oppe') return oppeColumn(exam, rows, tree)
+      if (isOppe(exam.slug)) return oppeColumn(exam, rows, tree)
       const branches = tree.filter((program) => rows.some((row) => programOf.get(row.subject_id) === program))
       const terms = termsOf(rows)
       return {
@@ -171,10 +171,10 @@ function examMenu(examTypes: ExamType[], index: PaperIndexRow[], tree: ProgramWi
 }
 
 /**
- * OPPE is only sat in the programming courses, so its column lists those subjects, under the
- * level each belongs to, rather than terms: only a subject with OPPE papers appears, and only
- * a level with such a subject gets a heading. The programme is named too when more than one
- * has OPPE subjects.
+ * An OPPE (OPPE, OPPE 1 or OPPE 2) is only sat in some programming courses, so its column lists
+ * those subjects, under the level each belongs to, rather than terms: only a subject with papers
+ * for that OPPE appears, and only a level with such a subject gets a heading. The programme is
+ * named too when more than one has them.
  */
 function oppeColumn(exam: ExamType, rows: PaperIndexRow[], tree: ProgramWithLevels[]) {
   const withOppe = new Set(rows.map((row) => row.subject_id))

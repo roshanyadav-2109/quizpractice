@@ -27,12 +27,17 @@ export function bothNames(subject: Pick<Subject, 'name' | 'aliases'> & { short_n
   return short === subject.name ? subject.name : `${short} (${subject.name})`
 }
 
-/** "January 2025 term" */
-/** An exam's name on menus and cards. Only OPPE differs: its papers include mocks, so it is practice. */
-export function examLabel(exam: { slug: string; name: string }): string {
-  return exam.slug === 'oppe' ? 'OPPE Practice' : exam.name
+/** OPPE, OPPE 1 or OPPE 2: the programming exams, each its own exam type like Quiz 1 and Quiz 2. */
+export function isOppe(slug: string): boolean {
+  return slug === 'oppe' || slug.startsWith('oppe-')
 }
 
+/** An exam's name on menus and cards. Only the OPPEs differ: their papers include mocks, so they are practice. */
+export function examLabel(exam: { slug: string; name: string }): string {
+  return isOppe(exam.slug) ? `${exam.name} Practice` : exam.name
+}
+
+/** "January 2025 term" */
 export function termName(term: Term | null): string {
   return term ? term.label : 'Undated'
 }
