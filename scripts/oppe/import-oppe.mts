@@ -35,8 +35,11 @@ interface SrcQuestion {
   language: 'python' | 'sql' | 'python-pg'; starter_code?: string; harness?: string; input_labels?: string[]
   db?: string; reference_sql?: string; ordered?: boolean; tests: SrcTest[]
 }
-/** exam: which OPPE. Python's papers here are all OPPE 1 (past papers and mocks); DBMS has one OPPE. */
-interface SrcPaper { key: string; subject: string; exam: 'oppe' | 'oppe-1' | 'oppe-2'; title: string; durationMinutes: number; sections: { name: string; best_of: number | null; note: string | null }[]; questions: SrcQuestion[] }
+/**
+ * exam: OPPE 1 or OPPE 2 (the site keeps no plain OPPE). Python's papers here are all OPPE 1
+ * (past papers and mocks); a course that sits a single OPPE, like DBMS, files it as OPPE 1.
+ */
+interface SrcPaper { key: string; subject: string; exam: 'oppe-1' | 'oppe-2'; title: string; durationMinutes: number; sections: { name: string; best_of: number | null; note: string | null }[]; questions: SrcQuestion[] }
 
 const papers: SrcPaper[] = []
 const pythonPaper = (key: string, title: string, seconds: number, qs: Omit<SrcQuestion, 'language'>[]): SrcPaper => ({
@@ -59,7 +62,7 @@ const setupFor = (key?: string) => {
 papers.push({
   key: `dbms-${dbms.slug}`,
   subject: 'dbms',
-  exam: 'oppe',
+  exam: 'oppe-1',
   title: `DBMS OPPE, ${dbms.title.replace(/^.*?(Jan|May|Sep)/i, '$1')}`,
   durationMinutes: Math.round(dbms.durationSeconds / 60),
   sections: dbms.sections.map((s: { name: string; bestOf: number | null; note: string | null }) => ({ name: s.name, best_of: s.bestOf, note: s.note })),
@@ -151,7 +154,7 @@ console.log(`\n${built.length} papers, ${qCount} questions, ${tCount} tests (${h
 if (problems.length) { console.log(`\n${problems.length} problems:\n${problems.join('\n')}`); if (COMMIT) process.exit(1) }
 if (!COMMIT) { console.log('\nChecked only. Add --commit to write (papers go in as drafts).'); process.exit(0) }
 
-const examTypes: { id: string; slug: string }[] = await rest('exam_types?select=id,slug&slug=in.(oppe,oppe-1,oppe-2)')
+const examTypes: { id: string; slug: string }[] = await rest('exam_types?select=id,slug&slug=in.(oppe-1,oppe-2)')
 const examId = (slug: string) => {
   const id = examTypes.find((e) => e.slug === slug)?.id
   if (!id) throw new Error(`No exam type ${slug}: apply migration 0051 first.`)

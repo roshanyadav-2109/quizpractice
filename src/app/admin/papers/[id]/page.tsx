@@ -2,10 +2,11 @@ import Link from 'next/link'
 import { paths } from '@/lib/seo/paths'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { moveSetToSubject, setPaperStatus } from '@/app/admin/actions'
+import { moveSetToSubject, setPaperExam, setPaperStatus } from '@/app/admin/actions'
 import { ActionButton } from '@/components/admin/ActionButton'
 import { MoveSetForm, type SubjectGroup } from '@/components/admin/MoveSetForm'
-import { getBrowseTree } from '@/lib/queries'
+import { PaperExamForm } from '@/components/admin/PaperExamForm'
+import { getBrowseTree, getExamTypes } from '@/lib/queries'
 import { blocksToText, parseBlocks } from '@/lib/blocks/schema'
 import type { ContentStatus, QuestionType } from '@/types/db'
 
@@ -22,6 +23,7 @@ interface PaperDetail {
   duration_minutes: number | null
   notes: string | null
   subject_id: string
+  exam_type_id: string
   subjects: { name: string; slug: string } | null
   exam_types: { name: string } | null
 }
@@ -47,7 +49,7 @@ export default async function AdminPaperPage({ params }: { params: Params }) {
   const { data: paperRow } = await supabase
     .from('question_papers')
     .select(
-      'id, title, session_date, status, total_marks, duration_minutes, notes, subject_id, subjects(name, slug), exam_types(name)',
+      'id, title, session_date, status, total_marks, duration_minutes, notes, subject_id, exam_type_id, subjects(name, slug), exam_types(name)',
     )
     .eq('id', id)
     .maybeSingle()
@@ -94,6 +96,14 @@ export default async function AdminPaperPage({ params }: { params: Params }) {
             {paper.duration_minutes ? ` · ${paper.duration_minutes} min` : ''} ·{' '}
             <span className="font-mono">{paper.status}</span>
           </p>
+          <div className="mt-2">
+            <PaperExamForm
+              currentExamTypeId={paper.exam_type_id}
+              examTypes={(await getExamTypes()).map((exam) => ({ id: exam.id, name: exam.name }))}
+              published={paper.status === 'published'}
+              action={setPaperExam.bind(null, paper.id)}
+            />
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-2">

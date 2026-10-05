@@ -215,5 +215,6 @@ const FACTS: Record<string, ExamFacts> = {
 }
 
 export function examFact(slug: string): ExamFacts | null {
-  return FACTS[slug] ?? null
+  // OPPE 1 and OPPE 2 share what is said about the OPPE.
+  return FACTS[slug] ?? (slug.startsWith('oppe-') ? FACTS.oppe : null) ?? null
 }

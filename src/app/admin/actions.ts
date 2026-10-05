@@ -351,6 +351,29 @@ export async function setPaperStatus(
   return { ok: true }
 }
 
+/**
+ * Files a paper under another exam, e.g. an OPPE paper under OPPE 1 or OPPE 2. Its pages move
+ * with it (the exam is part of the address), so this is for drafts, or caught early.
+ */
+export async function setPaperExam(paperId: string, examTypeId: string): Promise<ActionState> {
+  try {
+    await requireStaff()
+  } catch {
+    return fail('You need a contributor or admin account.')
+  }
+  if (!z.string().uuid().safeParse(examTypeId).success) return fail('Pick an exam.')
+
+  const supabase = await createClient()
+  const { error } = await supabase.from('question_papers').update({ exam_type_id: examTypeId }).eq('id', paperId)
+  if (error) return fail(error.message)
+
+  refresh(TAG.catalogue)
+  revalidatePath('/admin/papers')
+  revalidatePath(`/admin/papers/${paperId}`)
+  revalidatePath('/')
+  return { ok: true }
+}
+
 export async function deletePaper(paperId: string): Promise<ActionState> {
   try {
     await requireStaff()
