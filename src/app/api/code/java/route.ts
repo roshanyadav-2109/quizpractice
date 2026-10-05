@@ -14,6 +14,7 @@ const bodySchema = z.object({
   stdin: z.string().max(1_000_000).default(''),
   files: z.record(z.string().max(100), z.string().max(256_000)).default({}),
   argv: z.array(z.string().max(1000)).max(20).default([]),
+  outputFiles: z.array(z.string().max(200)).max(10).default([]),
   timeLimitMs: z.number().int().min(1000).max(15_000).optional(),
 })
 
@@ -51,8 +52,8 @@ export async function POST(request: NextRequest) {
     })
     if (res.status === 429) return Response.json({ error: 'Many people are running Java right now. Try again in a few seconds.' }, { status: 429 })
     if (!res.ok) return Response.json({ error: 'The Java runner had a problem. Please try again.' }, { status: 502 })
-    const out = (await res.json()) as { ok: boolean; stdout: string; stderr: string; timedOut?: boolean }
-    return Response.json({ ok: out.ok, stdout: out.stdout, stderr: out.stderr, timedOut: out.timedOut ?? false })
+    const out = (await res.json()) as { ok: boolean; stdout: string; stderr: string; timedOut?: boolean; files?: Record<string, string | null> }
+    return Response.json({ ok: out.ok, stdout: out.stdout, stderr: out.stderr, timedOut: out.timedOut ?? false, files: out.files ?? {} })
   } catch {
     return Response.json({ error: 'The Java runner did not answer. Please try again.' }, { status: 504 })
   } finally {

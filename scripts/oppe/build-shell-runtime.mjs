@@ -5,17 +5,34 @@
  *   node scripts/oppe/build-shell-runtime.mjs
  *
  * The package's browser build still imports other npm packages by name, and jsDelivr cannot
- * bundle it, so it is bundled here. Node's zlib (used only by gzip/gunzip) has no browser
- * equivalent and is replaced by a stub that says so. Bump the version in shell-runner.ts too.
+ * bundle it, so it is bundled here, with the patches below and the commands in shell-extras.mjs.
+ * Node's zlib (used only by gzip/gunzip) has no browser equivalent and is replaced by a stub that
+ * says so. Bump the version in shell-runner.ts too.
  */
 import { build } from 'esbuild'
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+
+/**
+ * Where just-bash differs from GNU in ways answers depend on. Each patch must match exactly once,
+ * so a new version that changes the code stops the build instead of silently losing the fix.
+ */
+const PATCHES = [
+  // uniq -c pads the count to 7 characters in GNU ("      2 ERROR"), not 4.
+  ['${String(y).padStart(4)} ${b}', '${String(y).padStart(7)} ${b}'],
+  // paste with no file reads standard input, as GNU does ("seq 3 | paste -sd+").
+  ['if(i.length===0)return{stdout:"",stderr:`usage: paste', 'if(i.length===0&&i.push("-"),i.length===0)return{stdout:"",stderr:`usage: paste'],
+  // xargs accepts an option's value attached to it: -n1, -I{}, -d'\n'.
+  ['name:"xargs",async execute(e,t){', 'name:"xargs",async execute(e,t){e=e.flatMap(a=>/^-[nIdP]./.test(a)?[a.slice(0,2),a.slice(2)]:[a]);'],
+]
 
 const { version } = JSON.parse(readFileSync('node_modules/just-bash/package.json', 'utf8'))
 const dir = mkdtempSync(join(tmpdir(), 'just-bash-'))
-writeFileSync(join(dir, 'entry.mjs'), 'export * from "just-bash/browser"\n')
+writeFileSync(
+  join(dir, 'entry.mjs'),
+  `export * from "just-bash/browser"\nexport { extraCommands } from ${JSON.stringify(resolve('scripts/oppe/shell-extras.mjs').replace(/\\/g, '/'))}\n`,
+)
 writeFileSync(
   join(dir, 'zlib.mjs'),
   'const no = () => { throw new Error("gzip is not available here") }\nexport const constants = {}\nexport const gzipSync = no\nexport const gunzipSync = no\n',
@@ -32,5 +49,21 @@ await build({
   alias: { 'node:zlib': join(dir, 'zlib.mjs') },
   legalComments: 'eof',
   logLevel: 'warning',
+  plugins: [
+    {
+      name: 'gnu-patches',
+      setup(b) {
+        b.onLoad({ filter: /just-bash[\\/]dist[\\/]bundle[\\/]browser\.js$/ }, async (args) => {
+          let code = readFileSync(args.path, 'utf8')
+          for (const [from, to] of PATCHES) {
+            const n = code.split(from).length - 1
+            if (n !== 1) throw new Error(`patch matched ${n} times, expected once: ${from}`)
+            code = code.replace(from, to)
+          }
+          return { contents: code, loader: 'js' }
+        })
+      },
+    },
+  ],
 })
-console.log(`wrote ${outfile}`)
+console.log(`wrote ${outfile} (${PATCHES.length} patches, extra commands: bc)`)

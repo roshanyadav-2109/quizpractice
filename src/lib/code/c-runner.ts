@@ -59,11 +59,38 @@ function collector() {
   };
 }
 
-async function run(module, stdin, files, argv) {
+// The test's files as a folder tree ("data/a.txt" makes a data folder), the program's working folder.
+function tree(files) {
+  const { File, Directory } = wasi;
+  const enc = new TextEncoder();
+  const root = new Map();
+  for (const [path, text] of Object.entries(files || {})) {
+    const parts = path.split('/').filter((p) => p && p !== '.' && p !== '..');
+    let here = root;
+    for (const part of parts.slice(0, -1)) {
+      if (!here.has(part)) here.set(part, new Directory(new Map()));
+      here = here.get(part).contents;
+    }
+    if (parts.length) here.set(parts[parts.length - 1], new File(enc.encode(text)));
+  }
+  return root;
+}
+
+// A file the program wrote, by path, or null if it did not write one.
+function readBack(root, path) {
+  let node = { contents: root };
+  for (const part of path.split('/').filter(Boolean)) {
+    node = node.contents && node.contents.get(part);
+    if (!node) return null;
+  }
+  return node.data ? new TextDecoder().decode(node.data) : null;
+}
+
+async function run(module, stdin, files, argv, outputFiles) {
   const { WASI, File, OpenFile, ConsoleStdout, PreopenDirectory } = wasi;
   const enc = new TextEncoder();
   const out = collector(), err = collector();
-  const dir = new Map(Object.entries(files || {}).map(([name, text]) => [name, new File(enc.encode(text))]));
+  const dir = tree(files);
   const fds = [
     new OpenFile(new File(enc.encode(stdin || ''))),
     new ConsoleStdout((b) => out.write(b)),
@@ -82,11 +109,13 @@ async function run(module, stdin, files, argv) {
   let stderr = err.text();
   if (crash) stderr += (stderr ? '\\n' : '') + 'Runtime error: ' + crash.replace(/^RuntimeError: /, '');
   else if (status !== 0) stderr += (stderr ? '\\n' : '') + 'Program exited with status ' + status;
-  return { ok: !crash && status === 0, stdout: out.text(), stderr };
+  const written = {};
+  for (const name of outputFiles || []) written[name] = readBack(dir, name);
+  return { ok: !crash && status === 0, stdout: out.text(), stderr, files: written };
 }
 
 self.onmessage = async (e) => {
-  const { id, type, code, stdin, files, argv } = e.data;
+  const { id, type, code, stdin, files, argv, outputFiles } = e.data;
   if (type === 'init') {
     try { await ensure(); self.postMessage({ id, type: 'ready' }); }
     catch (err) { clang = null; self.postMessage({ id, type: 'error', error: String(err) }); }
@@ -97,7 +126,7 @@ self.onmessage = async (e) => {
       await ensure();
       const c = await compile(code);
       if (!c.module) { self.postMessage({ id, type: 'result', ok: false, stdout: '', stderr: c.error }); return; }
-      const r = await run(c.module, stdin, files, argv);
+      const r = await run(c.module, stdin, files, argv, outputFiles);
       self.postMessage({ id, type: 'result', ...r });
     } catch (err) {
       self.postMessage({ id, type: 'result', ok: false, stdout: '', stderr: String(err) });
@@ -113,7 +142,7 @@ export function useCRunner(runTimeoutMs = 15000) {
     load,
     run: useCallback(
       (code: string, stdin: string, context: RunContext = {}): Promise<RunResult> =>
-        run({ code, stdin, files: context.files ?? {}, argv: context.argv ?? [] }),
+        run({ code, stdin, files: context.files ?? {}, argv: context.argv ?? [], outputFiles: context.outputFiles ?? [] }),
       [run],
     ),
   }

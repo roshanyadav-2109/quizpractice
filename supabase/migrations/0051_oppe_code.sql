@@ -53,6 +53,8 @@ create table public.code_tests (
   setup_sql     text,
   files         jsonb,
   argv          text[],
+  -- Files the program must write; their contents are judged after what it printed.
+  output_files  text[],
   unique (question_id, position),
   check (hidden or expected is not null)
 );

@@ -13,6 +13,18 @@ export function normalizeOutput(s: string): string {
     .replace(/\n+$/, '')
 }
 
+/**
+ * What a program-with-files test judges: what it printed, then each file it had to write, under
+ * a "--- name ---" line. A file it did not write reads "(not created)". The import builds the
+ * expected answer the same way.
+ */
+export function withOutputFiles(stdout: string, names: string[] | null | undefined, files: Record<string, string | null> | undefined): string {
+  if (!names?.length) return stdout
+  const parts = normalizeOutput(stdout) ? [normalizeOutput(stdout)] : []
+  for (const name of names) parts.push(`--- ${name} ---`, normalizeOutput(files?.[name] ?? '(not created)'))
+  return parts.join('\n')
+}
+
 export interface SqlResultLike {
   columns: string[]
   rows: unknown[][]

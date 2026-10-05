@@ -29,6 +29,7 @@ interface TestRow {
   setup_sql: string | null
   files: Record<string, string> | null
   argv: string[] | null
+  output_files: string[] | null
 }
 
 /**
@@ -49,7 +50,7 @@ export function getCodeSpecs(setId: string, questionIds: string[]): Promise<Reco
           .returns<SpecRow[]>(),
         db
           .from('code_tests')
-          .select('question_id, position, hidden, stdin, expected, expected_hash, setup_sql, files, argv')
+          .select('question_id, position, hidden, stdin, expected, expected_hash, setup_sql, files, argv, output_files')
           .in('question_id', ids)
           .order('position')
           .returns<TestRow[]>(),
@@ -85,6 +86,7 @@ export function getCodeSpecs(setId: string, questionIds: string[]): Promise<Reco
               setupSql: t.setup_sql,
               files: t.files,
               argv: t.argv,
+              outputFiles: t.output_files,
             })),
         }
       }

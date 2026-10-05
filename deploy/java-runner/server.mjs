@@ -14,9 +14,9 @@
  */
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, basename } from 'node:path'
+import { join, dirname } from 'node:path'
 import { createHash, timingSafeEqual } from 'node:crypto'
 
 const PORT = Number(process.env.RUNNER_PORT ?? 4100)
@@ -144,14 +144,23 @@ setInterval(async () => {
 }, 30_000).unref()
 
 // --- One run: the test's files in a fresh folder, the compiled classes read-only beside them. ----
-async function job({ code, stdin, files, argv, timeLimitMs }) {
+/** A test's file path kept inside the job folder: "data/a.txt" yes, "../x" or "/etc/x" no. */
+const inside = (name) =>
+  String(name)
+    .split(/[\\/]+/)
+    .filter((p) => p && p !== '.' && p !== '..')
+    .join('/')
+
+async function job({ code, stdin, files, argv, timeLimitMs, outputFiles }) {
   const built = await compile(code)
   if (built.error) return { ok: false, stdout: '', stderr: built.error }
   const dir = await mkdtemp(join(JOBS, 'run-'))
   try {
     for (const [name, text] of Object.entries(files ?? {})) {
-      const safe = basename(name)
-      if (safe) await writeFile(join(dir, safe), String(text))
+      const rel = inside(name)
+      if (!rel) continue
+      await mkdir(dirname(join(dir, rel)), { recursive: true })
+      await writeFile(join(dir, rel), String(text))
     }
     const classes = join(built.dir, 'classes')
     const cp = SANDBOX === 'none' ? classes : '/classes'
@@ -164,7 +173,13 @@ async function job({ code, stdin, files, argv, timeLimitMs }) {
     if (run.timedOut) return { ok: false, stdout: run.stdout, stderr: 'Timed out — is there an infinite loop?', timedOut: true }
     let stderr = run.stderr.trim()
     if (run.code !== 0) stderr += (stderr ? '\n' : '') + `Program exited with status ${run.code}`
-    return { ok: run.code === 0, stdout: run.stdout, stderr }
+    // The files the test asks for, as the program left them.
+    const written = {}
+    for (const name of outputFiles ?? []) {
+      const rel = inside(name)
+      written[name] = rel ? await readFile(join(dir, rel), 'utf8').then((t) => t.slice(0, OUTPUT_MAX)).catch(() => null) : null
+    }
+    return { ok: run.code === 0, stdout: run.stdout, stderr, files: written }
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => {})
   }

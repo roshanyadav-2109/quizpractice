@@ -12,13 +12,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
  *
  * The worker answers `{ type: 'init', ...init }` with `{ type: 'ready' }` or
  * `{ type: 'error', error }`, and each `{ id, type: 'run', ...payload }` with
- * `{ id, type: 'result', ok, stdout, stderr }`.
+ * `{ id, type: 'result', ok, stdout, stderr, files? }`.
  */
 export interface RunResult {
   ok: boolean
   stdout: string
   stderr: string
   timedOut?: boolean
+  /** The files the test asked for, as the program left them (null when it did not write one). */
+  files?: Record<string, string | null>
 }
 
 export type RunnerStatus = 'idle' | 'loading' | 'ready' | 'error'
@@ -75,7 +77,7 @@ export function useWorkerRunner({
     readyRef.current = { promise, resolve, reject }
 
     worker.onmessage = (e: MessageEvent) => {
-      const { id, type, ok, stdout, stderr, error } = e.data ?? {}
+      const { id, type, ok, stdout, stderr, error, files } = e.data ?? {}
       if (type === 'ready') {
         setStatus('ready')
         readyRef.current?.resolve()
@@ -94,7 +96,7 @@ export function useWorkerRunner({
         if (p) {
           window.clearTimeout(p.timer)
           pending.current.delete(id)
-          p.resolve({ ok, stdout: stdout ?? '', stderr: stderr ?? '' })
+          p.resolve({ ok, stdout: stdout ?? '', stderr: stderr ?? '', files: files ?? undefined })
         }
       }
     }

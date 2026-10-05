@@ -14,7 +14,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PGlite } from '@electric-sql/pglite'
-import { normalizeOutput, outputDigest, rowsDigest, isOrderSensitive, type SqlResultLike } from '../../src/lib/code/grading'
+import { normalizeOutput, outputDigest, rowsDigest, isOrderSensitive, withOutputFiles, type SqlResultLike } from '../../src/lib/code/grading'
 import { tidyBody } from './tidy-body.mjs'
 
 const [folder, ...flags] = process.argv.slice(2)
@@ -25,7 +25,11 @@ const read = (name: string) => JSON.parse(readFileSync(join(folder, name), 'utf8
 // ---------------------------------------------------------------------------------------------
 // The content, in one shape.
 // ---------------------------------------------------------------------------------------------
-interface SrcTest { stdin?: string; expected?: string; hidden?: boolean; setup?: string; files?: Record<string, string>; argv?: string[] }
+interface SrcTest {
+  stdin?: string; expected?: string; hidden?: boolean; setup?: string; files?: Record<string, string>; argv?: string[]
+  /** For programs that write files: which files to judge, and what each should hold. */
+  output_files?: string[]; expected_files?: Record<string, string>
+}
 interface SrcQuestion {
   title: string; body_md: string; solution_md?: string; difficulty?: string; marks?: number; section?: string
   language: 'python' | 'sql' | 'python-pg'; starter_code?: string; harness?: string; input_labels?: string[]
@@ -83,7 +87,7 @@ async function query(sql: string, setup: string): Promise<SqlResultLike> {
 }
 const asText = (r: SqlResultLike) => (r.columns.length ? [r.columns.join(' | '), ...r.rows.map((row) => row.map((v) => (v === null ? 'NULL' : v instanceof Date ? v.toISOString().slice(0, 10) : String(v))).join(' | '))].join('\n') : '(no rows)')
 
-interface OutTest { position: number; hidden: boolean; stdin: string; expected: string | null; expected_hash: string; setup_sql: string | null; files: Record<string, string> | null; argv: string[] | null }
+interface OutTest { position: number; hidden: boolean; stdin: string; expected: string | null; expected_hash: string; setup_sql: string | null; files: Record<string, string> | null; argv: string[] | null; output_files: string[] | null }
 const problems: string[] = []
 
 async function buildTests(q: SrcQuestion, where: string): Promise<OutTest[]> {
@@ -100,12 +104,13 @@ async function buildTests(q: SrcQuestion, where: string): Promise<OutTest[]> {
       expected = asText(r)
       hash = await rowsDigest(r, q.ordered ?? false)
     } else {
-      if (!t.expected && t.expected !== '') { problems.push(`${where} test ${i + 1}: no expected output`); continue }
+      if (!t.expected && t.expected !== '' && !t.output_files?.length) { problems.push(`${where} test ${i + 1}: no expected output`); continue }
+      expected = withOutputFiles(expected, t.output_files, t.expected_files)
       hash = await outputDigest(expected)
     }
     out.push({
       position: i + 1, hidden, stdin: t.stdin ?? '', expected: hidden ? null : normalizeOutput(expected), expected_hash: hash,
-      setup_sql: q.language === 'sql' ? (t.setup ?? null) : null, files: t.files ?? null, argv: t.argv ?? null,
+      setup_sql: q.language === 'sql' ? (t.setup ?? null) : null, files: t.files ?? null, argv: t.argv ?? null, output_files: t.output_files ?? null,
     })
   }
   if (!out.some((t) => !t.hidden)) problems.push(`${where}: no visible test, so Run would show nothing`)

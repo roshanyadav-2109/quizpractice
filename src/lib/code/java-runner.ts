@@ -19,7 +19,7 @@ export function useJavaRunner(runTimeoutMs = 15000) {
         const res = await fetch('/api/code/java', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code, stdin, files: context.files ?? {}, argv: context.argv ?? [] }),
+          body: JSON.stringify({ code, stdin, files: context.files ?? {}, argv: context.argv ?? [], outputFiles: context.outputFiles ?? [] }),
           signal: abort.signal,
         })
         const body = (await res.json().catch(() => null)) as Partial<RunResult> & { error?: string } | null
@@ -27,7 +27,7 @@ export function useJavaRunner(runTimeoutMs = 15000) {
           const reason = res.status === 429 ? 'Too many runs at once. Wait a few seconds and try again.' : body?.error ?? 'The Java runner is not available right now. Please try again.'
           return { ok: false, stdout: '', stderr: reason }
         }
-        return { ok: !!body.ok, stdout: body.stdout ?? '', stderr: body.stderr ?? '', timedOut: body.timedOut }
+        return { ok: !!body.ok, stdout: body.stdout ?? '', stderr: body.stderr ?? '', timedOut: body.timedOut, files: body.files }
       } catch {
         return { ok: false, stdout: '', stderr: 'Could not reach the Java runner. Check your connection and try again.' }
       } finally {

@@ -1,4 +1,4 @@
-import { outputDigest, rowsDigest, type SqlResultLike } from '@/lib/code/grading'
+import { outputDigest, rowsDigest, withOutputFiles, type SqlResultLike } from '@/lib/code/grading'
 import type { RunContext, RunResult } from '@/lib/code/python-runner'
 import type { CheckResult, CodeSpec, CodeTest, TestOutcome } from '@/lib/code/types'
 import { rowsAsText } from '@/lib/code/sql-runner'
@@ -30,15 +30,22 @@ async function checkOne(spec: CodeSpec, code: string, test: CodeTest, runners: R
     const passed = !result.error && (await rowsDigest(result, spec.ordered)) === test.expectedHash
     return { position: test.position, hidden: test.hidden, passed, stdin: null, expected: show(test.expected), got: show(rowsAsText(result)), stderr: result.error ?? '' }
   }
-  const res = await programRunner(spec.language, runners)(withHarness(spec, code), test.stdin, { setupSql: spec.language === 'python-pg' ? setup : null, files: test.files ?? undefined, argv: test.argv ?? undefined })
-  const passed = !res.timedOut && (await outputDigest(res.stdout)) === test.expectedHash
+  const res = await programRunner(spec.language, runners)(withHarness(spec, code), test.stdin, {
+    setupSql: spec.language === 'python-pg' ? setup : null,
+    files: test.files ?? undefined,
+    argv: test.argv ?? undefined,
+    outputFiles: test.outputFiles ?? undefined,
+  })
+  // What it printed, then any files it had to write.
+  const got = withOutputFiles(res.stdout, test.outputFiles, res.files)
+  const passed = !res.timedOut && (await outputDigest(got)) === test.expectedHash
   return {
     position: test.position,
     hidden: test.hidden,
     passed,
     stdin: show(test.stdin),
     expected: show(test.expected),
-    got: show(res.stdout),
+    got: show(got),
     // A hidden test still says why it failed (an error or a time-out), never what it expected.
     stderr: res.stderr,
     timedOut: res.timedOut,

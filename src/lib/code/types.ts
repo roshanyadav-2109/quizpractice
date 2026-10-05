@@ -11,6 +11,8 @@ export interface CodeTest {
   setupSql: string | null
   files: Record<string, string> | null
   argv: string[] | null
+  /** Files the program must write. Their contents are judged after its printed output. */
+  outputFiles: string[] | null
 }
 
 /** python-pg: Python talking to the question's database. java runs on our server, the rest in the browser. */

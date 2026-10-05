@@ -275,7 +275,7 @@ function TestCard({ label, test, outcome, sqlLike }: { label: string; test: Code
         ) : null}
       </p>
       <div className={`grid gap-3 ${sqlLike ? '' : 'sm:grid-cols-2'}`}>
-        {sqlLike ? null : <Box title="Input" text={test.stdin || '—'} />}
+        {sqlLike ? null : <Box title="Input" text={inputText(test)} />}
         <Box title={sqlLike ? 'Expected result' : 'Expected output'} text={test.expected || '—'} />
       </div>
       {failed && outcome ? (
@@ -287,6 +287,15 @@ function TestCard({ label, test, outcome, sqlLike }: { label: string; test: Code
       ) : null}
     </div>
   )
+}
+
+/** Everything a test gives the program: typed input, then arguments, then each file in its folder. */
+function inputText(test: CodeTest): string {
+  const parts: string[] = []
+  if (test.stdin) parts.push(test.stdin)
+  if (test.argv?.length) parts.push(`Arguments: ${test.argv.join(' ')}`)
+  for (const [name, text] of Object.entries(test.files ?? {})) parts.push(`--- ${name} ---\n${text.replace(/\n+$/, '')}`)
+  return parts.join('\n') || '—'
 }
 
 /**

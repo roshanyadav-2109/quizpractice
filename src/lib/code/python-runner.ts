@@ -55,15 +55,23 @@ sys.modules['psycopg2'] = _psycopg2
 exec(_oppe_psycopg2_src, _psycopg2.__dict__)
 _psycopg2._install(lambda sql: _oppe_bridge.exec(sql))
 
-def _oppe_run(user_code, input_str, files_json, argv_json):
+def _oppe_run(user_code, input_str, files_json, argv_json, outputs_json):
+    import tempfile, shutil
     files = json.loads(files_json or '{}')
     argv = json.loads(argv_json or '[]')
-    written = []
+    outputs = json.loads(outputs_json or '[]')
+    # Every run in a fresh folder: the test's files go in (subfolders too), nothing is left
+    # behind for the next run, and the files the test asks for are read back at the end.
+    home = os.getcwd()
+    work = tempfile.mkdtemp()
+    os.chdir(work)
     for name, content in files.items():
         try:
+            folder = os.path.dirname(name)
+            if folder:
+                os.makedirs(folder, exist_ok=True)
             with open(name, 'w', encoding='utf-8') as fh:
                 fh.write(content)
-            written.append(name)
         except OSError:
             pass
 
@@ -72,6 +80,7 @@ def _oppe_run(user_code, input_str, files_json, argv_json):
     sys.stdin = io.StringIO(input_str)
     sys.argv = ['main.py'] + [str(a) for a in argv]
     ok = True
+    written = {}
     try:
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             exec(user_code, {"__name__": "__main__"})
@@ -82,13 +91,16 @@ def _oppe_run(user_code, input_str, files_json, argv_json):
         traceback.print_exc(file=err)
     finally:
         sys.stdin, sys.argv = old_stdin, old_argv
-        # Don't let one run's input file be read by the next one.
-        for name in written:
+        os.chdir(work)
+        for name in outputs:
             try:
-                os.remove(name)
+                with open(name, encoding='utf-8') as fh:
+                    written[name] = fh.read()
             except OSError:
-                pass
-    return [ok, out.getvalue(), err.getvalue()]
+                written[name] = None
+        os.chdir(home)
+        shutil.rmtree(work, ignore_errors=True)
+    return [ok, out.getvalue(), err.getvalue(), json.dumps(written)]
 \`);
   })();
   return ready;
@@ -109,7 +121,7 @@ async function attachDatabase(setupSql) {
 }
 
 self.onmessage = async (e) => {
-  const { id, type, code, stdin, setupSql, files, argv } = e.data;
+  const { id, type, code, stdin, setupSql, files, argv, outputFiles } = e.data;
   if (type === 'init') {
     try { await ensure(); self.postMessage({ id, type: 'ready' }); }
     catch (err) { ready = null; self.postMessage({ id, type: 'error', error: String(err) }); }
@@ -125,11 +137,12 @@ self.onmessage = async (e) => {
         stdin || '',
         JSON.stringify(files || {}),
         JSON.stringify(argv || []),
+        JSON.stringify(outputFiles || []),
       );
       const arr = res.toJs();
       res.destroy();
       fn.destroy();
-      self.postMessage({ id, type: 'result', ok: arr[0], stdout: arr[1], stderr: arr[2] });
+      self.postMessage({ id, type: 'result', ok: arr[0], stdout: arr[1], stderr: arr[2], files: JSON.parse(arr[3]) });
     } catch (err) {
       self.postMessage({ id, type: 'result', ok: false, stdout: '', stderr: String(err) });
     }
@@ -141,10 +154,12 @@ self.onmessage = async (e) => {
 export interface RunContext {
   /** SQL that builds the question's database. Postgres loads only if set. */
   setupSql?: string | null
-  /** Files placed in the working directory, e.g. { "number.txt": "3" }. */
+  /** Files placed in the working directory, e.g. { "number.txt": "3", "data/a.csv": "..." }. */
   files?: Record<string, string>
   /** Arguments after the program name, so argv[0] here is sys.argv[1]. */
   argv?: string[]
+  /** Files to read back after the run, for questions where the program writes a file. */
+  outputFiles?: string[]
 }
 
 export type { RunResult }
@@ -156,7 +171,7 @@ export function usePythonRunner(runTimeoutMs = 15000) {
     load,
     run: useCallback(
       (code: string, stdin: string, context: RunContext = {}): Promise<RunResult> =>
-        run({ code, stdin, setupSql: context.setupSql ?? null, files: context.files ?? {}, argv: context.argv ?? [] }),
+        run({ code, stdin, setupSql: context.setupSql ?? null, files: context.files ?? {}, argv: context.argv ?? [], outputFiles: context.outputFiles ?? [] }),
       [run],
     ),
   }
