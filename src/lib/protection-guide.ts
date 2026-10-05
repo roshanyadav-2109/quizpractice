@@ -79,6 +79,19 @@ export const GUIDE: Record<string, RuleGuide> = {
     measured: 'Search was uncounted before, so an account could pull 40 hits per query without limit.',
     undo: 'Set to Watch or Off, or change the numbers.',
   },
+  code_run_limit: {
+    group: 'limits',
+    measures: 'Java programs run by one account, in the last hour and in the last 24 hours.',
+    how: [
+      'Each Java run counts: a Submit runs every test, one run each. Staff and teachers are exempt.',
+      'Java is the one language that runs on our server, so each run costs a JVM. The runner already queues and caps its own CPU; this stops one account from keeping it busy for everyone else.',
+    ],
+    whenItActs: 'Refuses the run with a notice to try again later. Logged as "refused".',
+    inWatch: 'Logs "would refuse" and lets the run go ahead.',
+    risk: 'Low: a student working hard on one question uses a few dozen runs an hour, far under 240.',
+    measured: 'New with the Java runner: no history yet. Watch the logged events for the first days and adjust.',
+    undo: 'Set to Watch or Off, or change the numbers.',
+  },
   machine_pace: {
     group: 'signals',
     short: 'machine pace',
@@ -275,6 +288,18 @@ export function describe(key: string, p: Record<string, number>): Description {
         what: `An account that searches ${hourly} times within an hour, or ${daily} within a day, is refused the next search.`,
         how: 'Every search by a signed-in account is counted. Staff and teachers are exempt. Past the limit the search shows a notice instead of results.',
         repercussions: `Search results quote the questions, so each result page is another way to copy them (up to 40 hits a query). A student searching more than ${hourly} times an hour is stopped for the rest of the hour.`,
+        warnings,
+      }
+    }
+    case 'code_run_limit': {
+      const hourly = n(p.hourly)
+      const daily = n(p.daily)
+      if (hourly > daily) warnings.push('The hourly number is higher than the daily one.')
+      if (hourly < 30) warnings.push('Under 30 an hour a student running every test of a Submit can hit this while working normally.')
+      return {
+        what: `An account that runs ${hourly} Java programs within an hour, or ${daily} within a day, is refused the next run.`,
+        how: 'Every Java run by a signed-in account is counted, one per test of a Submit. Staff and teachers are exempt. Past the limit the run shows a notice instead of output.',
+        repercussions: `Each run takes a JVM on the server, so the limit keeps one account from filling the runner's two slots and its 30-place queue for everyone else. A student stopped at ${hourly} an hour can run Java again once older runs fall out of the hour.`,
         warnings,
       }
     }

@@ -379,7 +379,7 @@ async function Rules() {
   const SIGNALS = ['machine_pace', 'no_use', 'bot_agent', 'subject_spread', 'no_receipts']
   const signalModes = SIGNALS.map((key) => ({ label: byKey.get(key)?.label.replace('Signal: ', '') ?? key, mode: byKey.get(key)?.mode ?? 'off' }))
   // Within a group, the order the rules are explained in.
-  const ORDER = ['caps', 'pace', 'search_limit', 'machine_pace', 'no_use', 'bot_agent', 'subject_spread', 'no_receipts', 'auto_ban', 'linked', 'device_block', 'ip_block', 'lockdown']
+  const ORDER = ['caps', 'pace', 'search_limit', 'code_run_limit', 'machine_pace', 'no_use', 'bot_agent', 'subject_spread', 'no_receipts', 'auto_ban', 'linked', 'device_block', 'ip_block', 'lockdown']
   const ordered = [...rules].sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key))
   return (
     <div className="flex flex-col gap-6">

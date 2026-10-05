@@ -11,6 +11,7 @@ Switchboard: **/admin/protection** (admins only). Migrations 0042 to 0044; code 
 | caps | 100 new papers a day, 30 an hour, per account | enforce |
 | pace | wait 8 s / 20 s / 45 s between new papers after the first 10 of the day | **watch** |
 | search_limit | 60 searches an hour, 300 a day | enforce |
+| code_run_limit | 240 Java runs an hour, 1,200 a day, per account (migration 0053; Java runs on the server, so each costs a JVM) | enforce |
 | machine_pace, no_use, subject_spread | signals scored after every paper opened (gaps use each paper's first opening; "use" = an attempt, an explanation read or a reading receipt, because learning mode makes no attempts) | enforce |
 | bot_agent | browser name sent with paper-opening requests (never the sign-in session: the site's own server finishes some sign-ins as "node") | **watch** |
 | no_receipts | papers opened but never read (page leaves a receipt) | **watch** |
