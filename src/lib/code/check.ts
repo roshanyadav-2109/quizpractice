@@ -3,10 +3,19 @@ import type { RunContext, RunResult } from '@/lib/code/python-runner'
 import type { CheckResult, CodeSpec, CodeTest, TestOutcome } from '@/lib/code/types'
 import { rowsAsText } from '@/lib/code/sql-runner'
 
+type ProgramRunner = (code: string, stdin: string, context: RunContext) => Promise<RunResult>
+
 export interface Runners {
-  python: (code: string, stdin: string, context: RunContext) => Promise<RunResult>
+  python: ProgramRunner
+  c: ProgramRunner
+  shell: ProgramRunner
+  java: ProgramRunner
   sql: (query: string, setup: string | null) => Promise<SqlResultLike>
 }
+
+/** The runner for a program question: everything but SQL is a program reading input and printing. */
+const programRunner = (language: CodeSpec['language'], runners: Runners): ProgramRunner =>
+  language === 'c' ? runners.c : language === 'shell' ? runners.shell : language === 'java' ? runners.java : runners.python
 
 /** "Write a function" questions: the hidden harness reads the input, calls it and prints the result. */
 export function withHarness(spec: CodeSpec, code: string): string {
@@ -21,7 +30,7 @@ async function checkOne(spec: CodeSpec, code: string, test: CodeTest, runners: R
     const passed = !result.error && (await rowsDigest(result, spec.ordered)) === test.expectedHash
     return { position: test.position, hidden: test.hidden, passed, stdin: null, expected: show(test.expected), got: show(rowsAsText(result)), stderr: result.error ?? '' }
   }
-  const res = await runners.python(withHarness(spec, code), test.stdin, { setupSql: spec.language === 'python-pg' ? setup : null, files: test.files ?? undefined, argv: test.argv ?? undefined })
+  const res = await programRunner(spec.language, runners)(withHarness(spec, code), test.stdin, { setupSql: spec.language === 'python-pg' ? setup : null, files: test.files ?? undefined, argv: test.argv ?? undefined })
   const passed = !res.timedOut && (await outputDigest(res.stdout)) === test.expectedHash
   return {
     position: test.position,

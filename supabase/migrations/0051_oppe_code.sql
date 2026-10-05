@@ -23,8 +23,9 @@ create table public.code_specs (
   -- The question's name, for the list beside the paper (the question text does not repeat it).
   title         text not null,
   -- python: stdin/stdout program or function; sql: a query; python-pg: Python with psycopg2
-  -- talking to an in-browser Postgres.
-  language      text not null check (language in ('python', 'sql', 'python-pg')),
+  -- talking to an in-browser Postgres; c: compiled by Clang in the browser; shell: a bash
+  -- script, run in the browser; java: compiled and run on our server.
+  language      text not null check (language in ('python', 'sql', 'python-pg', 'c', 'shell', 'java')),
   starter_code  text,
   -- Appended after the student's code for "write a function" questions: it reads the test's
   -- input, calls the function and prints what it returns.

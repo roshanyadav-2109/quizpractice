@@ -13,7 +13,8 @@ export interface CodeTest {
   argv: string[] | null
 }
 
-export type CodeLanguage = 'python' | 'sql' | 'python-pg'
+/** python-pg: Python talking to the question's database. java runs on our server, the rest in the browser. */
+export type CodeLanguage = 'python' | 'sql' | 'python-pg' | 'c' | 'shell' | 'java'
 
 /** How to run one programming question, as the browser sees it. */
 export interface CodeSpec {

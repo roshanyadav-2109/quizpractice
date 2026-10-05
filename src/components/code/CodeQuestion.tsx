@@ -6,15 +6,30 @@ import { SchemaDiagram } from '@/components/code/SchemaDiagram'
 import { Play } from '@/components/ui/icons'
 import { buttonClass } from '@/components/ui/primitives'
 import { checkCode } from '@/lib/code/check'
+import { useCRunner } from '@/lib/code/c-runner'
+import { useJavaRunner } from '@/lib/code/java-runner'
 import { usePythonRunner } from '@/lib/code/python-runner'
+import { useShellRunner } from '@/lib/code/shell-runner'
 import { useSqlRunner } from '@/lib/code/sql-runner'
 import type { CheckResult, CodeSpec, CodeTest, TestOutcome } from '@/lib/code/types'
 
-const LANGUAGE_LABEL: Record<CodeSpec['language'], string> = { python: 'Python 3', sql: 'SQL', 'python-pg': 'Python 3 with PostgreSQL' }
+const LANGUAGE_LABEL: Record<CodeSpec['language'], string> = {
+  python: 'Python 3',
+  sql: 'SQL',
+  'python-pg': 'Python 3 with PostgreSQL',
+  c: 'C',
+  shell: 'Bash',
+  java: 'Java',
+}
+
+/** The editor's highlighting for each language. */
+const editorLanguage = (language: CodeSpec['language']) =>
+  language === 'sql' ? 'sql' : language === 'c' || language === 'java' ? 'c-like' : language === 'shell' ? 'shell' : 'python'
 
 /**
  * An OPPE coding question, laid out like the OPPE screen: the question on the left with its test
- * cases on a second tab, the editor on the right. Code runs in the browser (Pyodide, PGlite).
+ * cases on a second tab, the editor on the right. Code runs in the browser (Pyodide, PGlite,
+ * Clang, just-bash), except Java, which runs on our server.
  * "Run sample tests" checks the public tests; "Submit" checks the private ones too, which report
  * only pass or fail.
  */
@@ -40,6 +55,9 @@ export function CodeQuestion({
   const value = code ?? spec.starterCode ?? ''
   const sqlLike = spec.language === 'sql'
   const python = usePythonRunner(spec.timeLimitMs)
+  const c = useCRunner(spec.timeLimitMs)
+  const shell = useShellRunner(spec.timeLimitMs)
+  const java = useJavaRunner(spec.timeLimitMs)
   const sql = useSqlRunner()
   const [tab, setTab] = useState<'question' | 'tests'>('question')
   const [busy, setBusy] = useState<'run' | 'submit' | null>(null)
@@ -49,11 +67,16 @@ export function CodeQuestion({
   // Start the runtime while the question is being read. (Each question mounts its own panel.)
   useEffect(() => {
     if (sqlLike) sql.warm([...new Set(spec.tests.map((t) => t.setupSql ?? spec.setupSql ?? ''))])
-    else void python.load()
+    else if (spec.language === 'c') c.load()
+    else if (spec.language === 'shell') shell.load()
+    else if (spec.language !== 'java') python.load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spec.questionId])
 
-  const runners = useMemo(() => ({ python: python.run, sql: sql.run }), [python.run, sql.run])
+  const runners = useMemo(
+    () => ({ python: python.run, c: c.run, shell: shell.run, java: java.run, sql: sql.run }),
+    [python.run, c.run, shell.run, java.run, sql.run],
+  )
 
   const check = useCallback(
     async (scope: 'visible' | 'all') => {
@@ -130,7 +153,7 @@ export function CodeQuestion({
           <CodeEditor
             value={value}
             onChange={(next) => !disabled && onChange(next)}
-            language={sqlLike ? 'sql' : 'python'}
+            language={editorLanguage(spec.language)}
             ariaLabel={sqlLike ? 'Your query' : 'Your code'}
             fill
             fontSize={fontSize}
@@ -258,12 +281,21 @@ function TestCard({ label, test, outcome, sqlLike }: { label: string; test: Code
       {failed && outcome ? (
         <Box
           title={outcome.stderr ? 'Error' : 'Your output'}
-          text={(outcome.stderr ? outcome.stderr.trim().split(/\r?\n/).slice(-6).join('\n') : outcome.got) || '(no output)'}
+          text={(outcome.stderr ? errorExcerpt(outcome.stderr) : outcome.got) || '(no output)'}
           wrong
         />
       ) : null}
     </div>
   )
+}
+
+/**
+ * The part of an error worth reading. A compiler (C, Java) reports the first mistake first, and
+ * later ones often follow from it; a Python traceback ends with what went wrong.
+ */
+function errorExcerpt(stderr: string): string {
+  const lines = stderr.trim().split(/\r?\n/)
+  return /(^|\n)\S+\.(c|java):\d+/.test(stderr) ? lines.slice(0, 10).join('\n') : lines.slice(-6).join('\n')
 }
 
 function Box({ title, text, wrong = false }: { title: string; text: string; wrong?: boolean }) {

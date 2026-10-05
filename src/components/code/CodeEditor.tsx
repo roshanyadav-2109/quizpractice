@@ -149,8 +149,70 @@ function highlightSql(code: string): string {
   return out
 }
 
-function highlight(code: string, language: 'python' | 'sql'): string {
-  const body = language === 'sql' ? highlightSql(code) : highlightPython(code)
+/** C and Java share a shape: // and block comments, "strings" and 'c'haracters, #include lines. */
+const C_KEYWORDS = new Set(
+  (
+    'auto break case char const continue default do double else enum extern float for goto if inline int long ' +
+    'register return short signed sizeof static struct switch typedef union unsigned void volatile while bool ' +
+    'abstract boolean byte catch class extends final finally implements import instanceof interface native new ' +
+    'package private protected public super synchronized this throw throws transient try var record true false null NULL'
+  ).split(' '),
+)
+const C_BUILTINS = new Set(
+  'printf scanf puts gets fgets fopen fclose fprintf fscanf malloc calloc realloc free strlen strcpy strcmp strcat memset main String System Scanner Math Integer ArrayList HashMap List Map'.split(' '),
+)
+const C_TOKEN = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|^[ \t]*#[^\n]*|[A-Za-z_]\w*|[\s\S]/gm
+
+function highlightC(code: string): string {
+  let out = ''
+  let m: RegExpExecArray | null
+  C_TOKEN.lastIndex = 0
+  while ((m = C_TOKEN.exec(code))) {
+    const t = m[0]
+    const head = t.trimStart()[0] ?? ''
+    let color: string | null = null
+    if (t.startsWith('//') || t.startsWith('/*')) color = COMMENT
+    else if (head === '#') color = KEYWORD
+    else if (head === '"' || head === "'") color = STRING
+    else if (/[A-Za-z_]/.test(head)) {
+      if (C_KEYWORDS.has(t)) color = KEYWORD
+      else if (C_BUILTINS.has(t)) color = BUILTIN
+    }
+    out += paint(t, color)
+  }
+  return out
+}
+
+/** Bash: # comments (not $# or ${#x}), quoted strings, $variables, and the shell's own words. */
+const SH_KEYWORDS = new Set('if then else elif fi for while until do done case esac in function select return break continue local export readonly declare'.split(' '))
+const SH_BUILTINS = new Set('echo printf read cd test exit shift set unset source eval let awk sed grep cut sort uniq tr wc head tail cat find xargs'.split(' '))
+const SH_TOKEN = /(?<![$\w{])#[^\n]*|"(?:\\.|[^"\\])*"|'[^']*'|\$\{[^}\n]*\}|\$[A-Za-z_]\w*|\$[0-9#?@*$!]|[A-Za-z_]\w*|[\s\S]/g
+
+function highlightShell(code: string): string {
+  let out = ''
+  let m: RegExpExecArray | null
+  SH_TOKEN.lastIndex = 0
+  while ((m = SH_TOKEN.exec(code))) {
+    const t = m[0]
+    const head = t[0]
+    let color: string | null = null
+    if (head === '#') color = COMMENT
+    else if (head === '"' || head === "'") color = STRING
+    else if (head === '$') color = BUILTIN
+    else if (/[A-Za-z_]/.test(head)) {
+      if (SH_KEYWORDS.has(t)) color = KEYWORD
+      else if (SH_BUILTINS.has(t)) color = BUILTIN
+    }
+    out += paint(t, color)
+  }
+  return out
+}
+
+export type EditorLanguage = 'python' | 'sql' | 'c-like' | 'shell'
+
+function highlight(code: string, language: EditorLanguage): string {
+  const body =
+    language === 'sql' ? highlightSql(code) : language === 'c-like' ? highlightC(code) : language === 'shell' ? highlightShell(code) : highlightPython(code)
   // Trailing newline keeps the last line's height in sync with the textarea.
   return body + '\n'
 }
@@ -185,7 +247,7 @@ export function CodeEditor({
   /** Grow to fill the parent (parent must have a bounded height). */
   fill?: boolean
   /** Which highlighter to use. */
-  language?: 'python' | 'sql'
+  language?: EditorLanguage
   /** Text size in pixels. */
   fontSize?: number
 }) {
