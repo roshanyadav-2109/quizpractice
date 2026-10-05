@@ -13,7 +13,6 @@ const ROW = 20 // column row height
 const GAP_X = 72 // space between layers, room for the lines to curve
 const GAP_Y = 20 // space between tables in a layer
 const PAD = 8 // canvas padding
-const GRID = 22 // dot spacing on the canvas at 100%
 const FIT_MARGIN = 16 // space kept round the tables when fitted
 const FIT_BOTTOM = 44 // and under them, for the legend and zoom controls
 const MIN_ZOOM = 0.3
@@ -155,12 +154,6 @@ export const SchemaDiagram = memo(function SchemaDiagram({ tables, label }: { ta
     <div
       ref={viewport}
       className="relative mt-6 h-[420px] cursor-grab touch-none overflow-hidden rounded-control border border-rule bg-surface-2 active:cursor-grabbing"
-      // A dotted grid that moves and scales with the tables, so dragging reads as moving a canvas.
-      style={{
-        backgroundImage: 'radial-gradient(var(--color-rule-strong) 1px, transparent 1.2px)',
-        backgroundSize: `${GRID * zoom}px ${GRID * zoom}px`,
-        backgroundPosition: `${pan.x}px ${pan.y}px`,
-      }}
       onPointerDown={(e) => {
         if ((e.target as Element).closest('button')) return
         drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y }
