@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { paths, programSlug } from '@/lib/seo/paths'
+import { examLabel } from '@/lib/seo/names'
 import {
   getBrowseTree,
   getCatalogueCounts,
@@ -136,6 +137,7 @@ function examMenu(examTypes: ExamType[], index: PaperIndexRow[], tree: ProgramWi
   const columns = examTypes
     .map((exam) => {
       const rows = index.filter((row) => row.exam_type_id === exam.id)
+      if (exam.slug === 'oppe') return oppeColumn(exam, rows, tree)
       const branches = tree.filter((program) => rows.some((row) => programOf.get(row.subject_id) === program))
       const terms = termsOf(rows)
       return {
@@ -166,4 +168,37 @@ function examMenu(examTypes: ExamType[], index: PaperIndexRow[], tree: ProgramWi
     .filter((column) => column.groups.length > 0)
 
   return columns.length > 0 ? { key: 'exams', label: 'Exams', icon: artFor('exams', 'end-term'), columns } : null
+}
+
+/**
+ * OPPE is only sat in the programming courses, so its column lists those subjects, under the
+ * level each belongs to, rather than terms: only a subject with OPPE papers appears, and only
+ * a level with such a subject gets a heading. The programme is named too when more than one
+ * has OPPE subjects.
+ */
+function oppeColumn(exam: ExamType, rows: PaperIndexRow[], tree: ProgramWithLevels[]) {
+  const withOppe = new Set(rows.map((row) => row.subject_id))
+  const programs = tree.filter((program) => program.levels.some((level) => level.subjects.some((subject) => withOppe.has(subject.id))))
+  const groups = programs.flatMap((program) =>
+    program.levels
+      .map((level) => ({
+        heading: programs.length > 1 ? `${program.short_name ?? program.name}, ${level.name}` : level.name,
+        links: level.subjects
+          .filter((subject) => withOppe.has(subject.id))
+          .map((subject) => ({
+            href: paths.subjectExam(subject.slug, exam.slug),
+            title: subject.name,
+            caption: subject.code,
+            icon: artFor('subjects', subject.slug),
+          })),
+      }))
+      .filter((group) => group.links.length > 0),
+  )
+  return {
+    key: exam.slug,
+    name: examLabel(exam),
+    icon: artFor('exams', exam.slug),
+    groups,
+    more: { href: paths.exam(exam.slug), label: `All ${examLabel(exam)} papers` },
+  }
 }

@@ -28,6 +28,11 @@ export function bothNames(subject: Pick<Subject, 'name' | 'aliases'> & { short_n
 }
 
 /** "January 2025 term" */
+/** An exam's name on menus and cards. Only OPPE differs: its papers include mocks, so it is practice. */
+export function examLabel(exam: { slug: string; name: string }): string {
+  return exam.slug === 'oppe' ? 'OPPE Practice' : exam.name
+}
+
 export function termName(term: Term | null): string {
   return term ? term.label : 'Undated'
 }
