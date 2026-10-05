@@ -191,9 +191,9 @@ function Tests({
   const allPassed = result !== null && result.check.passed === result.check.total
   const sqlLike = spec.language === 'sql'
   return (
-    <div className="mt-5 flex flex-col gap-4">
+    <div className="mt-4 flex flex-col gap-3">
       {result ? (
-        <div className="flex flex-col gap-2.5 rounded-control border border-rule p-3">
+        <div className="flex flex-col gap-2 rounded-[3px] border border-rule px-2.5 py-2">
           <Meter label="Sample tests" passed={passed(publicTests)} failed={failed(publicTests)} total={publicTests.length} ran />
           <Meter
             label="Hidden tests"
@@ -205,12 +205,12 @@ function Tests({
         </div>
       ) : null}
       {allPassed ? (
-        <p className="rounded-control border border-rule px-3 py-2.5 text-meta font-medium text-ink">
+        <p className="rounded-[3px] border border-rule px-2.5 py-2 text-meta font-medium text-ink">
           {result.scope === 'all' ? `All ${result.check.total} tests passed.` : `All ${result.check.total} sample tests passed.`}
         </p>
       ) : null}
       {busy ? <p className="text-meta text-ink-faint">Checking…</p> : null}
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2">
         {publicTests.map((t, i) => (
           <TestCard key={t.position} label={`Test ${i + 1}`} test={t} outcome={outcomeOf(t)} sqlLike={sqlLike} />
         ))}
@@ -239,17 +239,17 @@ function Meter({ label, passed, failed, total, ran }: { label: string; passed: n
 function TestCard({ label, test, outcome, sqlLike }: { label: string; test: CodeTest; outcome: TestOutcome | null; sqlLike: boolean }) {
   const failed = outcome ? !outcome.passed : false
   return (
-    <div className={`overflow-hidden rounded-control border ${failed ? 'border-incorrect/40' : 'border-rule'}`}>
-      <div className={`flex items-center justify-between gap-3 border-b px-3 py-1.5 text-micro font-medium ${failed ? 'border-incorrect/40 text-incorrect' : 'border-rule text-ink'}`}>
+    <div className={`overflow-hidden rounded-[3px] border ${failed ? 'border-incorrect/40' : 'border-rule'}`}>
+      <div className={`flex items-center justify-between gap-3 border-b px-2.5 py-1 text-micro font-medium ${failed ? 'border-incorrect/40 text-incorrect' : 'border-rule text-ink'}`}>
         <span>{label}</span>
         {outcome ? <span className={failed ? undefined : 'text-ink-muted'}>{failed ? 'Failed' : 'Passed'}</span> : null}
       </div>
-      <div className={`grid gap-3 p-3 ${sqlLike ? '' : 'sm:grid-cols-2'}`}>
+      <div className={`grid gap-2 p-2.5 ${sqlLike ? '' : 'sm:grid-cols-2'}`}>
         {sqlLike ? null : <Box title="Input" text={test.stdin || '—'} />}
         <Box title={sqlLike ? 'Expected result' : 'Expected'} text={test.expected || '—'} />
       </div>
       {failed && outcome ? (
-        <div className="px-3 pb-3">
+        <div className="px-2.5 pb-2.5">
           <Box
             title={outcome.stderr ? 'Error' : 'Your output'}
             text={(outcome.stderr ? outcome.stderr.trim().split(/\r?\n/).slice(-6).join('\n') : outcome.got) || '(no output)'}
@@ -263,8 +263,8 @@ function TestCard({ label, test, outcome, sqlLike }: { label: string; test: Code
 function Box({ title, text }: { title: string; text: string }) {
   return (
     <div className="min-w-0">
-      <p className="mb-1 text-micro text-ink-muted">{title}</p>
-      <pre className="overflow-x-auto rounded-control border border-rule bg-surface px-2.5 py-2 font-mono text-[0.8125rem] leading-relaxed whitespace-pre-wrap text-ink">{text}</pre>
+      <p className="mb-0.5 text-micro text-ink-muted">{title}</p>
+      <pre className="overflow-x-auto rounded-[3px] border border-rule bg-surface px-2 py-1.5 font-mono text-[0.8125rem] leading-relaxed whitespace-pre-wrap text-ink">{text}</pre>
     </div>
   )
 }
