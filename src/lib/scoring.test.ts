@@ -127,3 +127,22 @@ test('attempt total excludes manually marked questions from max score', () => {
   assert.equal(graded.manualCount, 1)
   assert.equal(graded.correctCount, 1)
 })
+
+test('best-of section: only the best answers count, and the section is out of its best marks', () => {
+  const sql = mcq({ id: 's', type: 'programming', options: [], marks: 10 })
+  const pg1 = mcq({ id: 'p1', type: 'programming', options: [], marks: 20 })
+  const pg2 = mcq({ id: 'p2', type: 'programming', options: [], marks: 20 })
+  const responses = {
+    s: { code: 'x', passed: 1, total: 1 },
+    p1: { code: 'x', passed: 2, total: 4 },
+    p2: { code: 'x', passed: 4, total: 4 },
+  }
+  const solveAnyOne = [{ questionIds: ['p1', 'p2'], bestOf: 1 }]
+  const graded = gradeAttempt([sql, pg1, pg2], responses, solveAnyOne)
+  assert.equal(graded.maxScore, 30)
+  assert.equal(graded.score, 30)
+  // Answering only one of the pair still earns the full section.
+  assert.equal(gradeAttempt([sql, pg1, pg2], { s: responses.s, p2: responses.p2 }, solveAnyOne).score, 30)
+  // Without the rule, every question counts.
+  assert.equal(gradeAttempt([sql, pg1, pg2], responses).maxScore, 50)
+})

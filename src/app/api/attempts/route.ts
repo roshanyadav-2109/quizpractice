@@ -5,6 +5,7 @@ import { TAG, refresh } from '@/lib/cache'
 import { getSetContext } from '@/lib/queries'
 import { openSet, recordSignal, refusal } from '@/lib/access'
 import { gradeAttempt } from '@/lib/scoring'
+import { bestOfGroups, getCodeSections, getCodeSpecs } from '@/lib/code/queries'
 import type { AnswerResponse } from '@/types/db'
 
 /**
@@ -77,9 +78,14 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: 'That question set does not exist.' }, { status: 404 })
   }
 
+  // OPPE papers can have "Solve any one" sections, where only the best answers count.
+  const codeIds = context.questions.filter((q) => q.type === 'programming').map((q) => q.id)
+  const bestOf = codeIds.length ? bestOfGroups(await getCodeSections(setId), await getCodeSpecs(setId, codeIds)) : []
+
   const graded = gradeAttempt(
     context.questions,
     responses as Record<string, AnswerResponse>,
+    bestOf,
   )
 
   const { data: attempt, error: attemptError } = await supabase

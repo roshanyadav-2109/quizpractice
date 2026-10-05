@@ -14,7 +14,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { BlockRenderer } from '@/components/blocks/BlockRenderer'
 import { AnswerInput } from './AnswerInput'
-import type { CodeSpec } from '@/lib/code/types'
+import type { CodeSection, CodeSpec } from '@/lib/code/types'
 import { CodeQuestion } from '@/components/code/CodeQuestion'
 import { ExamTimer } from './ExamTimer'
 import { LazySolutionPanel } from '@/components/question/LazySolutionPanel'
@@ -55,6 +55,8 @@ export interface ExamRunnerProps {
   questions: QuestionWithOptions[]
   /** How to run and check each OPPE (programming) question, by question id. */
   codeSpecs?: Record<string, CodeSpec>
+  /** OPPE sections with their rules, e.g. "Solve any one", shown in the question list. */
+  codeSections?: CodeSection[]
   meta: {
     examTypeName: string
     subjectName: string
@@ -447,12 +449,12 @@ export function ExamRunner(props: ExamRunnerProps) {
 
   // An OPPE paper lists its questions by section and title, on the left, as the OPPE screen does.
   const oppeList = questions.every((q) => q.type === 'programming' && props.codeSpecs?.[q.id])
-    ? questions.reduce<{ name: string | null; items: { id: string; number: number; title: string }[] }[]>((groups, q) => {
+    ? questions.reduce<{ name: string | null; note: string | null; items: { id: string; number: number; title: string }[] }[]>((groups, q) => {
         const name = props.codeSpecs?.[q.id]?.section ?? null
         const title = props.codeSpecs?.[q.id]?.title || `Question ${q.number}`
         const last = groups.at(-1)
         if (last && last.name === name) last.items.push({ id: q.id, number: q.number, title })
-        else groups.push({ name, items: [{ id: q.id, number: q.number, title }] })
+        else groups.push({ name, note: props.codeSections?.find((s) => s.name === name)?.note ?? null, items: [{ id: q.id, number: q.number, title }] })
         return groups
       }, [])
     : undefined
@@ -996,7 +998,7 @@ function QuestionList({
   activeId,
   onJump,
 }: {
-  sections: { name: string | null; items: { id: string; number: number; title: string }[] }[]
+  sections: { name: string | null; note?: string | null; items: { id: string; number: number; title: string }[] }[]
   stateFor: (id: string) => PaletteState
   activeId: string
   onJump: (id: string) => void
@@ -1021,7 +1023,10 @@ function QuestionList({
               aria-expanded={open.has(i)}
               className="flex w-full items-center justify-between gap-2 px-5 py-3 text-left text-meta font-medium text-ink transition-colors hover:bg-surface-2"
             >
-              <span className="truncate">{section.name}</span>
+              <span className="min-w-0">
+                <span className="block truncate">{section.name}</span>
+                {section.note ? <span className="block text-micro font-normal text-ink-muted">{section.note}</span> : null}
+              </span>
               <CaretDown size={16} aria-hidden="true" className={`shrink-0 text-ink-muted transition-transform ${open.has(i) ? 'rotate-180' : ''}`} />
             </button>
           ) : null}
@@ -1071,7 +1076,7 @@ function PalettePane({
   discussion?: { count: number | undefined; open: boolean; onToggle: () => void }
   footer: React.ReactNode
   /** OPPE papers: the questions by section, with their titles, as the OPPE screen lists them. */
-  list?: { name: string | null; items: { id: string; number: number; title: string }[] }[]
+  list?: { name: string | null; note?: string | null; items: { id: string; number: number; title: string }[] }[]
 }) {
   const [legendOpen, setLegendOpen] = useState(false)
   const legendId = useId()

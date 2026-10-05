@@ -2,7 +2,7 @@ import 'server-only'
 import { unstable_cache } from 'next/cache'
 import { contentClient } from '@/lib/supabase/content'
 import { TAG } from '@/lib/cache'
-import type { CodeLanguage, CodeSpec } from '@/lib/code/types'
+import type { CodeLanguage, CodeSection, CodeSpec } from '@/lib/code/types'
 
 interface SpecRow {
   question_id: string
@@ -95,4 +95,29 @@ export function getCodeSpecs(setId: string, questionIds: string[]): Promise<Reco
     ['code-specs', setId],
     { tags: [TAG.catalogue, TAG.set(setId)], revalidate: 24 * 60 * 60 },
   )(questionIds)
+}
+
+/** A set's OPPE sections and their rules, in order. Cached with the set. */
+export function getCodeSections(setId: string): Promise<CodeSection[]> {
+  return unstable_cache(
+    async () => {
+      const { data, error } = await contentClient()
+        .from('code_sections')
+        .select('name, best_of, note')
+        .eq('set_id', setId)
+        .order('position')
+        .returns<{ name: string; best_of: number | null; note: string | null }[]>()
+      if (error) throw new Error(`code_sections failed — ${error.message}`)
+      return (data ?? []).map((s) => ({ name: s.name, bestOf: s.best_of, note: s.note }))
+    },
+    ['code-sections', setId],
+    { tags: [TAG.catalogue, TAG.set(setId)], revalidate: 24 * 60 * 60 },
+  )()
+}
+
+/** "Best of" groups for marking: each ruled section's questions, found by their spec's section. */
+export function bestOfGroups(sections: CodeSection[], specs: Record<string, CodeSpec>): { questionIds: string[]; bestOf: number }[] {
+  return sections
+    .filter((s) => s.bestOf)
+    .map((s) => ({ questionIds: Object.values(specs).filter((spec) => spec.section === s.name).map((spec) => spec.questionId), bestOf: s.bestOf! }))
 }

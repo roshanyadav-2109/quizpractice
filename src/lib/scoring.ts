@@ -143,17 +143,36 @@ export interface GradedAttempt {
   manualCount: number
 }
 
+/** A section where only the best few answers count, as OPPE's "Solve any one" of two. */
+export interface BestOfGroup {
+  questionIds: string[]
+  bestOf: number
+}
+
 export function gradeAttempt(
   questions: QuestionWithOptions[],
   responses: Record<string, AnswerResponse | null | undefined>,
+  bestOf: BestOfGroup[] = [],
 ): GradedAttempt {
   const results = questions.map((question) => gradeQuestion(question, responses[question.id]))
 
   const autoMarked = results.filter((result) => result.autoMarked)
-  const score = autoMarked.reduce((sum, result) => sum + result.marksAwarded, 0)
-  const maxScore = questions
+  let score = autoMarked.reduce((sum, result) => sum + result.marksAwarded, 0)
+  let maxScore = questions
     .filter((question) => isAutoMarkable(question))
     .reduce((sum, question) => sum + Number(question.marks), 0)
+
+  // In a best-of section only the k highest-scoring answers count, and the section is out of its
+  // k highest-marked questions, so the paper has the same total for everyone.
+  for (const group of bestOf) {
+    const members = questions.filter((q) => group.questionIds.includes(q.id) && isAutoMarkable(q))
+    const k = Math.floor(group.bestOf)
+    if (k < 1 || k >= members.length) continue
+    const earned = members.map((q) => results.find((r) => r.questionId === q.id)!.marksAwarded).sort((a, b) => b - a)
+    const marks = members.map((q) => Number(q.marks)).sort((a, b) => b - a)
+    score += earned.slice(0, k).reduce((a, b) => a + b, 0) - earned.reduce((a, b) => a + b, 0)
+    maxScore += marks.slice(0, k).reduce((a, b) => a + b, 0) - marks.reduce((a, b) => a + b, 0)
+  }
 
   return {
     results,

@@ -57,3 +57,11 @@ export interface CheckResult {
   total: number
   outcomes: TestOutcome[]
 }
+
+/** An OPPE paper's section, with its rule ("Solve any one": bestOf 1) and note. */
+export interface CodeSection {
+  name: string
+  /** How many of its questions count; null when all of them do. */
+  bestOf: number | null
+  note: string | null
+}
