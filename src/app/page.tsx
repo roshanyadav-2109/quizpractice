@@ -8,7 +8,7 @@ import { formatCount } from '@/lib/format'
 import { getSeoCatalogue, type PaperEntry } from '@/lib/seo/catalogue'
 import { pageMetadata } from '@/lib/seo/metadata'
 import { webPage } from '@/lib/seo/jsonld'
-import { examLabel, isOppe, listOf, shortName, sittingDate, termName, yearSpan } from '@/lib/seo/names'
+import { listOf, shortName, sittingDate, termName, yearSpan } from '@/lib/seo/names'
 import { examFact } from '@/lib/seo/exam-facts'
 import { paths } from '@/lib/seo/paths'
 import { SITE } from '@/lib/seo/site'
@@ -242,7 +242,7 @@ export default async function HomePage() {
               >
                 <Art src={artFor('exams', exam.slug)} size={48} alt={`IITM BS ${exam.name}`} />
                 <span className="min-w-0 text-card text-ink group-hover:underline group-hover:underline-offset-4">
-                  {isOppe(exam.slug) ? examLabel(exam) : `${exam.name} PYQ`}
+                  {exam.name} PYQ
                 </span>
               </Link>
             </li>
