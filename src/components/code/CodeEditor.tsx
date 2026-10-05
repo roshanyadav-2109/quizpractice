@@ -174,6 +174,7 @@ export function CodeEditor({
   minRows = 10,
   fill = false,
   language = 'python',
+  fontSize = 14,
 }: {
   value: string
   onChange: (v: string) => void
@@ -185,6 +186,8 @@ export function CodeEditor({
   fill?: boolean
   /** Which highlighter to use. */
   language?: 'python' | 'sql'
+  /** Text size in pixels. */
+  fontSize?: number
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
   const preRef = useRef<HTMLPreElement>(null)
@@ -287,7 +290,7 @@ export function CodeEditor({
   return (
     <div
       className={`relative overflow-hidden rounded-control border border-rule-strong bg-surface focus-within:border-ink ${fill ? 'h-full' : ''} ${className ?? ''}`}
-      style={{ fontSize: '0.875rem' }}
+      style={{ fontSize: `${fontSize}px` }}
     >
       <pre
         ref={preRef}

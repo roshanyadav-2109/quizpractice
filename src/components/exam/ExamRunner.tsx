@@ -15,6 +15,7 @@ import { useRouter } from 'next/navigation'
 import { BlockRenderer } from '@/components/blocks/BlockRenderer'
 import { AnswerInput } from './AnswerInput'
 import type { CodeSpec } from '@/lib/code/types'
+import { CodeQuestion } from '@/components/code/CodeQuestion'
 import { ExamTimer } from './ExamTimer'
 import { LazySolutionPanel } from '@/components/question/LazySolutionPanel'
 import { SolutionVideoDock } from '@/components/question/SolutionVideoDock'
@@ -495,6 +496,45 @@ export function ExamRunner(props: ExamRunnerProps) {
     />
   )
 
+  // An OPPE coding question gets its own split screen: question and tests beside the editor.
+  const codeSpec = question.type === 'programming' ? props.codeSpecs?.[question.id] : undefined
+
+  const questionHeader = (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h1 className="text-card font-medium text-ink tabular-nums">
+          Question {question.number}
+        </h1>
+        <span className="rounded-md bg-correct-soft px-2 py-0.5 text-meta text-correct tabular-nums">
+          +{Number(question.marks)}
+        </span>
+        <span className="rounded-md bg-incorrect-soft px-2 py-0.5 text-meta text-incorrect tabular-nums">
+          −{negative}
+        </span>
+        <span className="text-meta text-ink-faint">{TYPE_LABEL[question.type]}</span>
+
+        {verdict?.autoMarked ? (
+          <span
+            className={`flex items-center gap-1.5 text-meta ${
+              verdict.isCorrect ? 'text-correct' : 'text-incorrect'
+            }`}
+          >
+            {verdict.isCorrect ? <CheckCircle size={16} weight="fill" /> : <XCircle size={16} weight="fill" />}
+            {verdict.isCorrect ? 'Correct' : 'Incorrect'} · {verdict.marksAwarded > 0 ? '+' : ''}
+            {verdict.marksAwarded}
+          </span>
+        ) : null}
+
+        <button
+          type="button"
+          onClick={() => instructionsDialog.current?.showModal()}
+          className="ml-auto inline-flex items-center gap-1.5 text-meta text-ink-muted hover:text-ink"
+        >
+          <Info size={16} aria-hidden="true" />
+          Instructions
+        </button>
+      </div>
+  )
+
   return (
     // Fixed to the visual viewport rather than sized with h-dvh: the root
     // layout's body is min-h-screen (100vh), and where the browser's 100vh and
@@ -566,43 +606,27 @@ export function ExamRunner(props: ExamRunnerProps) {
         <main className="flex min-w-0 flex-1 flex-col">
           {/* The question scrolls; the video dock sits over its bottom-left corner. */}
           <div ref={questionPane} className="relative min-h-0 flex-1">
+          {codeSpec ? (
+            <div ref={scroller} className="h-full overflow-y-auto lg:overflow-hidden">
+              <CodeQuestion
+                header={questionHeader}
+                body={<BlockRenderer blocks={question.body} />}
+                spec={codeSpec}
+                code={(() => { const r = responses[question.id]; return r && 'code' in r ? r.code : null })()}
+                disabled={revealed}
+                onChange={(code) => setResponse(question.id, { code, passed: 0, total: 0 })}
+                onSubmitted={({ passed, total }) => {
+                  const r = responses[question.id]
+                  setResponse(question.id, { code: r && 'code' in r ? r.code : (codeSpec.starterCode ?? ''), passed, total })
+                }}
+              />
+            </div>
+          ) : (
           <div ref={scroller} className="h-full overflow-y-auto">
             <div ref={questionColumn} className={`mx-auto max-w-4xl px-4 py-5 sm:px-8 sm:py-6 ${revealed && learning ? 'pb-36 sm:pb-36' : ''}`}>
               {graded ? <GradedBanner graded={graded} isSignedIn={isSignedIn} /> : null}
 
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <h1 className="text-card font-medium text-ink tabular-nums">
-                  Question {question.number}
-                </h1>
-                <span className="rounded-md bg-correct-soft px-2 py-0.5 text-meta text-correct tabular-nums">
-                  +{Number(question.marks)}
-                </span>
-                <span className="rounded-md bg-incorrect-soft px-2 py-0.5 text-meta text-incorrect tabular-nums">
-                  −{negative}
-                </span>
-                <span className="text-meta text-ink-faint">{TYPE_LABEL[question.type]}</span>
-
-                {verdict?.autoMarked ? (
-                  <span
-                    className={`flex items-center gap-1.5 text-meta ${
-                      verdict.isCorrect ? 'text-correct' : 'text-incorrect'
-                    }`}
-                  >
-                    {verdict.isCorrect ? <CheckCircle size={16} weight="fill" /> : <XCircle size={16} weight="fill" />}
-                    {verdict.isCorrect ? 'Correct' : 'Incorrect'} · {verdict.marksAwarded > 0 ? '+' : ''}
-                    {verdict.marksAwarded}
-                  </span>
-                ) : null}
-
-                <button
-                  type="button"
-                  onClick={() => instructionsDialog.current?.showModal()}
-                  className="ml-auto inline-flex items-center gap-1.5 text-meta text-ink-muted hover:text-ink"
-                >
-                  <Info size={16} aria-hidden="true" />
-                  Instructions
-                </button>
-              </div>
+              {questionHeader}
 
               {review?.sources[question.id] ? (
                 <p className="mt-2 text-meta text-ink-faint">{review.sources[question.id]}</p>
@@ -619,7 +643,6 @@ export function ExamRunner(props: ExamRunnerProps) {
                 disabled={revealed}
                 isSignedIn={isSignedIn}
                 onChange={(response) => setResponse(question.id, response)}
-                codeSpec={props.codeSpecs?.[question.id]}
               />
 
               {learning && !graded ? (
@@ -683,6 +706,7 @@ export function ExamRunner(props: ExamRunnerProps) {
               ) : null}
             </div>
           </div>
+          )}
           {/* From a tablet up only: on a phone the video plays inside the solution below (SolutionPanel). */}
           {revealed && learning ? <div className="hidden md:contents"><SolutionVideoDock
               questionId={question.id}
