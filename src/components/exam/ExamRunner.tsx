@@ -528,7 +528,7 @@ export function ExamRunner(props: ExamRunnerProps) {
         <span className="rounded-md bg-incorrect-soft px-2 py-0.5 text-meta text-incorrect tabular-nums">
           −{negative}
         </span>
-        <span className="text-meta text-ink-faint">{TYPE_LABEL[question.type]}</span>
+        {question.type === 'programming' ? null : <span className="text-meta text-ink-faint">{TYPE_LABEL[question.type]}</span>}
 
         {verdict?.autoMarked ? (
           <span
