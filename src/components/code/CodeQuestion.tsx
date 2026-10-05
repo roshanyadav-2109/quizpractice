@@ -87,7 +87,7 @@ export function CodeQuestion({
             </Tab>
           </div>
           {tab === 'question' ? (
-            <div className="paper mt-5 text-ink">
+            <div className="paper mt-5 font-light text-ink">
               {body}
               {sqlLike && spec.tables.length ? <Tables spec={spec} /> : null}
             </div>
