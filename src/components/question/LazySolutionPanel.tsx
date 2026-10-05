@@ -28,17 +28,17 @@ export function loadSolutions(questionId: string): Promise<SolutionRow[] | null>
  * A question's explanations, loaded only once its answer is opened — a paper
  * of sixteen questions no longer brings sixteen explanations with it.
  */
-export function LazySolutionPanel({ questionId }: { questionId: string }) {
+export function LazySolutionPanel({ questionId, showKind = true }: { questionId: string; showKind?: boolean }) {
   return (
     <Suspense
       fallback={<div aria-label="Loading the explanation" className="h-24 animate-pulse rounded-card bg-surface-2" />}
     >
-      <Solutions questionId={questionId} />
+      <Solutions questionId={questionId} showKind={showKind} />
     </Suspense>
   )
 }
 
-function Solutions({ questionId }: { questionId: string }) {
+function Solutions({ questionId, showKind }: { questionId: string; showKind: boolean }) {
   const solutions = use(loadSolutions(questionId))
   if (solutions === null) {
     return (
@@ -49,5 +49,5 @@ function Solutions({ questionId }: { questionId: string }) {
   }
   // Students see the explanation, not who wrote it; the video plays from the
   // dock at the bottom left of the question (SolutionVideoDock).
-  return <SolutionPanel solutions={solutions} showAuthor={false} videoInline={false} />
+  return <SolutionPanel solutions={solutions} showAuthor={false} videoInline={false} showKind={showKind} />
 }

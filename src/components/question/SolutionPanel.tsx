@@ -24,12 +24,15 @@ export function SolutionPanel({
   solutions,
   showAuthor = true,
   videoInline = true,
+  showKind = true,
 }: {
   solutions: SolutionView[]
   /** Who wrote it: for staff reviewing; students are not shown it. */
   showAuthor?: boolean
   /** False where a YouTube video plays from the docked frame instead (the exam runner). */
   videoInline?: boolean
+  /** False where the tab already says what this is (a coding question's Solution tab). */
+  showKind?: boolean
 }) {
   if (!solutions.length) {
     return (
@@ -43,8 +46,8 @@ export function SolutionPanel({
     <div className="flex flex-col gap-4">
       {solutions.map((solution) => (
         <section key={solution.id} aria-label={kindLabel(solution.kind)}>
-          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-            <p className="label">{kindLabel(solution.kind)}</p>
+          <div className={`flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 ${showKind || (showAuthor && solution.author_name) ? 'mb-2' : ''}`}>
+            {showKind ? <p className="label">{kindLabel(solution.kind)}</p> : null}
             {showAuthor && solution.author_name ? (
               <p className="text-meta text-ink-muted">Explained by {solution.author_name}</p>
             ) : null}

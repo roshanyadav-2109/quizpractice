@@ -647,7 +647,7 @@ export function ExamRunner(props: ExamRunnerProps) {
                 spec={codeSpec}
                 code={(() => { const r = responses[question.id]; return r && 'code' in r ? r.code : null })()}
                 // Learning mode shows the solution on its own tab; an exam never loads it.
-                solution={learning ? <LazySolutionPanel questionId={question.id} /> : undefined}
+                solution={learning ? <LazySolutionPanel questionId={question.id} showKind={false} /> : undefined}
                 disabled={revealed}
                 onChange={(code) => setResponse(question.id, { code, passed: 0, total: 0 })}
                 onSubmitted={({ passed, total }) => {
