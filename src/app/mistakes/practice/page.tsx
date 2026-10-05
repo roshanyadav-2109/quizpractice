@@ -7,6 +7,7 @@ import { watermark } from '@/lib/watermark'
 import { isSupabaseConfigured } from '@/lib/env'
 import { SetupNotice } from '@/components/site/SetupNotice'
 import { ExamRunner } from '@/components/exam/ExamRunner'
+import { getCodeSpecs } from '@/lib/code/queries'
 import { formatSession } from '@/lib/format'
 
 export const dynamic = 'force-dynamic'
@@ -48,11 +49,18 @@ export default async function RetryMistakes({ searchParams }: { searchParams: Se
   )
   const subjectName = subject ? due[0]?.subjectName : null
 
+  // Coding mistakes are retried in the code panel, so each needs its question's code spec. The
+  // mistakes come from several papers, and the specs are cached per paper set.
+  const codeBySet = new Map<string, string[]>()
+  for (const q of loaded) if (q.type === 'programming') codeBySet.set(q.set_id, [...(codeBySet.get(q.set_id) ?? []), q.id])
+  const codeSpecs = Object.assign({}, ...(await Promise.all([...codeBySet].map(([setId, ids]) => getCodeSpecs(setId, ids)))))
+
   return (
     <ExamRunner
       setId="mistakes"
       mode="learning"
       questions={questions}
+      codeSpecs={codeSpecs}
       isSignedIn
       review={{
         backHref: back,

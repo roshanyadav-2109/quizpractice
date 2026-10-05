@@ -30,6 +30,7 @@ type Params = Promise<{ attemptId: string }>
 const BEHAVIOUR: { quality: AttemptQuality; label: string; meaning: string }[] = [
   { quality: 'perfect', label: 'Perfect', meaning: 'Right, within the expected time' },
   { quality: 'slow_correct', label: 'Slow but correct', meaning: 'Right, well over the expected time' },
+  { quality: 'partial', label: 'Partly correct', meaning: 'A program that passed some of its tests, not all' },
   { quality: 'rushed', label: 'Rushed', meaning: 'Wrong, answered much faster than expected' },
   { quality: 'sunk', label: 'Sunk', meaning: 'Wrong, after a long time on it' },
   { quality: 'incorrect', label: 'Incorrect', meaning: 'Wrong' },
@@ -89,7 +90,8 @@ export default async function ResultPage({ params }: { params: Params }) {
   const score = Number(attempt.score ?? 0)
   const maxScore = Number(attempt.max_score ?? 0)
   const percentage = maxScore > 0 ? Math.round((score / maxScore) * 100) : 0
-  const incorrect = analysed.filter((q) => q.autoMarked && q.answered && q.isCorrect === false).length
+  const incorrect = analysed.filter((q) => q.autoMarked && q.answered && q.isCorrect === false && !q.partial).length
+  const partlyCorrect = summary.counts.partial
   const skipped = analysed.filter((q) => !q.answered).length
 
   // Where the marks went: for every auto-marked question, what it was worth
@@ -122,6 +124,7 @@ export default async function ResultPage({ params }: { params: Params }) {
     { label: 'Time taken', value: attempt.duration_seconds ? clock(attempt.duration_seconds) : '—' },
     { label: 'Correct', value: String(summary.correct), tone: 'text-correct' },
     { label: 'Incorrect', value: String(incorrect), tone: 'text-incorrect' },
+    ...(partlyCorrect > 0 ? [{ label: 'Partly correct', value: String(partlyCorrect) }] : []),
     { label: 'Skipped', value: String(skipped) },
   ]
 
@@ -294,6 +297,14 @@ export default async function ResultPage({ params }: { params: Params }) {
 
 /** What the student put: option letters, a value, or that they wrote something. */
 function yourAnswer(question: QuestionWithOptions, answer: AttemptAnswerRow | null) {
+  if (question.type === 'programming') {
+    // A program: how many of its tests it passed at its last Submit.
+    const r = answer?.response
+    const code = r && typeof r === 'object' && 'code' in r ? (r as unknown as { passed: number; total: number }) : null
+    if (!code || code.total === 0) return <span className="text-ink-faint">Not submitted</span>
+    const tone = code.passed === code.total ? 'text-correct' : code.passed === 0 ? 'text-incorrect' : 'text-ink'
+    return <span className={tone}>{code.passed}/{code.total} tests</span>
+  }
   const chosen = new Set(selectedOptionIds(answer?.response))
   if (question.type === 'mcq' || question.type === 'msq') {
     const letters = question.options.filter((o) => chosen.has(o.id)).map((o) => o.label)
@@ -315,6 +326,7 @@ function correctAnswer(question: QuestionWithOptions): string {
     return letters.length ? letters.join(', ') : '—'
   }
   if (question.type === 'numerical') return question.correct_answer ?? '—'
+  if (question.type === 'programming') return 'All tests passing'
   return 'See solution'
 }
 

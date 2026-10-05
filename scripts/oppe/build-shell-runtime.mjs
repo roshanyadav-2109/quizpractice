@@ -18,7 +18,52 @@ import { join, resolve } from 'node:path'
  * Where just-bash differs from GNU in ways answers depend on. Each patch must match exactly once,
  * so a new version that changes the code stops the build instead of silently losing the fix.
  */
+/**
+ * GNU sed's case conversion in a replacement: \U and \L until \E, \u and \l for the next
+ * character (s/.*\/\U&/ capitalises a line). just-bash's sed has none of it, so a replacement that
+ * uses it is built here; any other replacement goes through just-bash's own code unchanged.
+ */
+function __sedCase(template, match, groups) {
+  let out = ''
+  let mode = ''
+  let once = ''
+  const put = (text) => {
+    for (const ch of text) {
+      let c = ch
+      if (once) {
+        c = once === 'u' ? c.toUpperCase() : c.toLowerCase()
+        once = ''
+      } else if (mode) c = mode === 'U' ? c.toUpperCase() : c.toLowerCase()
+      out += c
+    }
+  }
+  for (let i = 0; i < template.length; i++) {
+    const ch = template[i]
+    if (ch === '\\' && i + 1 < template.length) {
+      const next = template[++i]
+      if (next === 'U' || next === 'L') {
+        mode = next
+        once = ''
+      } else if (next === 'E') {
+        mode = ''
+        once = ''
+      } else if (next === 'u' || next === 'l') once = next
+      else if (next === 'n') out += '\n'
+      else if (next === 't') out += '\t'
+      else if (next >= '0' && next <= '9') put(next === '0' ? match : (groups[Number(next) - 1] ?? ''))
+      else put(next)
+    } else if (ch === '&') put(match)
+    else put(ch)
+  }
+  return out
+}
+function __sedHasCase(template) {
+  return /\\[ULEul]/.test(template)
+}
+
 const PATCHES = [
+  // sed: \U \L \E \u \l in the replacement (see __sedCase).
+  ['function Iu(e,t,n){let r="",s=0;', `${__sedCase}\n${__sedHasCase}\nfunction Iu(e,t,n){if(__sedHasCase(e))return __sedCase(e,t,n);let r="",s=0;`],
   // uniq -c pads the count to 7 characters in GNU ("      2 ERROR"), not 4.
   ['${String(y).padStart(4)} ${b}', '${String(y).padStart(7)} ${b}'],
   // paste with no file reads standard input, as GNU does ("seq 3 | paste -sd+").

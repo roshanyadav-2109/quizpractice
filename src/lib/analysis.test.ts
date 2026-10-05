@@ -5,6 +5,7 @@ import {
   classifyAttempt,
   expectedSeconds,
   summarise,
+  toAnalysisInput,
   topicBreakdown,
   type QuestionAnalysisInput,
 } from './analysis'
@@ -135,4 +136,15 @@ test('a topic with nothing markable reports no accuracy rather than zero', () =>
     analyseQuestion(input({ autoMarked: false, topics: ['essay'] })),
   ])
   assert.equal(rows[0].accuracy, null)
+})
+
+test('programs: submitted and all tests passing is correct, some is partial, unsubmitted is not answered', () => {
+  const q = { id: 'p', type: 'programming', marks: 10, topics: ['Loops'] } as unknown as Parameters<typeof toAnalysisInput>[0]
+  const all = toAnalysisInput(q, { is_correct: true, time_spent_seconds: 300, response: { code: 'x', passed: 5, total: 5 } })
+  const some = toAnalysisInput(q, { is_correct: false, time_spent_seconds: 300, response: { code: 'x', passed: 2, total: 5 } })
+  const typed = toAnalysisInput(q, { is_correct: false, time_spent_seconds: 3, response: { code: 'x', passed: 0, total: 0 } })
+  assert.equal(analyseQuestion(all).quality, 'perfect')
+  assert.equal(analyseQuestion(some).quality, 'partial')
+  assert.equal(typed.answered, false)
+  assert.equal(analyseQuestion(typed).quality, 'skipped')
 })

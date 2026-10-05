@@ -1193,7 +1193,8 @@ function hasResponse(response: unknown): boolean {
   if (Array.isArray(value.option_ids)) return value.option_ids.length > 0
   if (typeof value.value === 'string') return value.value.trim() !== ''
   if (typeof value.text === 'string') return value.text.trim() !== ''
-  if (typeof (value as { code?: unknown }).code === 'string') return ((value as { code: string }).code).trim() !== ''
+  // A program counts once it was submitted against the tests, as in scoring's isAnswered.
+  if (typeof (value as { code?: unknown }).code === 'string') return Number((value as { total?: unknown }).total) > 0
   return Object.keys(value).length > 0
 }
 

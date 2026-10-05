@@ -16,6 +16,7 @@ import type { QuestionWithOptions } from '@/types/db'
 
 export type AttemptQuality =
   | 'perfect' // correct, and not slow
+  | 'partial' // a program that passed some of its tests, not all
   | 'slow_correct' // correct, but took well over the expected time
   | 'rushed' // wrong, answered far too quickly to have worked it out
   | 'sunk' // wrong, after spending well over the expected time
@@ -49,6 +50,8 @@ export interface QuestionAnalysisInput {
   isCorrect: boolean | null
   answered: boolean
   autoMarked: boolean
+  /** A program that passed some of its tests but not all, so earned part of the marks. */
+  partial?: boolean
   timeSpentSeconds: number | null
   peerAverageSeconds?: number | null
   peerCorrectPercentage?: number | null
@@ -77,6 +80,7 @@ export function classifyAttempt(input: QuestionAnalysisInput): AttemptQuality {
   if (input.isCorrect) {
     return known && time > expected * SLOW_RATIO ? 'slow_correct' : 'perfect'
   }
+  if (input.partial) return 'partial'
 
   if (!known) return 'incorrect'
   if (time < expected * RUSHED_RATIO) return 'rushed'
@@ -152,6 +156,7 @@ export interface AttemptSummary {
 export function summarise(questions: QuestionAnalysis[]): AttemptSummary {
   const counts: Record<AttemptQuality, number> = {
     perfect: 0,
+    partial: 0,
     slow_correct: 0,
     rushed: 0,
     sunk: 0,
@@ -197,6 +202,7 @@ export function summarise(questions: QuestionAnalysis[]): AttemptSummary {
 
 export const QUALITY_LABELS: Record<AttemptQuality, string> = {
   perfect: 'Correct, good pace',
+  partial: 'Partly correct — some tests passed',
   slow_correct: 'Correct, but slow',
   rushed: 'Wrong — answered too fast',
   sunk: 'Wrong — after a long time',
@@ -217,13 +223,20 @@ export function toAnalysisInput(
   peer?: { avg_time_seconds: number | null; correct_percentage: number | null },
 ): QuestionAnalysisInput {
   const autoMarkable =
-    question.type === 'mcq' || question.type === 'msq' || question.type === 'numerical'
+    question.type === 'mcq' || question.type === 'msq' || question.type === 'numerical' || question.type === 'programming'
+  // A program counts as answered once it was submitted (checked against the tests), not
+  // merely typed; it then earns marks for the share of tests it passed.
+  const code = answer?.response && typeof answer.response === 'object' && 'code' in answer.response
+    ? (answer.response as unknown as { passed: number; total: number })
+    : null
+  const answered = code ? code.total > 0 : answer?.response != null
 
   return {
     questionId: question.id,
     marks: Number(question.marks),
     isCorrect: answer?.is_correct ?? null,
-    answered: answer?.response != null,
+    answered,
+    partial: !!code && code.total > 0 && code.passed > 0 && code.passed < code.total,
     autoMarked: autoMarkable && answer?.is_correct !== null && answer?.is_correct !== undefined,
     timeSpentSeconds: answer?.time_spent_seconds ?? null,
     peerAverageSeconds: peer?.avg_time_seconds ?? null,

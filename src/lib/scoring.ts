@@ -60,7 +60,9 @@ export function isAnswered(response: AnswerResponse | null | undefined): boolean
   if ('option_ids' in response) return response.option_ids.length > 0
   if ('value' in response) return response.value.trim().length > 0
   if ('text' in response) return response.text.trim().length > 0
-  if ('code' in response) return response.code.trim().length > 0
+  // A program counts once it has been submitted against the tests; typed (or starter) code alone
+  // does not, as on the OPPE portal.
+  if ('code' in response) return response.total > 0
   return false
 }
 
