@@ -85,6 +85,12 @@ function sessionDate(text: string): string | null {
   const month = m ? MONTHS.indexOf(m[2].toLowerCase()) + 1 : 0
   return m && month ? `${m[3]}-${String(month).padStart(2, '0')}-${m[1].padStart(2, '0')}` : null
 }
+/** "May 2024 Set 1" -> term "2024-may", set "1": a paper known only by its term, not its day. */
+function termOf(text: string): { term: string | null; setCode: string } {
+  const m = text.match(/^(Jan|January|May|Sep|September)\s+(\d{4})(?:\s+Set\s+(\d+))?$/i)
+  if (!m) return { term: null, setCode: 'A' }
+  return { term: `${m[2]}-${m[1].slice(0, 3).toLowerCase()}`, setCode: m[3] ?? 'A' }
+}
 const slugify = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 interface Question {
@@ -94,6 +100,8 @@ interface Question {
 }
 interface Paper {
   key: string; subject: 'python' | 'dbms'; exam: (typeof EXAM)[keyof typeof EXAM]; title: string; date: string | null
+  /** For a paper named by its term ("May 2024 Set 1"): the term ("2024-may") and the set number. */
+  term: string | null; setCode: string
   minutes: number | null; sections: { name: string; best_of: number | null; note: string | null }[]; questions: Question[]
 }
 
@@ -108,6 +116,7 @@ const papers: Paper[] = src.sets.map((set) => {
     exam,
     title: `${exam.name}, ${text}`,
     date: sessionDate(text),
+    ...termOf(text),
     minutes: set.duration_seconds ? Math.round(set.duration_seconds / 60) : null,
     sections: src.sections.filter((s) => s.set_id === set.id).map(({ name, best_of, note }) => ({ name, best_of, note })),
     questions: src.links
@@ -295,10 +304,10 @@ for (const { paper, tests } of built) {
   const existing = await rest(`question_papers?select=id&notes=eq.${encodeURIComponent(`oppe-import:${paper.key}`)}`)
   if (existing.length) { console.log(`skip ${paper.title} (already imported)`); continue }
   const [qp] = await insert('question_papers', {
-    subject_id: subjectId(paper.subject), exam_type_id: examId(paper.exam.slug), title: paper.title, session_date: paper.date,
+    subject_id: subjectId(paper.subject), exam_type_id: examId(paper.exam.slug), title: paper.title, session_date: paper.date, term: paper.date ? null : paper.term,
     duration_minutes: paper.minutes, total_marks: paper.questions.reduce((a, q) => a + q.marks, 0), status: 'draft', notes: `oppe-import:${paper.key}`,
   })
-  const [set] = await insert('question_sets', { paper_id: qp.id, set_code: 'A', sort_order: 0 })
+  const [set] = await insert('question_sets', { paper_id: qp.id, set_code: paper.setCode, sort_order: 0 })
   if (paper.sections.length) await insert('code_sections', paper.sections.map((s, i) => ({ set_id: set.id, name: s.name, position: i, best_of: s.best_of, note: s.note })))
   for (const [i, q] of paper.questions.entries()) {
     const [row] = await insert('questions', {

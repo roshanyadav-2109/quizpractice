@@ -45,12 +45,35 @@ function make(year: number, season: TermSeason): Term {
   }
 }
 
-/** The term a paper sat on `sessionDate` (YYYY-MM-DD) belongs to. */
+/**
+ * Some papers are known only by their term ("May 2024", as the OPPE papers are named), not their
+ * day. Such a paper keeps its term ("2024-may") and travels through the catalogue as a date
+ * without a day, its term's first month: "2024-05". Every date formatter and termOf read that
+ * form, so the paper shows as "May 2024", in the right term, and never with an invented day.
+ */
+const TERM_MONTH: Record<TermSeason, string> = { jan: '01', may: '05', sep: '09' }
+
+/** "2024-may" -> "2024-05"; null for anything else. */
+export function termOnlyDate(termKey: string | null | undefined): string | null {
+  const match = /^(\d{4})-(jan|may|sep)$/.exec(termKey ?? '')
+  return match ? `${match[1]}-${TERM_MONTH[match[2] as TermSeason]}` : null
+}
+
+/** A date that names only a term (YYYY-MM), as termOnlyDate makes. */
+export function isTermOnly(date: string | null | undefined): boolean {
+  return /^\d{4}-\d{2}$/.test(date ?? '')
+}
+
+/** The term a paper sat on `sessionDate` (YYYY-MM-DD, or YYYY-MM for a term only) belongs to. */
 export function termOf(sessionDate: string | null | undefined): Term | null {
   if (!sessionDate) return null
   const year = Number(sessionDate.slice(0, 4))
   const month = Number(sessionDate.slice(5, 7))
   if (!year || !month) return null
+  if (isTermOnly(sessionDate)) {
+    const season = (Object.keys(TERM_MONTH) as TermSeason[]).find((s) => TERM_MONTH[s] === sessionDate.slice(5, 7))
+    return season ? make(year, season) : null
+  }
 
   // September terms end in December; a January sitting is the January
   // term's first quiz (30 Jan 2022).

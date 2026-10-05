@@ -16,7 +16,7 @@ import { legendClasses, type PaletteState } from '@/components/exam/palette-stat
 import { ArrowLeft, Check, Clock } from '@/components/ui/icons'
 import { BackLink } from '@/components/site/BackLink'
 import { formatSession } from '@/lib/format'
-import { termOf } from '@/lib/terms'
+import { termOf, termOnlyDate } from '@/lib/terms'
 
 export const dynamic = 'force-dynamic'
 
@@ -102,7 +102,7 @@ export default async function PaperIntroPage({ params }: { params: Params }) {
                   <p className="mt-0.5 text-meta text-ink-faint tabular-nums">
                     <Trail
                       parts={[
-                        termOf(paper.session_date)?.label,
+                        termOf(paper.session_date ?? termOnlyDate(paper.term))?.label,
                         formatSession(paper.session_date),
                         `Set ${set.set_code}`,
                       ].filter((part): part is string => Boolean(part))}

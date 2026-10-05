@@ -15,6 +15,7 @@ export function formatCount(value: number): string {
   return counts.format(value)
 }
 
+const monthOnly = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })
 const sessions = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
@@ -31,6 +32,8 @@ const sessions = new Intl.DateTimeFormat('en-GB', {
  */
 export function formatSession(date: string | null): string {
   if (!date) return 'Undated'
+  // A paper known only by its term (YYYY-MM): "May 2024", never an invented day.
+  if (/^\d{4}-\d{2}$/.test(date)) return monthOnly.format(new Date(`${date}-01T00:00:00Z`))
   return sessions.format(new Date(`${date}T00:00:00Z`))
 }
 

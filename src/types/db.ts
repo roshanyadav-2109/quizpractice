@@ -74,6 +74,8 @@ export interface QuestionPaper {
   exam_type_id: string
   title: string | null
   session_date: string | null
+  /** For a paper known only by its term ("2024-may"), when session_date is unknown. */
+  term?: string | null
   year: number | null
   duration_minutes: number | null
   total_marks: number | null

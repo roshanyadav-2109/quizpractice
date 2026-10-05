@@ -78,3 +78,19 @@ test('year pages sit beside the papers without ever matching a paper address', (
   ])
   for (const slug of slugs.values()) assert.doesNotMatch(slug, /^\d{4}$/)
 })
+
+test('a paper known only by its term reads and links as that term, never an invented day', async () => {
+  const { termOf, termOnlyDate } = await import('../terms')
+  const { formatSession } = await import('../format')
+  const { dateSlug } = await import('./paths')
+  assert.equal(termOnlyDate('2024-may'), '2024-05')
+  assert.equal(termOnlyDate('nonsense'), null)
+  assert.equal(termOf('2024-05')?.label, 'May 2024 term')
+  assert.equal(termOf('2025-01')?.label, 'January 2025 term')
+  assert.equal(termOf('2024-09')?.label, 'September 2024 term')
+  assert.equal(formatSession('2024-05'), 'May 2024')
+  assert.equal(dateSlug('2024-05'), 'may-2024')
+  // Dated papers are unchanged.
+  assert.equal(dateSlug('2025-02-16'), '16-feb-2025')
+  assert.equal(termOf('2025-05-04')?.label, 'January 2025 term')
+})

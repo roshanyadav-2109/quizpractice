@@ -1,7 +1,7 @@
 import 'server-only'
 import { cache } from 'react'
 import { getBrowseTree, getExamTypes, getPapers, type PaperListing } from '@/lib/queries'
-import { termOf, type Term } from '@/lib/terms'
+import { termOf, termOnlyDate, type Term } from '@/lib/terms'
 import type { ExamType, Level, Program, Subject } from '@/types/db'
 import { paperSlugs, paths, programSlug } from './paths'
 
@@ -84,6 +84,9 @@ function key(subject: string, exam: string, paper: string): string {
   return `${subject}|${exam}|${paper}`
 }
 
+/** A paper's date, or for a paper known only by its term, the term (see termOnlyDate). */
+const dateOf = (paper: { session_date: string | null; term?: string | null }) => paper.session_date ?? termOnlyDate(paper.term)
+
 export const getSeoCatalogue = cache(async (): Promise<SeoCatalogue> => {
   const [tree, examTypes, listings] = await Promise.all([getBrowseTree(), getExamTypes(), getPapers()])
 
@@ -102,12 +105,12 @@ export const getSeoCatalogue = cache(async (): Promise<SeoCatalogue> => {
       setId: set.id,
       subjectId: paper.subject_id,
       examTypeId: paper.exam_type_id,
-      sessionDate: paper.session_date,
+      sessionDate: dateOf(paper),
       setCode: set.set_code,
     })),
   )
 
-  const sittingKey = (paper: PaperListing) => `${paper.subject_id}|${paper.exam_type_id}|${paper.session_date ?? ''}`
+  const sittingKey = (paper: PaperListing) => `${paper.subject_id}|${paper.exam_type_id}|${dateOf(paper) ?? ''}`
   const setsPerSitting = new Map<string, number>()
   for (const { paper } of sets) setsPerSitting.set(sittingKey(paper), (setsPerSitting.get(sittingKey(paper)) ?? 0) + 1)
 
@@ -124,8 +127,8 @@ export const getSeoCatalogue = cache(async (): Promise<SeoCatalogue> => {
       path: paths.paper(where.subject.slug, paper.exam_type.slug, slug),
       ...where,
       examType: paper.exam_type,
-      sessionDate: paper.session_date,
-      term: termOf(paper.session_date),
+      sessionDate: dateOf(paper),
+      term: termOf(dateOf(paper)),
       setCode: set.set_code,
       officialTitle: paper.title?.trim() || null,
       setsInSitting: sameDay,

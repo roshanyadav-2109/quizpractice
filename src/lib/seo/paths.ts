@@ -24,8 +24,13 @@ export function slugify(text: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
-/** A sitting date as it appears in a URL: 2025-02-16 → "16-feb-2025". */
+/** A sitting date as it appears in a URL: 2025-02-16 → "16-feb-2025"; a term only, 2024-05 → "may-2024". */
 export function dateSlug(date: string): string {
+  const term = /^(\d{4})-(\d{2})$/.exec(date)
+  if (term) {
+    const month = MONTHS[Number(term[2]) - 1]
+    return month ? `${month}-${term[1]}` : slugify(date)
+  }
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(date)
   if (!match) return slugify(date)
   const month = MONTHS[Number(match[2]) - 1]

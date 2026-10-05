@@ -17,7 +17,7 @@ import { getCodeSections, getCodeSpecs } from '@/lib/code/queries'
 import { PaperBeacon } from '@/components/exam/PaperBeacon'
 import { blocksToText } from '@/lib/blocks/schema'
 import { formatSession } from '@/lib/format'
-import { termOf } from '@/lib/terms'
+import { termOf, termOnlyDate } from '@/lib/terms'
 
 export const dynamic = 'force-dynamic'
 
@@ -110,7 +110,7 @@ export default async function PracticePage({
           examTypeName: context.examType.name,
           subjectName: context.subject.name,
           subjectSlug: context.subject.slug,
-          termLabel: termOf(context.paper.session_date)?.label ?? null,
+          termLabel: termOf(context.paper.session_date ?? termOnlyDate(context.paper.term))?.label ?? null,
           sessionLabel: formatSession(context.paper.session_date),
           setCode: context.set.set_code,
           totalMarks: Number(context.paper.total_marks ?? totalMarks),

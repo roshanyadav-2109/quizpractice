@@ -37,10 +37,14 @@ function fit(candidates: string[], room = ROOM): string {
 }
 
 const LONG_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+const LONG_MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 /** "16 February 2025" */
 export function longDate(date: string | null): string {
-  return date ? LONG_DATE.format(new Date(`${date}T00:00:00Z`)) : 'Undated'
+  if (!date) return 'Undated'
+  // A paper known only by its term (YYYY-MM): "May 2024".
+  if (/^\d{4}-\d{2}$/.test(date)) return LONG_MONTH.format(new Date(`${date}-01T00:00:00Z`))
+  return LONG_DATE.format(new Date(`${date}T00:00:00Z`))
 }
 
 /** "Foundation Level" → "Foundation". */
