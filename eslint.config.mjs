@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Bundled third-party runtimes (built by scripts/oppe/build-shell-runtime.mjs), not our code.
+    "public/runtimes/**",
   ]),
 ]);
 
