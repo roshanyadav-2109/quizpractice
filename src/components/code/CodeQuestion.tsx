@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CodeEditor } from '@/components/code/CodeEditor'
+import { SchemaDiagram } from '@/components/code/SchemaDiagram'
 import { Play } from '@/components/ui/icons'
 import { buttonClass } from '@/components/ui/primitives'
 import { checkCode } from '@/lib/code/check'
@@ -91,7 +92,7 @@ export function CodeQuestion({
             // wraps in the narrow column instead of scrolling sideways.
             <div className="paper mt-5 text-ink [&_p]:mb-3 [&_pre]:mb-4 [&_pre]:rounded-[3px] [&_pre]:border-0 [&_pre]:px-3.5 [&_pre]:py-3 [&_pre]:text-[0.8125rem] [&_pre]:leading-relaxed [&_pre]:whitespace-pre-wrap">
               {body}
-              {sqlLike && spec.tables.length ? <Tables spec={spec} /> : null}
+              {spec.tables.length ? <SchemaDiagram tables={spec.tables} label={spec.databaseLabel} /> : null}
             </div>
           ) : (
             <Tests spec={spec} result={result} outcomeOf={outcomeOf} busy={busy === 'run' || busy === 'submit'} />
@@ -274,30 +275,6 @@ function Box({ title, text, wrong = false }: { title: string; text: string; wron
       >
         {text}
       </pre>
-    </div>
-  )
-}
-
-function Tables({ spec }: { spec: CodeSpec }) {
-  return (
-    <div className="mt-6">
-      <p className="label mb-2">Tables in {spec.databaseLabel ?? 'the database'}</p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {spec.tables.map((table) => (
-          <div key={table.name} className="min-w-0 rounded-control border border-rule bg-surface px-3 py-2.5">
-            <p className="font-mono text-meta font-medium text-ink">{table.name}</p>
-            <ul className="mt-1 font-mono text-micro text-ink-muted">
-              {table.columns.map((c) => (
-                <li key={c.name}>
-                  {c.name} <span className="text-ink-faint">{c.type}</span>
-                  {c.pk ? ' (key)' : ''}
-                  {c.fk ? ` → ${c.fk}` : ''}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
     </div>
   )
 }

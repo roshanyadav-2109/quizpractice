@@ -16,7 +16,7 @@ function codeLike(line: string, loose: boolean): boolean {
   // Indented, tabbed, symbol-only or bracketed lines are code only in a run of several lines;
   // one such line alone is as likely a sentence that starts with a quote.
   return (
-    (loose && (/^\s{2,}\S/.test(line) || /\t/.test(line) || !/[A-Za-z]{2}/.test(t) || /^[[\]{}()'"]/.test(t) || /,$/.test(t))) ||
+    (loose && (/^\s{2,}\S/.test(line) || /\t/.test(line) || !/[A-Za-z]{2}/.test(t) || /^[[\]{}()'"]/.test(t) || (/,$/.test(t) && /^\s/.test(line)))) ||
     /^(>>>|\.\.\.)(\s|$)/.test(t) ||
     /^#\s/.test(t) ||
     /^print\(/.test(t) ||
@@ -112,7 +112,7 @@ export function tidyBody(md: string): string {
     let run: string[] = [], code: boolean | null = null
     const flush = () => { if (run.length) out.push(code ? fence(run) : prose(run)); run = [] }
     for (const [i, l] of lines.entries()) {
-      const isCode = codeLike(l, true) && (codeLike(lines[i - 1] ?? '', true) || codeLike(lines[i + 1] ?? '', true))
+      const isCode = codeLike(l, true) && ((i > 0 && codeLike(lines[i - 1], true)) || (i + 1 < lines.length && codeLike(lines[i + 1], true)))
       if (isCode !== code) { flush(); code = isCode }
       run.push(l)
     }
