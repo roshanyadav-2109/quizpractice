@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CodeEditor } from '@/components/code/CodeEditor'
-import { CheckCircle, Circle, Play, XCircle } from '@/components/ui/icons'
+import { Play } from '@/components/ui/icons'
 import { buttonClass } from '@/components/ui/primitives'
 import { checkCode } from '@/lib/code/check'
 import { usePythonRunner } from '@/lib/code/python-runner'
@@ -185,96 +185,86 @@ function Tests({
   busy: boolean
 }) {
   const publicTests = spec.tests.filter((t) => !t.hidden)
-  const privateTests = spec.tests.filter((t) => t.hidden)
-  const count = (tests: CodeTest[]) => tests.filter((t) => outcomeOf(t)?.passed).length
-  const allPassed = result?.scope === 'all' && result.check.passed === result.check.total
+  const hiddenTests = spec.tests.filter((t) => t.hidden)
+  const passed = (tests: CodeTest[]) => tests.filter((t) => outcomeOf(t)?.passed).length
+  const failed = (tests: CodeTest[]) => tests.filter((t) => outcomeOf(t) && !outcomeOf(t)?.passed).length
+  const allPassed = result !== null && result.check.passed === result.check.total
+  const sqlLike = spec.language === 'sql'
   return (
     <div className="mt-5 flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-4">
-        <Bar label="Public" passed={count(publicTests)} total={publicTests.length} />
-        <Bar label="Private" passed={count(privateTests)} total={privateTests.length} />
-      </div>
-      <ol className="flex flex-col gap-2">
-        {spec.tests.map((t) => (
-          <TestRow key={t.position} test={t} outcome={outcomeOf(t)} sqlLike={spec.language === 'sql'} />
-        ))}
-      </ol>
-      {busy ? <p className="text-meta text-ink-faint">Checking…</p> : null}
+      {result ? (
+        <div className="flex flex-col gap-2.5 rounded-control border border-rule p-3">
+          <Meter label="Sample tests" passed={passed(publicTests)} failed={failed(publicTests)} total={publicTests.length} ran />
+          <Meter
+            label="Hidden tests"
+            passed={passed(hiddenTests)}
+            failed={failed(hiddenTests)}
+            total={hiddenTests.length}
+            ran={result.scope === 'all'}
+          />
+        </div>
+      ) : null}
       {allPassed ? (
-        <p className="flex items-center gap-2 rounded-card bg-correct px-4 py-3 text-ui font-medium text-white">
-          <CheckCircle size={18} weight="fill" aria-hidden="true" />
-          All tests passed. Solution accepted.
+        <p className="rounded-control border border-rule px-3 py-2.5 text-meta font-medium text-ink">
+          {result.scope === 'all' ? `All ${result.check.total} tests passed.` : `All ${result.check.total} sample tests passed.`}
         </p>
       ) : null}
+      {busy ? <p className="text-meta text-ink-faint">Checking…</p> : null}
+      <div className="flex flex-col gap-3">
+        {publicTests.map((t, i) => (
+          <TestCard key={t.position} label={`Test ${i + 1}`} test={t} outcome={outcomeOf(t)} sqlLike={sqlLike} />
+        ))}
+      </div>
     </div>
   )
 }
 
-function Bar({ label, passed, total }: { label: string; passed: number; total: number }) {
-  const share = total ? passed / total : 0
+/** One meter: green for passed, red for failed, grey for not run. */
+function Meter({ label, passed, failed, total, ran }: { label: string; passed: number; failed: number; total: number; ran: boolean }) {
   return (
     <div>
-      <p className="flex justify-between text-meta text-ink-muted">
-        <span>{label}</span>
-        <span className={`tabular-nums ${total && passed === total ? 'text-correct' : ''}`}>
-          {passed}/{total}
-        </span>
+      <p className="mb-1 flex items-center justify-between text-micro">
+        <span className="font-medium text-ink">{label}</span>
+        <span className="tabular-nums text-ink-muted">{ran ? `${passed}/${total} passed` : 'Runs on Submit'}</span>
       </p>
-      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-3">
-        <div className="h-full rounded-full bg-correct transition-[width]" style={{ width: `${share * 100}%` }} />
+      <div className="flex h-2 w-full overflow-hidden rounded-full bg-surface-3">
+        <div className="bg-correct" style={{ width: `${total ? (passed / total) * 100 : 0}%` }} />
+        <div className="bg-incorrect" style={{ width: `${total ? (failed / total) * 100 : 0}%` }} />
       </div>
     </div>
   )
 }
 
-const oneLine = (s: string) => s.replace(/\s*\n\s*/g, ' ').trim()
-
-function TestRow({ test, outcome, sqlLike }: { test: CodeTest; outcome: TestOutcome | null; sqlLike: boolean }) {
-  const tone = !outcome ? 'border-rule bg-surface' : outcome.passed ? 'border-correct/30 bg-correct-soft' : 'border-incorrect/30 bg-incorrect-soft'
+/** A sample test as the OPPE screen shows it: input beside expected, and what went wrong when it fails. */
+function TestCard({ label, test, outcome, sqlLike }: { label: string; test: CodeTest; outcome: TestOutcome | null; sqlLike: boolean }) {
+  const failed = outcome ? !outcome.passed : false
   return (
-    <li className={`rounded-control border ${tone}`}>
-      <div className="flex items-center gap-3 px-3 py-2.5">
-        {!outcome ? (
-          <Circle size={18} className="shrink-0 text-ink-faint" aria-hidden="true" />
-        ) : outcome.passed ? (
-          <CheckCircle size={18} weight="fill" className="shrink-0 text-correct" aria-label="Passed" />
-        ) : (
-          <XCircle size={18} weight="fill" className="shrink-0 text-incorrect" aria-label="Failed" />
-        )}
-        <span className="min-w-0 flex-1 truncate font-mono text-[0.8125rem] text-ink">
-          {test.hidden
-            ? outcome && !outcome.passed && outcome.timedOut
-              ? 'Took too long'
-              : 'Hidden input'
-            : sqlLike
-              ? `Dataset ${test.position}`
-              : `${oneLine(test.stdin) || '(no input)'} → ${oneLine(test.expected ?? '')}`}
-        </span>
-        <span className="shrink-0 text-micro text-ink-faint">{test.hidden ? 'Private' : 'Public'}</span>
+    <div className={`overflow-hidden rounded-control border ${failed ? 'border-incorrect/40' : 'border-rule'}`}>
+      <div className={`flex items-center justify-between gap-3 border-b px-3 py-1.5 text-micro font-medium ${failed ? 'border-incorrect/40 text-incorrect' : 'border-rule text-ink'}`}>
+        <span>{label}</span>
+        {outcome ? <span className={failed ? undefined : 'text-ink-muted'}>{failed ? 'Failed' : 'Passed'}</span> : null}
       </div>
-      {outcome && !outcome.passed && !test.hidden ? (
-        <div className="grid gap-2 border-t border-rule/60 px-3 py-2.5 sm:grid-cols-2">
-          <Box title="Expected" text={outcome.expected ?? ''} />
-          <Box title="Your output" text={outcome.got ?? ''} />
-          {outcome.stderr ? <Box title="Error" text={outcome.stderr.trim().split('\n').slice(-6).join('\n')} error /> : null}
+      <div className={`grid gap-3 p-3 ${sqlLike ? '' : 'sm:grid-cols-2'}`}>
+        {sqlLike ? null : <Box title="Input" text={test.stdin || '—'} />}
+        <Box title={sqlLike ? 'Expected result' : 'Expected'} text={test.expected || '—'} />
+      </div>
+      {failed && outcome ? (
+        <div className="px-3 pb-3">
+          <Box
+            title={outcome.stderr ? 'Error' : 'Your output'}
+            text={(outcome.stderr ? outcome.stderr.trim().split(/\r?\n/).slice(-6).join('\n') : outcome.got) || '(no output)'}
+          />
         </div>
       ) : null}
-      {outcome && !outcome.passed && test.hidden && outcome.stderr ? (
-        <div className="border-t border-rule/60 px-3 py-2.5">
-          <Box title="Error" text={outcome.stderr.trim().split('\n').slice(-3).join('\n')} error />
-        </div>
-      ) : null}
-    </li>
+    </div>
   )
 }
 
-function Box({ title, text, error }: { title: string; text: string; error?: boolean }) {
+function Box({ title, text }: { title: string; text: string }) {
   return (
     <div className="min-w-0">
-      <p className="text-micro text-ink-faint">{title}</p>
-      <pre className={`mt-1 overflow-x-auto rounded-control px-3 py-2 font-mono text-[0.8125rem] leading-relaxed ${error ? 'bg-surface text-incorrect' : 'bg-surface text-ink'}`}>
-        {text || ' '}
-      </pre>
+      <p className="mb-1 text-micro text-ink-muted">{title}</p>
+      <pre className="overflow-x-auto rounded-control border border-rule bg-surface px-2.5 py-2 font-mono text-[0.8125rem] leading-relaxed whitespace-pre-wrap text-ink">{text}</pre>
     </div>
   )
 }
