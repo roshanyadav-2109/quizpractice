@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CodeEditor } from '@/components/code/CodeEditor'
 import { SchemaDiagram } from '@/components/code/SchemaDiagram'
-import { Play } from '@/components/ui/icons'
+import { CaretDown, Play } from '@/components/ui/icons'
 import { buttonClass } from '@/components/ui/primitives'
 import { checkCode } from '@/lib/code/check'
 import { useCRunner } from '@/lib/code/c-runner'
@@ -66,6 +66,9 @@ export function CodeQuestion({
   const [busy, setBusy] = useState<'run' | 'submit' | null>(null)
   const [result, setResult] = useState<{ scope: 'visible' | 'all'; check: CheckResult } | null>(null)
   const [fontSize, setFontSize] = useState(14)
+  // On phones the editor is a sheet pulled up from the bottom, as on the OPPE site, so the
+  // question keeps the whole screen; closed until tapped.
+  const [sheetOpen, setSheetOpen] = useState(false)
 
   // Start the runtime while the question is being read. (Each question mounts its own panel.)
   useEffect(() => {
@@ -84,6 +87,8 @@ export function CodeQuestion({
   const check = useCallback(
     async (scope: 'visible' | 'all') => {
       setBusy(scope === 'all' ? 'submit' : 'run')
+      // On a phone, lower the sheet so the results on the Test cases tab are in view.
+      setSheetOpen(false)
       setTab('tests')
       try {
         const outcome = await checkCode(spec, value, runners, scope)
@@ -102,7 +107,7 @@ export function CodeQuestion({
   return (
     <div className="flex flex-col lg:h-full lg:flex-row">
       {/* The question and its tests. */}
-      <section className="min-w-0 border-rule lg:h-full lg:w-1/2 lg:overflow-y-auto lg:border-r">
+      <section className="min-w-0 border-rule pb-16 lg:h-full lg:w-1/2 lg:overflow-y-auto lg:border-r lg:pb-0">
         <div className="px-4 py-5 sm:px-6">
           {header}
           <div role="tablist" className="-mx-4 mt-4 flex gap-6 border-b border-rule px-4 sm:-mx-6 sm:px-6">
@@ -133,8 +138,22 @@ export function CodeQuestion({
         </div>
       </section>
 
-      {/* The editor. */}
-      <section className="flex min-w-0 flex-col border-t border-rule lg:h-full lg:w-1/2 lg:border-t-0">
+      {/* The editor: beside the question from a laptop up; on a phone, a sheet pinned to the bottom. */}
+      <section
+        className={`fixed inset-x-2 bottom-0 z-40 flex min-w-0 flex-col overflow-hidden rounded-t-[6px] border border-rule bg-surface shadow-[0_-4px_16px_rgba(0,0,0,0.08)] transition-[height] duration-200 ${
+          sheetOpen ? 'h-[82dvh]' : 'h-[52px]'
+        } lg:static lg:inset-auto lg:z-auto lg:h-full lg:w-1/2 lg:overflow-visible lg:rounded-none lg:border-0 lg:shadow-none`}
+      >
+        <button
+          type="button"
+          onClick={() => setSheetOpen((open) => !open)}
+          aria-expanded={sheetOpen}
+          className="flex h-[52px] w-full shrink-0 items-center justify-between bg-accent px-4 text-accent-ink lg:hidden"
+        >
+          <span className="text-ui font-medium">Code Editor</span>
+          <CaretDown size={18} aria-hidden="true" className={`transition-transform duration-200 ${sheetOpen ? '' : 'rotate-180'}`} />
+        </button>
+        <div className={`min-h-0 flex-1 flex-col ${sheetOpen ? 'flex' : 'hidden'} lg:flex`}>
         <div className="flex items-center gap-3 border-b border-rule px-4 py-2.5">
           <span className="text-meta font-medium text-ink">{LANGUAGE_LABEL[spec.language]}</span>
           <div className="ml-auto flex items-center gap-3">
@@ -159,7 +178,7 @@ export function CodeQuestion({
           </div>
         </div>
 
-        <div className="min-h-[22rem] flex-1 lg:min-h-0">
+        <div className="min-h-0 flex-1">
           <CodeEditor
             value={value}
             onChange={(next) => !disabled && onChange(next)}
@@ -167,7 +186,7 @@ export function CodeQuestion({
             ariaLabel={sqlLike ? 'Your query' : 'Your code'}
             fill
             fontSize={fontSize}
-            className="h-full min-h-[20rem] !rounded-none lg:min-h-0"
+            className="h-full !rounded-none"
           />
         </div>
 
@@ -179,6 +198,7 @@ export function CodeQuestion({
           <button type="button" disabled={disabled || busy !== null} onClick={() => check('all')} className={buttonClass('primary', 'md')}>
             {busy === 'submit' ? 'Checking…' : 'Submit'}
           </button>
+        </div>
         </div>
       </section>
     </div>
