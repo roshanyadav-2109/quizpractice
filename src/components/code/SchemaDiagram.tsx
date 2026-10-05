@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { CodeSpec } from '@/lib/code/types'
 
 type Table = CodeSpec['tables'][number]
@@ -13,6 +13,11 @@ const ROW = 20 // column row height
 const GAP_X = 72 // space between layers, room for the lines to curve
 const GAP_Y = 20 // space between tables in a layer
 const PAD = 8 // canvas padding
+const GRID = 22 // dot spacing on the canvas at 100%
+const FIT_MARGIN = 16 // space kept round the tables when fitted
+const FIT_BOTTOM = 44 // and under them, for the legend and zoom controls
+const MIN_ZOOM = 0.3
+const MAX_ZOOM = 1.8
 
 const heightOf = (t: Table) => HEAD + t.columns.length * ROW
 // Wide enough for the longest name and type side by side (mono at 11px and 10px).
@@ -109,15 +114,18 @@ export const SchemaDiagram = memo(function SchemaDiagram({ tables, label }: { ta
   const [hover, setHover] = useState<string | null>(null)
   const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null)
   const viewport = useRef<HTMLDivElement>(null)
+  const uid = `schema${useId().replace(/[^\w-]/g, '')}`
 
   // Open on the whole schema: it sits in a narrow column beside the editor, and a diagram at
   // full size would be mostly off-screen.
+  // Room is left at the bottom for the legend and the zoom controls.
   const fit = useCallback(() => {
     const box = viewport.current?.getBoundingClientRect()
     if (!box || !box.width) return
-    const z = Math.min(1, box.width / w, box.height / h)
+    const room = { w: box.width - 2 * FIT_MARGIN, h: box.height - FIT_MARGIN - FIT_BOTTOM }
+    const z = Math.min(1, room.w / w, room.h / h)
     setZoom(z)
-    setPan({ x: (box.width - w * z) / 2, y: (box.height - h * z) / 2 })
+    setPan({ x: (box.width - w * z) / 2, y: FIT_MARGIN + (room.h - h * z) / 2 })
   }, [w, h])
 
   useEffect(() => {
@@ -141,132 +149,149 @@ export const SchemaDiagram = memo(function SchemaDiagram({ tables, label }: { ta
     hover === name ||
     edges.some((e) => (e.from.name === hover && e.to.name === name) || (e.to.name === hover && e.from.name === name))
 
-  const zoomBy = (d: number) => setZoom((z) => Math.min(1.8, Math.max(0.3, z + d)))
+  const zoomBy = (d: number) => setZoom((z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z + d)))
 
   return (
-    <div className="mt-6">
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="label">Tables in {label ?? 'the database'}</p>
-        <span className="flex items-center gap-1">
-          {([['−', -0.15, 'Zoom out'], ['+', 0.15, 'Zoom in']] as const).map(([sign, d, name]) => (
-            <button
-              key={sign}
-              type="button"
-              onClick={() => zoomBy(d)}
-              aria-label={name}
-              className="grid size-6 place-items-center rounded-[3px] border border-rule bg-surface text-meta text-ink-muted hover:text-ink"
-            >
-              {sign}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={fit}
-            className="rounded-[3px] border border-rule bg-surface px-2 py-0.5 text-micro text-ink-muted hover:text-ink"
-          >
-            Fit
-          </button>
-        </span>
-      </div>
-      <div
-        ref={viewport}
-        className="relative h-[380px] cursor-grab touch-none overflow-hidden rounded-[3px] bg-surface-2 active:cursor-grabbing"
-        onPointerDown={(e) => {
-          drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y }
-          e.currentTarget.setPointerCapture(e.pointerId)
-        }}
-        onPointerMove={(e) => {
-          const d = drag.current
-          if (d) setPan({ x: d.px + (e.clientX - d.x), y: d.py + (e.clientY - d.y) })
-        }}
-        onPointerUp={() => (drag.current = null)}
-        onPointerCancel={() => (drag.current = null)}
-        onWheel={(e) => {
-          if (!e.ctrlKey && !e.metaKey) return
-          e.preventDefault()
-          setZoom((z) => Math.min(1.8, Math.max(0.3, z - e.deltaY * 0.002)))
-        }}
+    <div
+      ref={viewport}
+      className="relative mt-6 h-[420px] cursor-grab touch-none overflow-hidden rounded-control border border-rule bg-surface-2 active:cursor-grabbing"
+      // A dotted grid that moves and scales with the tables, so dragging reads as moving a canvas.
+      style={{
+        backgroundImage: 'radial-gradient(var(--color-rule-strong) 1px, transparent 1.2px)',
+        backgroundSize: `${GRID * zoom}px ${GRID * zoom}px`,
+        backgroundPosition: `${pan.x}px ${pan.y}px`,
+      }}
+      onPointerDown={(e) => {
+        if ((e.target as Element).closest('button')) return
+        drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y }
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current
+        if (d) setPan({ x: d.px + (e.clientX - d.x), y: d.py + (e.clientY - d.y) })
+      }}
+      onPointerUp={() => (drag.current = null)}
+      onPointerCancel={() => (drag.current = null)}
+      onWheel={(e) => {
+        if (!e.ctrlKey && !e.metaKey) return
+        e.preventDefault()
+        setZoom((z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z - e.deltaY * 0.002)))
+      }}
+    >
+      <svg
+        width={w}
+        height={h}
+        viewBox={`0 0 ${w} ${h}`}
+        className="absolute top-0 left-0 origin-top-left select-none"
+        style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
+        role="img"
+        aria-label={`Tables in ${label ?? 'the database'}: ${tables.map((t) => t.name).join(', ')}`}
       >
-        <svg
-          width={w}
-          height={h}
-          viewBox={`0 0 ${w} ${h}`}
-          className="absolute top-0 left-0 origin-top-left select-none"
-          style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
-          role="img"
-          aria-label={`Tables: ${tables.map((t) => t.name).join(', ')}`}
-        >
-          <defs>
-            <marker id="schema-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-              <path d="M0 1 L7 4 L0 7 z" fill="var(--color-accent)" />
+        <defs>
+          {(['ink-faint', 'accent'] as const).map((c) => (
+            <marker key={c} id={`${uid}-${c}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0 0.5 L7.5 4 L0 7.5 z" fill={`var(--color-${c})`} />
             </marker>
-          </defs>
+          ))}
+          <filter id={`${uid}-shadow`} x="-10%" y="-10%" width="120%" height="130%">
+            <feDropShadow dx="0" dy="1" stdDeviation="1.6" floodColor="#0c0a09" floodOpacity="0.08" />
+          </filter>
+        </defs>
 
-          {/* Relationships, under the tables so they never cross text. */}
-          {edges.map((e) => {
-            const y1 = rowY(e.from, e.fromCol)
-            const y2 = rowY(e.to, e.toCol)
-            const leftward = e.to.x + e.to.w <= e.from.x
-            const x1 = leftward ? e.from.x : e.from.x + e.from.w
-            const x2 = leftward ? e.to.x + e.to.w : e.to.x
-            const dx = Math.max(36, Math.abs(x2 - x1) * 0.45)
-            const lit = hover === e.from.name || hover === e.to.name
-            return (
+        {/* Relationships, under the tables so they never cross text. */}
+        {edges.map((e) => {
+          const y1 = rowY(e.from, e.fromCol)
+          const y2 = rowY(e.to, e.toCol)
+          const leftward = e.to.x + e.to.w <= e.from.x
+          const x1 = leftward ? e.from.x : e.from.x + e.from.w
+          const x2 = leftward ? e.to.x + e.to.w : e.to.x
+          const dx = Math.max(36, Math.abs(x2 - x1) * 0.45)
+          const lit = hover === e.from.name || hover === e.to.name
+          const stroke = lit ? 'var(--color-accent)' : 'var(--color-ink-faint)'
+          return (
+            <g key={e.id} opacity={hover && !lit ? 0.15 : lit ? 1 : 0.55}>
               <path
-                key={e.id}
                 d={`M${x1} ${y1} C${leftward ? x1 - dx : x1 + dx} ${y1}, ${leftward ? x2 + dx : x2 - dx} ${y2}, ${x2} ${y2}`}
                 fill="none"
-                stroke="var(--color-accent)"
-                strokeWidth={lit ? 1.8 : 1.1}
-                strokeOpacity={hover ? (lit ? 0.95 : 0.12) : 0.45}
-                markerEnd="url(#schema-arrow)"
+                stroke={stroke}
+                strokeWidth={lit ? 1.6 : 1.1}
+                markerEnd={`url(#${uid}-${lit ? 'accent' : 'ink-faint'})`}
               />
-            )
-          })}
+              <circle cx={x1} cy={y1} r="2.4" fill={stroke} />
+            </g>
+          )
+        })}
 
-          {placed.map((t) => (
-            <g key={t.name} opacity={active(t.name) ? 1 : 0.25} onMouseEnter={() => setHover(t.name)} onMouseLeave={() => setHover(null)}>
-              <rect x={t.x} y={t.y} width={t.w} height={t.h} rx="3" fill="var(--color-surface)" stroke={hover === t.name ? 'var(--color-accent)' : 'var(--color-rule-strong)'} />
-              <rect x={t.x} y={t.y} width={t.w} height={HEAD} rx="3" fill="var(--color-accent-soft)" />
-              <rect x={t.x} y={t.y + HEAD - 1} width={t.w} height="1" fill="var(--color-rule)" />
-              <text x={t.x + 10} y={t.y + HEAD / 2 + 4} fill="var(--color-accent)" className="font-mono text-[12px] font-semibold">
+        {placed.map((t) => {
+          const on = hover === t.name
+          return (
+            <g key={t.name} opacity={active(t.name) ? 1 : 0.3} onMouseEnter={() => setHover(t.name)} onMouseLeave={() => setHover(null)}>
+              <rect
+                x={t.x}
+                y={t.y}
+                width={t.w}
+                height={t.h}
+                rx="6"
+                fill="var(--color-surface)"
+                stroke={on ? 'var(--color-accent)' : 'var(--color-rule-strong)'}
+                filter={`url(#${uid}-shadow)`}
+              />
+              {/* Header: rounded on top only. */}
+              <rect x={t.x + 0.5} y={t.y + 0.5} width={t.w - 1} height={HEAD} rx="5.5" fill="var(--color-accent-soft)" />
+              <rect x={t.x + 0.5} y={t.y + HEAD - 6} width={t.w - 1} height="6.5" fill="var(--color-accent-soft)" />
+              <rect x={t.x} y={t.y + HEAD} width={t.w} height="1" fill="var(--color-rule)" />
+              <text x={t.x + 11} y={t.y + HEAD / 2 + 4.5} fill="var(--color-accent)" className="font-mono text-[12px] font-semibold">
                 {t.name}
+              </text>
+              <text x={t.x + t.w - 10} y={t.y + HEAD / 2 + 4} textAnchor="end" fill="var(--color-ink-faint)" className="font-mono text-[10px]">
+                {t.columns.length}
               </text>
               {t.columns.map((c, i) => {
                 const y = t.y + HEAD + i * ROW
                 return (
                   <g key={c.name}>
-                    {i > 0 ? <rect x={t.x} y={y} width={t.w} height="1" fill="var(--color-rule)" opacity="0.6" /> : null}
-                    {c.pk || c.fk ? <KeyGlyph x={t.x + 6} y={y + ROW / 2 - 5} filled={!!c.pk} /> : null}
-                    <text x={t.x + 22} y={y + ROW / 2 + 3.5} fill="var(--color-ink)" className={`font-mono text-[11px] ${c.pk ? 'font-semibold' : ''}`}>
+                    {i > 0 ? <rect x={t.x + 8} y={y} width={t.w - 16} height="1" fill="var(--color-rule)" opacity="0.7" /> : null}
+                    {c.pk || c.fk ? <KeyGlyph x={t.x + 7} y={y + ROW / 2 - 5} filled={!!c.pk} /> : null}
+                    <text x={t.x + 23} y={y + ROW / 2 + 3.5} fill="var(--color-ink)" className={`font-mono text-[11px] ${c.pk ? 'font-semibold' : ''}`}>
                       {c.name}
                     </text>
-                    <text x={t.x + t.w - 9} y={y + ROW / 2 + 3.5} textAnchor="end" fill="var(--color-ink-faint)" className="font-mono text-[10px]">
+                    <text x={t.x + t.w - 10} y={y + ROW / 2 + 3.5} textAnchor="end" fill="var(--color-ink-faint)" className="font-mono text-[10px]">
                       {c.type}
                     </text>
                   </g>
                 )
               })}
             </g>
-          ))}
-        </svg>
-      </div>
+          )
+        })}
+      </svg>
 
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-micro text-ink-faint">
+      <div className="absolute bottom-2.5 left-2.5 flex items-center gap-3 rounded-[4px] border border-rule bg-surface/95 px-2.5 py-1 text-micro text-ink-muted shadow-sm">
         <span className="flex items-center gap-1.5">
           <svg width="13" height="11" aria-hidden>
             <KeyGlyph x={0} y={0} filled />
           </svg>
-          primary key
+          Primary key
         </span>
         <span className="flex items-center gap-1.5">
           <svg width="13" height="11" aria-hidden>
             <KeyGlyph x={0} y={0} filled={false} />
           </svg>
-          foreign key
+          Foreign key
         </span>
-        <span>arrow points to the referenced column</span>
-        <span className="ml-auto">drag to move</span>
+      </div>
+
+      <div className="absolute right-2.5 bottom-2.5 flex items-center overflow-hidden rounded-[4px] border border-rule bg-surface/95 text-micro text-ink-muted shadow-sm">
+        <button type="button" onClick={() => zoomBy(-0.15)} aria-label="Zoom out" className="grid size-7 place-items-center hover:bg-surface-2 hover:text-ink">
+          −
+        </button>
+        <span className="w-11 text-center tabular-nums">{Math.round(zoom * 100)}%</span>
+        <button type="button" onClick={() => zoomBy(0.15)} aria-label="Zoom in" className="grid size-7 place-items-center hover:bg-surface-2 hover:text-ink">
+          +
+        </button>
+        <button type="button" onClick={fit} className="h-7 border-l border-rule px-2.5 hover:bg-surface-2 hover:text-ink">
+          Fit
+        </button>
       </div>
     </div>
   )
