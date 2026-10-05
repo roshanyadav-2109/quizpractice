@@ -140,7 +140,7 @@ export function CodeQuestion({
           </div>
         </div>
 
-        <div className="min-h-[22rem] flex-1 p-3 lg:min-h-0">
+        <div className="min-h-[22rem] flex-1 lg:min-h-0">
           <CodeEditor
             value={value}
             onChange={(next) => !disabled && onChange(next)}
@@ -148,12 +148,12 @@ export function CodeQuestion({
             ariaLabel={sqlLike ? 'Your query' : 'Your code'}
             fill
             fontSize={fontSize}
-            className="h-full min-h-[20rem] lg:min-h-0"
+            className="h-full min-h-[20rem] !rounded-none lg:min-h-0"
           />
         </div>
 
         {!sqlLike ? (
-          <details className="mx-3 mb-3 rounded-control border border-rule">
+          <details className="border-t border-rule">
             <summary className="cursor-pointer px-3 py-2 text-meta text-ink-muted">Custom input</summary>
             <div className="flex flex-col gap-2 border-t border-rule p-3">
               <textarea
