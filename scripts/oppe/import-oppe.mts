@@ -161,11 +161,11 @@ for (const { paper, tests } of built) {
   if (paper.sections.length) await insert('code_sections', paper.sections.map((s, i) => ({ set_id: set.id, name: s.name, position: i, best_of: s.best_of, note: s.note })))
   for (const [i, q] of paper.questions.entries()) {
     const [row] = await insert('questions', {
-      set_id: set.id, number: i + 1, type: 'programming', body: [{ type: 'text', md: `**${q.title}**\n\n${q.body_md}` }],
+      set_id: set.id, number: i + 1, type: 'programming', body: [{ type: 'text', md: q.body_md }],
       marks: q.marks ?? 0, negative_marks: 0, topics: q.section ? [q.section] : [], difficulty: q.difficulty ?? null, status: 'published',
     })
     await insert('code_specs', {
-      question_id: row.id, language: q.language, starter_code: q.starter_code ?? null, harness: q.harness ?? null,
+      question_id: row.id, title: q.title, language: q.language, starter_code: q.starter_code ?? null, harness: q.harness ?? null,
       database_key: q.language === 'sql' || q.language === 'python-pg' ? (q.db ?? null) : null,
       setup_sql: q.language === 'python-pg' ? setupFor(q.db) : null, ordered: q.ordered ?? false,
       input_labels: q.input_labels ?? null, section: q.section ?? null,

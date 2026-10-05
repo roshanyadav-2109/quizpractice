@@ -449,11 +449,7 @@ export function ExamRunner(props: ExamRunnerProps) {
   const oppeList = questions.every((q) => q.type === 'programming' && props.codeSpecs?.[q.id])
     ? questions.reduce<{ name: string | null; items: { id: string; number: number; title: string }[] }[]>((groups, q) => {
         const name = props.codeSpecs?.[q.id]?.section ?? null
-        const title = (() => {
-          const first = q.body.find((b) => b.type === 'text')
-          const line = first && 'md' in first ? first.md.split(/\r?\n/)[0] : ''
-          return line.replace(/[*_`#]/g, '').trim() || `Question ${q.number}`
-        })()
+        const title = props.codeSpecs?.[q.id]?.title || `Question ${q.number}`
         const last = groups.at(-1)
         if (last && last.name === name) last.items.push({ id: q.id, number: q.number, title })
         else groups.push({ name, items: [{ id: q.id, number: q.number, title }] })

@@ -6,6 +6,7 @@ import type { CodeLanguage, CodeSpec } from '@/lib/code/types'
 
 interface SpecRow {
   question_id: string
+  title: string
   language: CodeLanguage
   starter_code: string | null
   harness: string | null
@@ -43,7 +44,7 @@ export function getCodeSpecs(setId: string, questionIds: string[]): Promise<Reco
       const [{ data: specs, error: specError }, { data: tests, error: testError }] = await Promise.all([
         db
           .from('code_specs')
-          .select('question_id, language, starter_code, harness, database_key, setup_sql, ordered, input_labels, section, time_limit_ms, database:code_databases(label, tables)')
+          .select('question_id, title, language, starter_code, harness, database_key, setup_sql, ordered, input_labels, section, time_limit_ms, database:code_databases(label, tables)')
           .in('question_id', ids)
           .returns<SpecRow[]>(),
         db
@@ -60,6 +61,7 @@ export function getCodeSpecs(setId: string, questionIds: string[]): Promise<Reco
       for (const s of specs ?? []) {
         out[s.question_id] = {
           questionId: s.question_id,
+          title: s.title,
           language: s.language,
           starterCode: s.starter_code,
           harness: s.harness,

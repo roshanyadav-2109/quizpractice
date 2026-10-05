@@ -20,6 +20,8 @@ create table public.code_databases (
 
 create table public.code_specs (
   question_id   uuid primary key references public.questions(id) on delete cascade,
+  -- The question's name, for the list beside the paper (the question text does not repeat it).
+  title         text not null,
   -- python: stdin/stdout program or function; sql: a query; python-pg: Python with psycopg2
   -- talking to an in-browser Postgres.
   language      text not null check (language in ('python', 'sql', 'python-pg')),

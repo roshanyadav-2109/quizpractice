@@ -18,6 +18,8 @@ export type CodeLanguage = 'python' | 'sql' | 'python-pg'
 /** How to run one programming question, as the browser sees it. */
 export interface CodeSpec {
   questionId: string
+  /** The question's name, as the list beside the paper shows it. */
+  title: string
   language: CodeLanguage
   starterCode: string | null
   harness: string | null
