@@ -1070,7 +1070,7 @@ function PalettePane({
   return (
     <div className="flex h-full flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
-        <p className="mb-3 text-meta text-ink-muted">Choose a question</p>
+        {list ? null : <p className="mb-3 text-meta text-ink-muted">Choose a question</p>}
         {list ? (
           <QuestionList sections={list} stateFor={stateFor} activeId={activeId} onJump={onJump} />
         ) : (

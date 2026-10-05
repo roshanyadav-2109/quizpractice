@@ -87,7 +87,6 @@ export function CodeQuestion({
   }, [spec, value, customInput, python])
 
   const outcomeOf = (t: CodeTest) => result?.check.outcomes.find((o) => o.position === t.position) ?? null
-  const starting = !sqlLike && python.status === 'loading'
   const submitted = result?.scope === 'all' ? result.check : null
 
   return (
@@ -119,7 +118,6 @@ export function CodeQuestion({
       <section className="flex min-w-0 flex-col border-t border-rule lg:h-full lg:w-1/2 lg:border-t-0">
         <div className="flex items-center gap-3 border-b border-rule px-4 py-2.5">
           <span className="text-meta font-medium text-ink">{LANGUAGE_LABEL[spec.language]}</span>
-          <span className="text-micro text-ink-faint">runs in your browser</span>
           <div className="ml-auto flex items-center gap-3">
             <div className="flex items-center rounded-control border border-rule" aria-label="Editor text size">
               <button type="button" onClick={() => setFontSize((s) => Math.max(11, s - 1))} className="h-8 w-8 text-ink-muted hover:text-ink" aria-label="Smaller text">
@@ -181,7 +179,6 @@ export function CodeQuestion({
         ) : null}
 
         <div className="flex items-center justify-end gap-2 border-t border-rule px-4 py-3">
-          {starting ? <span className="mr-auto text-micro text-ink-faint">Starting Python…</span> : null}
           <button type="button" disabled={disabled || busy !== null} onClick={() => check('visible')} className={buttonClass('outline', 'md')}>
             <Play size={16} aria-hidden="true" />
             {busy === 'run' ? 'Running…' : 'Run sample tests'}
@@ -251,8 +248,6 @@ function Tests({
           <CheckCircle size={18} weight="fill" aria-hidden="true" />
           All tests passed. Solution accepted.
         </p>
-      ) : !result ? (
-        <p className="text-meta text-ink-faint">Run the sample tests to check the public cases. Submit checks the private ones too.</p>
       ) : null}
     </div>
   )
