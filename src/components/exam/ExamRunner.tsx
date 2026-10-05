@@ -444,8 +444,25 @@ export function ExamRunner(props: ExamRunnerProps) {
   const last = index === questions.length - 1
   const negative = Number(question.negative_marks)
 
+  // An OPPE paper lists its questions by section and title, on the left, as the OPPE screen does.
+  const oppeList = questions.every((q) => q.type === 'programming' && props.codeSpecs?.[q.id])
+    ? questions.reduce<{ name: string | null; items: { id: string; number: number; title: string }[] }[]>((groups, q) => {
+        const name = props.codeSpecs?.[q.id]?.section ?? null
+        const title = (() => {
+          const first = q.body.find((b) => b.type === 'text')
+          const line = first && 'md' in first ? first.md.split(/\r?\n/)[0] : ''
+          return line.replace(/[*_`#]/g, '').trim() || `Question ${q.number}`
+        })()
+        const last = groups.at(-1)
+        if (last && last.name === name) last.items.push({ id: q.id, number: q.number, title })
+        else groups.push({ name, items: [{ id: q.id, number: q.number, title }] })
+        return groups
+      }, [])
+    : undefined
+
   const palettePane = (
     <PalettePane
+      list={oppeList}
       questions={paletteQuestions}
       stateFor={stateFor}
       verdictFor={verdictFor}
@@ -602,6 +619,8 @@ export function ExamRunner(props: ExamRunnerProps) {
       </header>
 
       <div className="flex min-h-0 flex-1">
+        {oppeList ? <aside className="hidden w-[18.75rem] shrink-0 border-r border-rule lg:block">{palettePane}</aside> : null}
+
         {/* The question. */}
         <main className="flex min-w-0 flex-1 flex-col">
           {/* The question scrolls; the video dock sits over its bottom-left corner. */}
@@ -785,8 +804,8 @@ export function ExamRunner(props: ExamRunnerProps) {
           </div>
         </main>
 
-        {/* The palette pane, from `lg` up. */}
-        <aside className="hidden w-[21.25rem] shrink-0 border-l border-rule lg:block">{palettePane}</aside>
+        {/* The palette pane, from `lg` up: on the left for an OPPE paper, as on the OPPE screen. */}
+        {oppeList ? null : <aside className="hidden w-[21.25rem] shrink-0 border-l border-rule lg:block">{palettePane}</aside>}
       </div>
 
       {/* The question's discussion, from the right. From `lg` it takes exactly
@@ -970,6 +989,50 @@ function ModeSwitch({
  * The palette pane: the question palette, and pinned under it the legend and
  * the discussion. The paper's name and details are already in the header.
  */
+/** The OPPE screen's question list: sections, then each question's number and title with its status. */
+function QuestionList({
+  sections,
+  stateFor,
+  activeId,
+  onJump,
+}: {
+  sections: { name: string | null; items: { id: string; number: number; title: string }[] }[]
+  stateFor: (id: string) => PaletteState
+  activeId: string
+  onJump: (id: string) => void
+}) {
+  return (
+    <div className="-mx-5 flex flex-col">
+      {sections.map((section, i) => (
+        <div key={section.name ?? i} className={i ? 'mt-3 border-t border-rule pt-3' : ''}>
+          {section.name ? <p className="px-5 pb-1.5 text-micro font-medium text-ink-muted uppercase">{section.name}</p> : null}
+          <ol>
+            {section.items.map((item) => {
+              const active = item.id === activeId
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => onJump(item.id)}
+                    aria-current={active ? 'step' : undefined}
+                    className={`flex w-full items-center gap-3 border-l-2 px-5 py-2 text-left text-meta transition-colors ${
+                      active ? 'border-accent bg-accent-soft text-ink' : 'border-transparent text-ink-muted hover:bg-surface-2 hover:text-ink'
+                    }`}
+                  >
+                    <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${legendClasses(stateFor(item.id)).disc}`} />
+                    <span className="shrink-0 tabular-nums">Q{item.number}</span>
+                    <span className="min-w-0 truncate">{item.title}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ol>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function PalettePane({
   questions,
   stateFor,
@@ -978,6 +1041,7 @@ function PalettePane({
   onJump,
   discussion,
   footer,
+  list,
 }: {
   questions: { id: string; number: number }[]
   stateFor: (id: string) => PaletteState
@@ -987,6 +1051,8 @@ function PalettePane({
   /** The Discussion tab, when answers are showing. */
   discussion?: { count: number | undefined; open: boolean; onToggle: () => void }
   footer: React.ReactNode
+  /** OPPE papers: the questions by section, with their titles, as the OPPE screen lists them. */
+  list?: { name: string | null; items: { id: string; number: number; title: string }[] }[]
 }) {
   const [legendOpen, setLegendOpen] = useState(false)
   const legendId = useId()
@@ -1002,13 +1068,17 @@ function PalettePane({
     <div className="flex h-full flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
         <p className="mb-3 text-meta text-ink-muted">Choose a question</p>
-        <VerdictAwarePalette
-          questions={questions}
-          stateFor={stateFor}
-          verdictFor={verdictFor}
-          activeId={activeId}
-          onJump={onJump}
-        />
+        {list ? (
+          <QuestionList sections={list} stateFor={stateFor} activeId={activeId} onJump={onJump} />
+        ) : (
+          <VerdictAwarePalette
+            questions={questions}
+            stateFor={stateFor}
+            verdictFor={verdictFor}
+            activeId={activeId}
+            onJump={onJump}
+          />
+        )}
       </div>
 
       {/* Pinned under the palette, so neither has to be scrolled to: the
