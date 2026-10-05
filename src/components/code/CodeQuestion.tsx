@@ -47,11 +47,8 @@ export function CodeQuestion({
   const [customInput, setCustomInput] = useState('')
   const [customOutput, setCustomOutput] = useState<{ out: string; err: string } | null>(null)
 
-  // A new question: its own results, and its runtime started while it is being read.
+  // Start the runtime while the question is being read. (Each question mounts its own panel.)
   useEffect(() => {
-    setResult(null)
-    setCustomOutput(null)
-    setTab('question')
     if (sqlLike) sql.warm([...new Set(spec.tests.map((t) => t.setupSql ?? spec.setupSql ?? ''))])
     else void python.load()
     // eslint-disable-next-line react-hooks/exhaustive-deps

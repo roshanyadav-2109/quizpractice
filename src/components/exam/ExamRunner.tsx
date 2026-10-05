@@ -609,6 +609,7 @@ export function ExamRunner(props: ExamRunnerProps) {
           {codeSpec ? (
             <div ref={scroller} className="h-full overflow-y-auto lg:overflow-hidden">
               <CodeQuestion
+                key={question.id}
                 header={questionHeader}
                 body={<BlockRenderer blocks={question.body} />}
                 spec={codeSpec}
