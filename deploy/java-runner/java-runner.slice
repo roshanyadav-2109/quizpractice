@@ -1,0 +1,9 @@
+[Unit]
+Description=Quiz Space Java runner: its own limits, apart from the app's (quizspace.slice)
+
+[Slice]
+# Two JVMs at 256 MB of heap each, plus javac, fit with room to spare. No swap: a runaway is stopped.
+MemoryMax=900M
+MemorySwapMax=0
+# Most of one core at most; the site keeps the rest.
+CPUQuota=60%

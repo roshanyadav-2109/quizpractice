@@ -1,0 +1,31 @@
+[Unit]
+Description=Quiz Space Java runner: compiles and runs OPPE Java programs for /api/code/java (127.0.0.1:4100 only)
+After=network.target
+
+[Service]
+User=javarun
+Group=javarun
+WorkingDirectory=/srv/java-runner
+# RUNNER_KEY must match JAVA_RUNNER_KEY in the app's settings file.
+EnvironmentFile=/srv/java-runner/env
+Environment=RUNNER_PORT=4100
+Environment=RUNNER_SANDBOX=bwrap
+Environment=RUNNER_CONCURRENCY=2
+Environment=RUNNER_JOBS=/srv/java-runner/jobs
+Environment=JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+ExecStart=/usr/bin/node /srv/java-runner/server.mjs
+Restart=always
+RestartSec=3
+# CPU and memory limits are on its own slice, apart from the app's, so a rush of Java runs queues
+# instead of taking CPU from the site.
+Slice=java-runner.slice
+Nice=10
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+ReadWritePaths=/srv/java-runner/jobs
+TasksMax=256
+SyslogIdentifier=java-runner
+
+[Install]
+WantedBy=multi-user.target
