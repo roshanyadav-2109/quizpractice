@@ -78,7 +78,7 @@ export function CodeQuestion({
       <section className="min-w-0 border-rule lg:h-full lg:w-1/2 lg:overflow-y-auto lg:border-r">
         <div className="px-4 py-5 sm:px-6">
           {header}
-          <div role="tablist" className="mt-4 flex gap-6 border-b border-rule">
+          <div role="tablist" className="-mx-4 mt-4 flex gap-6 border-b border-rule px-4 sm:-mx-6 sm:px-6">
             <Tab active={tab === 'question'} onClick={() => setTab('question')}>
               Question
             </Tab>
