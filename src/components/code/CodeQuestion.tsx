@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { CodeEditor } from '@/components/code/CodeEditor'
 import { CheckCircle, Circle, Play, XCircle } from '@/components/ui/icons'
 import { buttonClass } from '@/components/ui/primitives'
-import { checkCode, withHarness } from '@/lib/code/check'
+import { checkCode } from '@/lib/code/check'
 import { usePythonRunner } from '@/lib/code/python-runner'
 import { useSqlRunner } from '@/lib/code/sql-runner'
 import type { CheckResult, CodeSpec, CodeTest, TestOutcome } from '@/lib/code/types'
@@ -41,11 +41,9 @@ export function CodeQuestion({
   const python = usePythonRunner(spec.timeLimitMs)
   const sql = useSqlRunner()
   const [tab, setTab] = useState<'question' | 'tests'>('question')
-  const [busy, setBusy] = useState<'run' | 'submit' | 'custom' | null>(null)
+  const [busy, setBusy] = useState<'run' | 'submit' | null>(null)
   const [result, setResult] = useState<{ scope: 'visible' | 'all'; check: CheckResult } | null>(null)
   const [fontSize, setFontSize] = useState(14)
-  const [customInput, setCustomInput] = useState('')
-  const [customOutput, setCustomOutput] = useState<{ out: string; err: string } | null>(null)
 
   // Start the runtime while the question is being read. (Each question mounts its own panel.)
   useEffect(() => {
@@ -70,21 +68,6 @@ export function CodeQuestion({
     },
     [spec, value, runners, onSubmitted],
   )
-
-  const runCustom = useCallback(async () => {
-    setBusy('custom')
-    try {
-      const sample = spec.tests.find((t) => !t.hidden)
-      const res = await python.run(withHarness(spec, value), customInput, {
-        setupSql: spec.language === 'python-pg' ? (sample?.setupSql ?? spec.setupSql) : null,
-        files: sample?.files ?? undefined,
-        argv: sample?.argv ?? undefined,
-      })
-      setCustomOutput({ out: res.stdout, err: res.stderr })
-    } finally {
-      setBusy(null)
-    }
-  }, [spec, value, customInput, python])
 
   const outcomeOf = (t: CodeTest) => result?.check.outcomes.find((o) => o.position === t.position) ?? null
   const submitted = result?.scope === 'all' ? result.check : null
@@ -151,32 +134,6 @@ export function CodeQuestion({
             className="h-full min-h-[20rem] !rounded-none lg:min-h-0"
           />
         </div>
-
-        {!sqlLike ? (
-          <details className="border-t border-rule">
-            <summary className="cursor-pointer px-3 py-2 text-meta text-ink-muted">Custom input</summary>
-            <div className="flex flex-col gap-2 border-t border-rule p-3">
-              <textarea
-                value={customInput}
-                onChange={(e) => setCustomInput(e.target.value)}
-                rows={3}
-                spellCheck={false}
-                placeholder={spec.harness ? 'One argument per line, as Python values' : 'What your program reads with input()'}
-                className="w-full rounded-control border border-rule-strong bg-surface px-3 py-2 font-mono text-[0.8125rem] text-ink outline-none focus:border-ink"
-              />
-              <div>
-                <button type="button" disabled={busy !== null} onClick={runCustom} className={buttonClass('outline', 'sm')}>
-                  {busy === 'custom' ? 'Running…' : 'Run with this input'}
-                </button>
-              </div>
-              {customOutput ? (
-                <pre className={`overflow-x-auto rounded-control px-3 py-2 font-mono text-[0.8125rem] ${customOutput.err ? 'bg-incorrect-soft text-incorrect' : 'bg-surface-2 text-ink'}`}>
-                  {(customOutput.out + (customOutput.err ? `\n${customOutput.err.trim().split('\n').slice(-6).join('\n')}` : '')).trim() || '(no output)'}
-                </pre>
-              ) : null}
-            </div>
-          </details>
-        ) : null}
 
         <div className="flex items-center justify-end gap-2 border-t border-rule px-4 py-3">
           <button type="button" disabled={disabled || busy !== null} onClick={() => check('visible')} className={buttonClass('outline', 'md')}>
