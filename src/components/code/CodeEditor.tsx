@@ -289,7 +289,7 @@ export function CodeEditor({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-control border border-rule-strong bg-surface focus-within:border-ink ${fill ? 'h-full' : ''} ${className ?? ''}`}
+      className={`relative overflow-hidden rounded-control bg-surface-2 ${fill ? 'h-full' : ''} ${className ?? ''}`}
       style={{ fontSize: `${fontSize}px` }}
     >
       <pre
