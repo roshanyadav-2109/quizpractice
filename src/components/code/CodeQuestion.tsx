@@ -276,7 +276,7 @@ function TestCard({ label, test, outcome, sqlLike }: { label: string; test: Code
       </p>
       <div className={`grid gap-3 ${sqlLike ? '' : 'sm:grid-cols-2'}`}>
         {sqlLike ? null : <Box title="Input" text={inputText(test)} />}
-        <Box title={sqlLike ? 'Expected result' : 'Expected output'} text={test.expected || '—'} />
+        <Box title={sqlLike ? 'Expected result' : 'Expected output'} text={test.expected === null ? 'Checked against the reference output' : test.expected || '—'} />
       </div>
       {failed && outcome ? (
         <Box

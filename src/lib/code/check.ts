@@ -1,4 +1,4 @@
-import { outputDigest, rowsDigest, withOutputFiles, type SqlResultLike } from '@/lib/code/grading'
+import { outputDigest, rowsDigest, sha256Hex, withOutputFiles, type SqlResultLike } from '@/lib/code/grading'
 import type { RunContext, RunResult } from '@/lib/code/python-runner'
 import type { CheckResult, CodeSpec, CodeTest, TestOutcome } from '@/lib/code/types'
 import { rowsAsText } from '@/lib/code/sql-runner'
@@ -38,7 +38,11 @@ async function checkOne(spec: CodeSpec, code: string, test: CodeTest, runners: R
   })
   // What it printed, then any files it had to write.
   const got = withOutputFiles(res.stdout, test.outputFiles, res.files)
-  const passed = !res.timedOut && (await outputDigest(got)) === test.expectedHash
+  // The digest is of the tidied output; a test brought from the OPPE practice site may instead
+  // hold a digest of the program's exact output, which is accepted too.
+  const passed =
+    !res.timedOut &&
+    ((await outputDigest(got)) === test.expectedHash || (!test.outputFiles?.length && (await sha256Hex(res.stdout)) === test.expectedHash))
   return {
     position: test.position,
     hidden: test.hidden,

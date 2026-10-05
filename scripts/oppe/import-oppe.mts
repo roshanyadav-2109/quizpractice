@@ -1,121 +1,227 @@
 /**
- * Import OPPE papers (Python OPPE 1 past papers and mocks, the DBMS OPPE paper) from the
- * OPPE practice site's content files into Quiz Space.
+ * Import the OPPE past papers (Python and DBMS) into Quiz Space, from the file written by
+ * export-oppe-pyqs.mts. Mock tests are not imported.
  *
- *   npx tsx scripts/oppe/import-oppe.mts <folder with the JSON files>            # check only
- *   npx tsx scripts/oppe/import-oppe.mts <folder with the JSON files> --commit   # write
+ *   npx tsx scripts/oppe/import-oppe.mts <oppe-pyqs.json>            # check only
+ *   npx tsx scripts/oppe/import-oppe.mts <oppe-pyqs.json> --commit   # write
+ *   npx tsx scripts/oppe/import-oppe.mts <oppe-pyqs.json> --dump=out.json   # also write what it built
  *
- * Papers are written as drafts: nothing shows on the site until a paper is published.
- * Hidden tests keep only a digest of their answer. For SQL the answer rows are worked out here,
- * by running the reference query on the test's dataset in a local Postgres (PGlite), so the
- * reference query itself never reaches the browser.
+ * Python papers are filed under OPPE 1 and DBMS papers under OPPE 2; a paper can be refiled
+ * from its admin page. Papers are written as drafts: nothing shows until one is published.
+ *
+ * Nothing of the site the questions were kept on comes along: database setups lose their
+ * comments (export-tool headers with hosts and timestamps), question text loses that site's own
+ * schema blocks, and papers get keys of their own.
+ *
+ * Hidden tests keep only a digest of their answer. A SQL question's test is worked out here, by
+ * running its reference query (from its solution) on its database in a local Postgres (PGlite),
+ * so the reference query itself never reaches the browser. Each database's tables and keys are
+ * read the same way, for the schema diagram.
  * Reads NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY from .env.local.
  */
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
-import { normalizeOutput, outputDigest, rowsDigest, isOrderSensitive, withOutputFiles, type SqlResultLike } from '../../src/lib/code/grading'
+import { normalizeOutput, outputDigest, rowsDigest, isOrderSensitive, type SqlResultLike } from '../../src/lib/code/grading'
 import { tidyBody } from './tidy-body.mjs'
 
-const [folder, ...flags] = process.argv.slice(2)
-if (!folder) throw new Error('Pass the folder that holds oppe1-pyq-papers.json and the others.')
+const [file, ...flags] = process.argv.slice(2)
+if (!file) throw new Error('Pass the file written by export-oppe-pyqs.mts.')
 const COMMIT = flags.includes('--commit')
-const read = (name: string) => JSON.parse(readFileSync(join(folder, name), 'utf8'))
 
 // ---------------------------------------------------------------------------------------------
-// The content, in one shape.
+// The export.
 // ---------------------------------------------------------------------------------------------
-interface SrcTest {
-  stdin?: string; expected?: string; hidden?: boolean; setup?: string; files?: Record<string, string>; argv?: string[]
-  /** For programs that write files: which files to judge, and what each should hold. */
-  output_files?: string[]; expected_files?: Record<string, string>
+interface ExpTest { stdin?: string; expected?: string | null; expected_hash?: string; hidden?: boolean; files?: Record<string, string>; argv?: string[] }
+interface ExpQuestion {
+  id: string; title: string; body_md: string; solution_md: string | null; difficulty: string | null
+  kind: 'coding' | 'sql'; tests: ExpTest[] | null; setup_sql: string | null; input_labels: string[] | null
+  starter_code: string | null; harness: string | null; db: string | null
 }
-interface SrcQuestion {
-  title: string; body_md: string; solution_md?: string; difficulty?: string; marks?: number; section?: string
-  language: 'python' | 'sql' | 'python-pg'; starter_code?: string; harness?: string; input_labels?: string[]
-  db?: string; reference_sql?: string; ordered?: boolean; tests: SrcTest[]
-}
+const src: {
+  sets: { id: string; subject: string; title: string; duration_seconds: number | null }[]
+  links: { set_id: string; question_id: string; section: string | null; marks: number | null }[]
+  sections: { set_id: string; name: string; best_of: number | null; note: string | null }[]
+  questions: ExpQuestion[]
+} = JSON.parse(readFileSync(file, 'utf8'))
+
+const EXAM = { python: { slug: 'oppe-1', name: 'OPPE 1' }, dbms: { slug: 'oppe-2', name: 'OPPE 2' } } as const
+const DB_LABEL: Record<string, string> = { flis: 'FLIS', lis: 'LIS', university: 'University', bookca: 'Book Catalogue', eshop: 'E-Shop' }
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+
+/** A database setup without its comments: they carry the export tool's header, host and time. */
+const cleanSetup = (sql: string) =>
+  sql
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .split('\n')
+    .filter((line) => !/^\s*--/.test(line))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim() + '\n'
 /**
- * exam: OPPE 1 or OPPE 2 (the site keeps no plain OPPE). Python's papers here are all OPPE 1
- * (past papers and mocks); a course that sits a single OPPE, like DBMS, files it as OPPE 1.
+ * Question text without its schema: Quiz Space draws the database's tables beside the question,
+ * so the old site's schema blocks, CREATE TABLE dumps, and "Database: X" notes listing the tables
+ * would only repeat it. Everything else in the question stays.
  */
-interface SrcPaper { key: string; subject: string; exam: 'oppe-1' | 'oppe-2'; title: string; durationMinutes: number; sections: { name: string; best_of: number | null; note: string | null }[]; questions: SrcQuestion[] }
-
-const papers: SrcPaper[] = []
-const pythonPaper = (key: string, title: string, seconds: number, qs: Omit<SrcQuestion, 'language'>[]): SrcPaper => ({
-  key, subject: 'python', exam: 'oppe-1', title, durationMinutes: Math.round(seconds / 60), sections: [],
-  questions: qs.map((q) => ({ ...q, language: 'python' as const })),
-})
-const setLabel = (t: string) => t.replace(/^PYQ\s*-\s*/i, '').trim()
-
-for (const p of read('oppe1-pyq-papers.json')) papers.push(pythonPaper(`py-${p.slug}`, `OPPE 1, ${setLabel(p.title)}`, p.duration_seconds, p.questions))
-for (const p of read('oppe1-pyq-2025-sets.json')) papers.push(pythonPaper(`py-${p.slug}`, `OPPE 1, ${setLabel(p.title)}`, p.duration_seconds, p.questions))
-for (const p of read('oppe-mock-sets.json')) papers.push(pythonPaper(`py-${p.slug}`, p.title.replace(/^OPPE Mock/i, 'OPPE 1 Mock'), p.duration_seconds, p.questions))
-papers.push(pythonPaper('py-week7-mock', 'OPPE 1 Mock, Week 7', 5400, read('week7-oppe-mock.json')))
-
-const dbms = read('dbms-oppe-paper.json')
-const databases: { key: string; label: string; blurb: string; tables: unknown; ddl: string; seed: string }[] = read('dbms-databases.json').databases
-const setupFor = (key?: string) => {
-  const d = databases.find((x) => x.key === key)
-  return d ? `${d.ddl.trim()}\n\n${d.seed.trim()}\n` : null
+function cleanBody(md: string): string {
+  return md
+    .replace(/```schema[\s\S]*?```\s*/g, '')
+    .replace(/```sql\s*\n[\s\S]*?```\s*/gi, (block) => (/CREATE\s+TABLE/i.test(block) ? '' : block))
+    .replace(/^#{1,6}\s*Database schema\s*$/gim, '')
+    // A "Database: X" heading, the sentence about it, and its list of tables.
+    .replace(/^#{1,6}\s*Database:.*\n+(?:(?!#|\*\*Tables|---)[^\n]+\n+)?/gim, '')
+    .replace(/^\*\*Tables\*\*.*$/gim, '')
+    .replace(/(\n\s*---\s*)+\s*$/, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
 }
-papers.push({
-  key: `dbms-${dbms.slug}`,
-  subject: 'dbms',
-  exam: 'oppe-1',
-  title: `DBMS OPPE, ${dbms.title.replace(/^.*?(Jan|May|Sep)/i, '$1')}`,
-  durationMinutes: Math.round(dbms.durationSeconds / 60),
-  sections: dbms.sections.map((s: { name: string; bestOf: number | null; note: string | null }) => ({ name: s.name, best_of: s.bestOf, note: s.note })),
-  questions: dbms.questions.map((q: SrcQuestion & { kind: string }) => ({
-    ...q,
-    language: q.kind === 'sql' ? 'sql' : 'python-pg',
-    ordered: q.kind === 'sql' ? (q.ordered ?? isOrderSensitive(q.reference_sql ?? null)) : false,
-  })),
+const referenceSql = (solution: string | null) => solution?.match(/```sql\s*\n([\s\S]*?)```/)?.[1]?.trim() ?? null
+
+/** "PYQ - May 2024 Set 1" -> "May 2024 Set 1"; "DBMS PYQ - 6 Apr 2025" -> "6 Apr 2025"; "OPPE — January 2026" -> "January 2026". */
+const label = (title: string) => title.replace(/^(DBMS\s+)?PYQ\s*[-—]\s*/i, '').replace(/^OPPE\s*[-—]\s*/i, '').trim()
+/** A full date in the label ("6 Apr 2025") as the paper's date; months and terms alone stay undated. */
+function sessionDate(text: string): string | null {
+  const m = text.match(/^(\d{1,2})\s+([A-Za-z]{3})[a-z]*\s+(\d{4})$/)
+  const month = m ? MONTHS.indexOf(m[2].toLowerCase()) + 1 : 0
+  return m && month ? `${m[3]}-${String(month).padStart(2, '0')}-${m[1].padStart(2, '0')}` : null
+}
+const slugify = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+
+interface Question {
+  title: string; body: string; solution: string | null; difficulty: string | null; marks: number; section: string | null
+  language: 'python' | 'sql' | 'python-pg'; starter: string | null; harness: string | null; inputLabels: string[] | null
+  db: string | null; setup: string | null; reference: string | null; ordered: boolean; tests: ExpTest[]
+}
+interface Paper {
+  key: string; subject: 'python' | 'dbms'; exam: (typeof EXAM)[keyof typeof EXAM]; title: string; date: string | null
+  minutes: number | null; sections: { name: string; best_of: number | null; note: string | null }[]; questions: Question[]
+}
+
+const byId = new Map(src.questions.map((q) => [q.id, q]))
+const papers: Paper[] = src.sets.map((set) => {
+  const subject = set.subject as 'python' | 'dbms'
+  const exam = EXAM[subject]
+  const text = label(set.title)
+  return {
+    key: `${subject}-${slugify(text)}`,
+    subject,
+    exam,
+    title: `${exam.name}, ${text}`,
+    date: sessionDate(text),
+    minutes: set.duration_seconds ? Math.round(set.duration_seconds / 60) : null,
+    sections: src.sections.filter((s) => s.set_id === set.id).map(({ name, best_of, note }) => ({ name, best_of, note })),
+    questions: src.links
+      .filter((link) => link.set_id === set.id)
+      .map((link) => {
+        const q = byId.get(link.question_id)!
+        const setup = q.setup_sql ? cleanSetup(q.setup_sql) : null
+        return {
+          title: q.title,
+          body: tidyBody(cleanBody(q.body_md)),
+          solution: q.solution_md,
+          difficulty: q.difficulty,
+          marks: link.marks ?? 0,
+          section: link.section,
+          language: q.kind === 'sql' ? ('sql' as const) : setup ? ('python-pg' as const) : ('python' as const),
+          starter: q.starter_code,
+          harness: q.harness,
+          inputLabels: q.input_labels,
+          db: q.db,
+          setup,
+          reference: q.kind === 'sql' ? referenceSql(q.solution_md) : null,
+          ordered: q.kind === 'sql' ? isOrderSensitive(referenceSql(q.solution_md)) : false,
+          tests: q.tests ?? [],
+        }
+      }),
+  }
 })
 
 // ---------------------------------------------------------------------------------------------
-// Tests: digests, and for SQL the expected rows.
+// Databases and tests: SQL answers and table layouts are worked out in a local Postgres.
 // ---------------------------------------------------------------------------------------------
 const pg = new Map<string, PGlite>()
+async function db(setup: string) {
+  let instance = pg.get(setup)
+  if (!instance) {
+    instance = new PGlite()
+    await instance.exec(setup)
+    pg.set(setup, instance)
+  }
+  return instance
+}
 async function query(sql: string, setup: string): Promise<SqlResultLike> {
-  let db = pg.get(setup)
-  if (!db) { db = new PGlite(); await db.exec(setup); pg.set(setup, db) }
+  const instance = await db(setup)
   try {
-    await db.exec('BEGIN')
-    const r = await db.query(sql, [], { rowMode: 'array' })
+    await instance.exec('BEGIN')
+    const r = await instance.query(sql, [], { rowMode: 'array' })
     return { columns: r.fields.map((f) => f.name), rows: r.rows as unknown[][] }
   } catch (e) {
     return { columns: [], rows: [], error: String(e) }
   } finally {
-    await db.exec('ROLLBACK').catch(() => {})
+    await instance.exec('ROLLBACK').catch(() => {})
   }
 }
-const asText = (r: SqlResultLike) => (r.columns.length ? [r.columns.join(' | '), ...r.rows.map((row) => row.map((v) => (v === null ? 'NULL' : v instanceof Date ? v.toISOString().slice(0, 10) : String(v))).join(' | '))].join('\n') : '(no rows)')
+const asText = (r: SqlResultLike) =>
+  r.columns.length
+    ? [r.columns.join(' | '), ...r.rows.map((row) => row.map((v) => (v === null ? 'NULL' : v instanceof Date ? v.toISOString().slice(0, 10) : String(v))).join(' | '))].join('\n')
+    : '(no rows)'
+
+/** The tables a setup builds, with each column's type, primary keys and what each foreign key points at. */
+async function tablesOf(setup: string) {
+  const r = await (await db(setup)).query<{ t: string; col: string; typ: string; pk: boolean; fk: string | null }>(`
+    select c.relname as t, a.attname as col, format_type(a.atttypid, a.atttypmod) as typ,
+           exists (select 1 from pg_constraint k where k.conrelid = c.oid and k.contype = 'p' and a.attnum = any (k.conkey)) as pk,
+           (select cf.relname || '.' || af.attname
+              from pg_constraint k
+              join pg_class cf on cf.oid = k.confrelid
+              join pg_attribute af on af.attrelid = k.confrelid and af.attnum = k.confkey[array_position(k.conkey, a.attnum)]
+             where k.conrelid = c.oid and k.contype = 'f' and a.attnum = any (k.conkey) limit 1) as fk
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+     where n.nspname = 'public' and c.relkind = 'r'
+     order by c.oid, a.attnum`)
+  const short = (t: string) => t.replace('character varying', 'varchar').replace(/^character\b/, 'char').replace('timestamp without time zone', 'timestamp')
+  const tables: { name: string; columns: { name: string; type: string; pk: boolean; fk: string | null }[] }[] = []
+  for (const row of r.rows) {
+    let table = tables.find((t) => t.name === row.t)
+    if (!table) tables.push((table = { name: row.t, columns: [] }))
+    table.columns.push({ name: row.col, type: short(row.typ), pk: row.pk, fk: row.fk })
+  }
+  return tables
+}
 
 interface OutTest { position: number; hidden: boolean; stdin: string; expected: string | null; expected_hash: string; setup_sql: string | null; files: Record<string, string> | null; argv: string[] | null; output_files: string[] | null }
 const problems: string[] = []
 
-async function buildTests(q: SrcQuestion, where: string): Promise<OutTest[]> {
+async function buildTests(q: Question, where: string): Promise<OutTest[]> {
+  if (q.language === 'sql') {
+    // One test: the reference query on the question's own database.
+    if (!q.setup || !q.reference) {
+      problems.push(`${where}: no database or reference query`)
+      return []
+    }
+    const r = await query(q.reference, q.setup)
+    if (r.error) {
+      problems.push(`${where}: reference query failed: ${r.error}`)
+      return []
+    }
+    return [{ position: 1, hidden: false, stdin: '', expected: asText(r), expected_hash: await rowsDigest(r, q.ordered), setup_sql: null, files: null, argv: null, output_files: null }]
+  }
   const out: OutTest[] = []
   for (const [i, t] of q.tests.entries()) {
     const hidden = Boolean(t.hidden)
-    let expected = t.expected ?? ''
-    let hash: string
-    if (q.language === 'sql') {
-      const setup = t.setup ?? setupFor(q.db)
-      if (!setup || !q.reference_sql) { problems.push(`${where} test ${i + 1}: no dataset or reference query`); continue }
-      const r = await query(q.reference_sql, setup)
-      if (r.error) { problems.push(`${where} test ${i + 1}: reference query failed: ${r.error}`); continue }
-      expected = asText(r)
-      hash = await rowsDigest(r, q.ordered ?? false)
-    } else {
-      if (!t.expected && t.expected !== '' && !t.output_files?.length) { problems.push(`${where} test ${i + 1}: no expected output`); continue }
-      expected = withOutputFiles(expected, t.output_files, t.expected_files)
-      hash = await outputDigest(expected)
+    // Some tests keep only a SHA-256 of the program's exact output (no text), which the checker
+    // accepts as well; the test card then says it is checked against the reference output.
+    const hashOnly = !t.expected && /^[0-9a-f]{64}$/i.test(t.expected_hash ?? '')
+    if (t.expected == null && !hashOnly) {
+      problems.push(`${where} test ${i + 1}: no expected output`)
+      continue
     }
     out.push({
-      position: i + 1, hidden, stdin: t.stdin ?? '', expected: hidden ? null : normalizeOutput(expected), expected_hash: hash,
-      setup_sql: q.language === 'sql' ? (t.setup ?? null) : null, files: t.files ?? null, argv: t.argv ?? null, output_files: t.output_files ?? null,
+      position: i + 1, hidden, stdin: t.stdin ?? '',
+      expected: hidden || hashOnly ? null : normalizeOutput(t.expected!),
+      expected_hash: hashOnly ? t.expected_hash!.toLowerCase() : await outputDigest(t.expected!),
+      setup_sql: null, files: t.files ?? null, argv: t.argv ?? null, output_files: null,
     })
   }
   if (!out.some((t) => !t.hidden)) problems.push(`${where}: no visible test, so Run would show nothing`)
@@ -123,7 +229,7 @@ async function buildTests(q: SrcQuestion, where: string): Promise<OutTest[]> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Supabase, through the REST API with the service key.
+// Quiz Space, through the REST API with the service key.
 // ---------------------------------------------------------------------------------------------
 const env = Object.fromEntries(readFileSync('.env.local', 'utf8').split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).trim().replace(/^"|"$/g, '')]))
 const URL_ = env.NEXT_PUBLIC_SUPABASE_URL, KEY = env.SUPABASE_SERVICE_ROLE_KEY
@@ -136,22 +242,37 @@ async function rest(path: string, init: RequestInit = {}) {
 const insert = (table: string, rows: unknown) => rest(table, { method: 'POST', body: JSON.stringify(rows) })
 
 // ---------------------------------------------------------------------------------------------
-const built: { paper: SrcPaper; tests: OutTest[][] }[] = []
+const built: { paper: Paper; tests: OutTest[][] }[] = []
 for (const paper of papers) {
   const tests: OutTest[][] = []
   for (const [i, q] of paper.questions.entries()) tests.push(await buildTests(q, `${paper.key} Q${i + 1}`))
   built.push({ paper, tests })
 }
-for (const db of pg.values()) await db.close()
+
+// One entry per database a question uses: its most common setup, and the tables it builds.
+const databases: { key: string; label: string; setup_sql: string; tables: unknown }[] = []
+for (const key of new Set(papers.flatMap((p) => p.questions.flatMap((q) => (q.db && q.setup ? [q.db] : []))))) {
+  const setups = papers.flatMap((p) => p.questions.filter((q) => q.db === key && q.setup).map((q) => q.setup!))
+  const common = [...new Set(setups)].sort((a, b) => setups.filter((s) => s === b).length - setups.filter((s) => s === a).length)[0]
+  databases.push({ key, label: DB_LABEL[key] ?? key.toUpperCase(), setup_sql: common, tables: await tablesOf(common) })
+}
+for (const instance of pg.values()) await instance.close()
 
 let qCount = 0, tCount = 0, hCount = 0
 for (const { paper, tests } of built) {
-  const marks = paper.questions.reduce((a, q) => a + (q.marks ?? 0), 0)
+  const marks = paper.questions.reduce((a, q) => a + q.marks, 0)
   qCount += paper.questions.length; tCount += tests.flat().length; hCount += tests.flat().filter((t) => t.hidden).length
-  console.log(`${paper.subject.padEnd(6)} ${paper.title.padEnd(34)} ${String(paper.questions.length).padStart(2)} questions, ${String(marks).padStart(3)} marks, ${paper.durationMinutes} min`)
+  console.log(`${paper.exam.name.padEnd(7)} ${paper.subject.padEnd(7)} ${paper.title.padEnd(30)} ${String(paper.questions.length).padStart(2)} questions, ${String(marks).padStart(3)} marks${paper.date ? `, ${paper.date}` : ''}`)
 }
 console.log(`\n${built.length} papers, ${qCount} questions, ${tCount} tests (${hCount} hidden)`)
+console.log(`databases: ${databases.map((d) => `${d.key} (${(d.tables as unknown[]).length} tables)`).join(', ')}`)
 if (problems.length) { console.log(`\n${problems.length} problems:\n${problems.join('\n')}`); if (COMMIT) process.exit(1) }
+// --dump=<file>: what would be written, for checking it locally (every question, test and solution).
+const dump = flags.find((f) => f.startsWith('--dump='))?.slice('--dump='.length)
+if (dump) {
+  writeFileSync(dump, JSON.stringify({ papers: built.map(({ paper, tests }) => ({ ...paper, tests })), databases }))
+  console.log(`\nwrote ${dump}`)
+}
 if (!COMMIT) { console.log('\nChecked only. Add --commit to write (papers go in as drafts).'); process.exit(0) }
 
 const examTypes: { id: string; slug: string }[] = await rest('exam_types?select=id,slug&slug=in.(oppe-1,oppe-2)')
@@ -163,31 +284,31 @@ const examId = (slug: string) => {
 const subjects: { id: string; slug: string }[] = await rest('subjects?select=id,slug&slug=in.(python,dbms)')
 const subjectId = (slug: string) => subjects.find((s) => s.slug === slug)!.id
 
-await insert('code_databases?on_conflict=key', databases.map((d) => ({ key: d.key, label: d.label, blurb: d.blurb, tables: d.tables, setup_sql: setupFor(d.key) })))
-  .catch(async () => { for (const d of databases) await rest(`code_databases?key=eq.${d.key}`, { method: 'PATCH', body: JSON.stringify({ label: d.label, blurb: d.blurb, tables: d.tables, setup_sql: setupFor(d.key) }) }) })
+await insert('code_databases?on_conflict=key', databases).catch(async () => {
+  for (const d of databases) await rest(`code_databases?key=eq.${d.key}`, { method: 'PATCH', body: JSON.stringify(d) })
+})
 
 for (const { paper, tests } of built) {
   const existing = await rest(`question_papers?select=id&notes=eq.${encodeURIComponent(`oppe-import:${paper.key}`)}`)
   if (existing.length) { console.log(`skip ${paper.title} (already imported)`); continue }
   const [qp] = await insert('question_papers', {
-    subject_id: subjectId(paper.subject), exam_type_id: examId(paper.exam), title: paper.title, duration_minutes: paper.durationMinutes,
-    total_marks: paper.questions.reduce((a, q) => a + (q.marks ?? 0), 0), status: 'draft', notes: `oppe-import:${paper.key}`,
+    subject_id: subjectId(paper.subject), exam_type_id: examId(paper.exam.slug), title: paper.title, session_date: paper.date,
+    duration_minutes: paper.minutes, total_marks: paper.questions.reduce((a, q) => a + q.marks, 0), status: 'draft', notes: `oppe-import:${paper.key}`,
   })
   const [set] = await insert('question_sets', { paper_id: qp.id, set_code: 'A', sort_order: 0 })
   if (paper.sections.length) await insert('code_sections', paper.sections.map((s, i) => ({ set_id: set.id, name: s.name, position: i, best_of: s.best_of, note: s.note })))
   for (const [i, q] of paper.questions.entries()) {
     const [row] = await insert('questions', {
-      set_id: set.id, number: i + 1, type: 'programming', body: [{ type: 'text', md: tidyBody(q.body_md) }],
-      marks: q.marks ?? 0, negative_marks: 0, topics: q.section ? [q.section] : [], difficulty: q.difficulty ?? null, status: 'published',
+      set_id: set.id, number: i + 1, type: 'programming', body: [{ type: 'text', md: q.body }],
+      marks: q.marks, negative_marks: 0, topics: q.section ? [q.section] : [], difficulty: q.difficulty, status: 'published',
     })
     await insert('code_specs', {
-      question_id: row.id, title: q.title, language: q.language, starter_code: q.starter_code ?? null, harness: q.harness ?? null,
-      database_key: q.language === 'sql' || q.language === 'python-pg' ? (q.db ?? null) : null,
-      setup_sql: q.language === 'python-pg' ? setupFor(q.db) : null, ordered: q.ordered ?? false,
-      input_labels: q.input_labels ?? null, section: q.section ?? null,
+      question_id: row.id, title: q.title, language: q.language, starter_code: q.starter, harness: q.harness,
+      database_key: q.db, setup_sql: q.setup, ordered: q.ordered,
+      input_labels: q.inputLabels, section: q.section,
     })
-    await insert('code_tests', tests[i].map((t) => ({ question_id: row.id, ...t })))
-    if (q.solution_md) await insert('solutions', { question_id: row.id, kind: 'official', body: [{ type: 'text', md: q.solution_md }], status: 'approved' })
+    if (tests[i].length) await insert('code_tests', tests[i].map((t) => ({ question_id: row.id, ...t })))
+    if (q.solution) await insert('solutions', { question_id: row.id, kind: 'official', body: [{ type: 'text', md: q.solution }], status: 'approved' })
   }
   console.log(`wrote ${paper.title} (draft)`)
 }

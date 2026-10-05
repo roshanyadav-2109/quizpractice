@@ -40,7 +40,13 @@ const fence = (lines: string[]) => ['```', ...lines, '```'].join('\n')
  * Keeps the source's line breaks where they mean something (one item per line), but joins prose
  * that was only wrapped to fit the page. Markdown breaks lists, tables and headings itself.
  */
-function prose(lines: string[]): string {
+function prose(source: string[]): string {
+  // A line that is only punctuation (the copy broke "…'e'" from its ".") joins the line before.
+  const lines: string[] = []
+  for (const line of source) {
+    if (lines.length && /^\s*[.,;:!?)]+\s*$/.test(line)) lines[lines.length - 1] += line.trim()
+    else lines.push(line)
+  }
   return lines
     .map((l, i) => {
       const next = lines[i + 1]

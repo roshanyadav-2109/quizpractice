@@ -61,7 +61,8 @@ create table public.code_tests (
   position      int not null,
   hidden        boolean not null default false,
   stdin         text not null default '',
-  -- Visible tests only. Hidden tests keep only the digest below.
+  -- Visible tests only. Hidden tests keep only the digest below; so do a few visible tests
+  -- brought from the OPPE practice site, which never had the text.
   expected      text,
   expected_hash text not null check (expected_hash ~ '^[0-9a-f]{64}$'),
   -- A test may bring its own dataset (SQL), files in the working folder, or program arguments.
@@ -70,8 +71,7 @@ create table public.code_tests (
   argv          text[],
   -- Files the program must write; their contents are judged after what it printed.
   output_files  text[],
-  unique (question_id, position),
-  check (hidden or expected is not null)
+  unique (question_id, position)
 );
 
 create index code_tests_question_idx on public.code_tests (question_id, position);

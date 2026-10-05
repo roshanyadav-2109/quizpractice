@@ -3,7 +3,7 @@ export interface CodeTest {
   position: number
   hidden: boolean
   stdin: string
-  /** Visible tests only. */
+  /** Visible tests only, and null on a test that keeps only a digest of the answer. */
   expected: string | null
   /** SHA-256 of the normalised expected output (or, for SQL, of the expected rows). */
   expectedHash: string
