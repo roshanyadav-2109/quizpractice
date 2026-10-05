@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PGlite } from '@electric-sql/pglite'
 import { normalizeOutput, outputDigest, rowsDigest, isOrderSensitive, type SqlResultLike } from '../../src/lib/code/grading'
+import { tidyBody } from './tidy-body.mjs'
 
 const [folder, ...flags] = process.argv.slice(2)
 if (!folder) throw new Error('Pass the folder that holds oppe1-pyq-papers.json and the others.')
@@ -161,7 +162,7 @@ for (const { paper, tests } of built) {
   if (paper.sections.length) await insert('code_sections', paper.sections.map((s, i) => ({ set_id: set.id, name: s.name, position: i, best_of: s.best_of, note: s.note })))
   for (const [i, q] of paper.questions.entries()) {
     const [row] = await insert('questions', {
-      set_id: set.id, number: i + 1, type: 'programming', body: [{ type: 'text', md: q.body_md }],
+      set_id: set.id, number: i + 1, type: 'programming', body: [{ type: 'text', md: tidyBody(q.body_md) }],
       marks: q.marks ?? 0, negative_marks: 0, topics: q.section ? [q.section] : [], difficulty: q.difficulty ?? null, status: 'published',
     })
     await insert('code_specs', {

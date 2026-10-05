@@ -87,7 +87,9 @@ export function CodeQuestion({
             </Tab>
           </div>
           {tab === 'question' ? (
-            <div className="paper mt-5 text-ink">
+            // Coding questions are long and full of examples: roomier paragraphs, and code that
+            // wraps in the narrow column instead of scrolling sideways.
+            <div className="paper mt-5 text-ink [&_p]:mb-3 [&_pre]:mb-4 [&_pre]:rounded-[3px] [&_pre]:border-0 [&_pre]:px-3.5 [&_pre]:py-3 [&_pre]:text-[0.8125rem] [&_pre]:leading-relaxed [&_pre]:whitespace-pre-wrap">
               {body}
               {sqlLike && spec.tables.length ? <Tables spec={spec} /> : null}
             </div>
@@ -191,9 +193,9 @@ function Tests({
   const allPassed = result !== null && result.check.passed === result.check.total
   const sqlLike = spec.language === 'sql'
   return (
-    <div className="mt-4 flex flex-col gap-3">
+    <div className="mt-5 flex flex-col gap-5">
       {result ? (
-        <div className="flex flex-col gap-2 rounded-[3px] border border-rule px-2.5 py-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Meter label="Sample tests" passed={passed(publicTests)} failed={failed(publicTests)} total={publicTests.length} ran />
           <Meter
             label="Hidden tests"
@@ -205,12 +207,12 @@ function Tests({
         </div>
       ) : null}
       {allPassed ? (
-        <p className="rounded-[3px] border border-rule px-2.5 py-2 text-meta font-medium text-ink">
+        <p className="text-meta font-medium text-correct">
           {result.scope === 'all' ? `All ${result.check.total} tests passed.` : `All ${result.check.total} sample tests passed.`}
         </p>
       ) : null}
       {busy ? <p className="text-meta text-ink-faint">Checking…</p> : null}
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-6">
         {publicTests.map((t, i) => (
           <TestCard key={t.position} label={`Test ${i + 1}`} test={t} outcome={outcomeOf(t)} sqlLike={sqlLike} />
         ))}
@@ -223,11 +225,11 @@ function Tests({
 function Meter({ label, passed, failed, total, ran }: { label: string; passed: number; failed: number; total: number; ran: boolean }) {
   return (
     <div>
-      <p className="mb-1 flex items-center justify-between text-micro">
+      <p className="mb-1.5 flex items-baseline justify-between gap-3 text-meta">
         <span className="font-medium text-ink">{label}</span>
         <span className="tabular-nums text-ink-muted">{ran ? `${passed}/${total} passed` : 'Runs on Submit'}</span>
       </p>
-      <div className="flex h-2 w-full overflow-hidden rounded-full bg-surface-3">
+      <div className="flex h-1 w-full overflow-hidden rounded-full bg-surface-3">
         <div className="bg-correct" style={{ width: `${total ? (passed / total) * 100 : 0}%` }} />
         <div className="bg-incorrect" style={{ width: `${total ? (failed / total) * 100 : 0}%` }} />
       </div>
@@ -239,32 +241,39 @@ function Meter({ label, passed, failed, total, ran }: { label: string; passed: n
 function TestCard({ label, test, outcome, sqlLike }: { label: string; test: CodeTest; outcome: TestOutcome | null; sqlLike: boolean }) {
   const failed = outcome ? !outcome.passed : false
   return (
-    <div className={`overflow-hidden rounded-[3px] border ${failed ? 'border-incorrect/40' : 'border-rule'}`}>
-      <div className={`flex items-center justify-between gap-3 border-b px-2.5 py-1 text-micro font-medium ${failed ? 'border-incorrect/40 text-incorrect' : 'border-rule text-ink'}`}>
-        <span>{label}</span>
-        {outcome ? <span className={failed ? undefined : 'text-ink-muted'}>{failed ? 'Failed' : 'Passed'}</span> : null}
-      </div>
-      <div className={`grid gap-2 p-2.5 ${sqlLike ? '' : 'sm:grid-cols-2'}`}>
+    <div className="flex flex-col gap-3">
+      <p className="flex items-center justify-between gap-3 text-meta">
+        <span className="font-medium text-ink">{label}</span>
+        {outcome ? (
+          <span className={`rounded-[3px] px-1.5 py-0.5 text-micro font-medium ${failed ? 'bg-incorrect-soft text-incorrect' : 'bg-correct-soft text-correct'}`}>
+            {failed ? 'Failed' : 'Passed'}
+          </span>
+        ) : null}
+      </p>
+      <div className={`grid gap-3 ${sqlLike ? '' : 'sm:grid-cols-2'}`}>
         {sqlLike ? null : <Box title="Input" text={test.stdin || '—'} />}
-        <Box title={sqlLike ? 'Expected result' : 'Expected'} text={test.expected || '—'} />
+        <Box title={sqlLike ? 'Expected result' : 'Expected output'} text={test.expected || '—'} />
       </div>
       {failed && outcome ? (
-        <div className="px-2.5 pb-2.5">
-          <Box
-            title={outcome.stderr ? 'Error' : 'Your output'}
-            text={(outcome.stderr ? outcome.stderr.trim().split(/\r?\n/).slice(-6).join('\n') : outcome.got) || '(no output)'}
-          />
-        </div>
+        <Box
+          title={outcome.stderr ? 'Error' : 'Your output'}
+          text={(outcome.stderr ? outcome.stderr.trim().split(/\r?\n/).slice(-6).join('\n') : outcome.got) || '(no output)'}
+          wrong
+        />
       ) : null}
     </div>
   )
 }
 
-function Box({ title, text }: { title: string; text: string }) {
+function Box({ title, text, wrong = false }: { title: string; text: string; wrong?: boolean }) {
   return (
     <div className="min-w-0">
-      <p className="mb-0.5 text-micro text-ink-muted">{title}</p>
-      <pre className="overflow-x-auto rounded-[3px] border border-rule bg-surface px-2 py-1.5 font-mono text-[0.8125rem] leading-relaxed whitespace-pre-wrap text-ink">{text}</pre>
+      <p className="mb-1 text-micro text-ink-muted">{title}</p>
+      <pre
+        className={`overflow-x-auto rounded-[3px] px-3 py-2 font-mono text-[0.8125rem] leading-relaxed whitespace-pre-wrap text-ink ${wrong ? 'bg-incorrect-soft' : 'bg-surface-2'}`}
+      >
+        {text}
+      </pre>
     </div>
   )
 }

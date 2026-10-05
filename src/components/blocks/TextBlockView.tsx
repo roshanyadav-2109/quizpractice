@@ -32,6 +32,10 @@ export function TextBlockView({
         rehypePlugins={[rehypeKatex]}
         components={{
           p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+          h1: ({ children }) => <h3 className="mt-6 mb-2 font-semibold text-ink first:mt-0">{children}</h3>,
+          h2: ({ children }) => <h3 className="mt-6 mb-2 font-semibold text-ink first:mt-0">{children}</h3>,
+          h3: ({ children }) => <h4 className="mt-5 mb-1.5 font-semibold text-ink first:mt-0">{children}</h4>,
+          h4: ({ children }) => <h4 className="mt-4 mb-1 font-medium text-ink first:mt-0">{children}</h4>,
           u: ({ children }) => <u className="underline underline-offset-2">{children}</u>,
           strong: ({ children }) => (
             <strong className="font-medium text-ink">{children}</strong>
@@ -43,7 +47,7 @@ export function TextBlockView({
             </code>
           ),
           pre: ({ children }) => (
-            <pre className="mb-2 overflow-x-auto rounded-control border border-rule bg-surface-2 p-3 font-mono text-[0.875rem]">
+            <pre className="mb-2 overflow-x-auto rounded-control border border-rule bg-surface-2 p-3 font-mono text-[0.875rem] [&>code]:bg-transparent [&>code]:p-0 [&>code]:text-[1em]">
               {children}
             </pre>
           ),
