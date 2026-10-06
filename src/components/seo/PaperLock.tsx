@@ -15,7 +15,14 @@ import { buttonClass } from '@/components/ui/primitives'
  * Its class, `paper-locked`, is what the paper's structured data names as
  * the part of the page that needs a sign-in (isAccessibleForFree: false).
  */
-export function PaperLock({ setId, shown, total }: { setId: string; shown: number; total: number }) {
+/** A question past the free preview: listed so the paper's full size is plain, opened only after a sign-in. */
+export interface LockedQuestion {
+  number: number
+  title: string
+  marks: number | null
+}
+
+export function PaperLock({ setId, shown, total, locked = [] }: { setId: string; shown: number; total: number; locked?: LockedQuestion[] }) {
   const { status } = useViewer()
   const rest = total - shown
   if (rest <= 0) return null
@@ -34,6 +41,39 @@ export function PaperLock({ setId, shown, total }: { setId: string; shown: numbe
               ? 'Open the whole paper in learning mode, with every answer and explanation, or take it as a timed mock test.'
               : 'Sign in with Google — it is free — to see every question with its answer and explanation, practise it in learning mode, or take it as a timed mock test.'}
           </p>
+          {locked.length ? (
+            <ol className="mt-4 flex flex-col gap-2">
+              {locked.map((question) => {
+                const href = `/practice/${setId}?mode=learning&q=${question.number}`
+                const row = 'flex w-full items-center gap-3 rounded-md border border-rule bg-surface px-3 py-2.5 text-left hover:border-rule-strong'
+                const content = (
+                  <>
+                    <span className="shrink-0 text-meta font-medium text-ink-muted tabular-nums">Q{question.number}</span>
+                    <span className="min-w-0 flex-1 truncate text-ui text-ink">{question.title || `Question ${question.number}`}</span>
+                    {question.marks ? (
+                      <span className="shrink-0 text-meta text-ink-faint tabular-nums">
+                        {question.marks} {question.marks === 1 ? 'mark' : 'marks'}
+                      </span>
+                    ) : null}
+                    <LockSimple size={16} aria-label="Locked until you sign in" className="shrink-0 text-ink-faint" />
+                  </>
+                )
+                return (
+                  <li key={question.number}>
+                    {status === 'signed-in' ? (
+                      <Link href={href} prefetch={false} className={row}>
+                        {content}
+                      </Link>
+                    ) : (
+                      <SignInButton next={href} className={row}>
+                        {content}
+                      </SignInButton>
+                    )}
+                  </li>
+                )
+              })}
+            </ol>
+          ) : null}
           <div className="mt-4 flex flex-wrap gap-2">
             {status === 'signed-in' ? (
               <>

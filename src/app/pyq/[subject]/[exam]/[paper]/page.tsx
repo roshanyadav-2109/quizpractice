@@ -312,7 +312,14 @@ export default async function PaperPage({ params }: { params: Params }) {
           {preview.map((question) => (
             <PaperQuestion key={question.id} question={question} copies={copyLinks(question.id)} />
           ))}
-          <PaperLock setId={paper.setId} shown={preview.length} total={questions.length} />
+          <PaperLock
+            setId={paper.setId}
+            shown={preview.length}
+            total={questions.length}
+            locked={questions
+              .filter((question) => !open.has(question.number))
+              .map((question) => ({ number: question.number, title: titleText(question, 90), marks: question.marks }))}
+          />
 
           <nav aria-label="More papers" className="mt-2 grid gap-3 sm:grid-cols-2">
             {older ? (
