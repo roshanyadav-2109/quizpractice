@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { termFromKey } from '@/lib/terms'
 import { createClient } from '@/lib/supabase/server'
 import { setPaperStatus, deletePaper } from '@/app/admin/actions'
 import { ActionButton } from '@/components/admin/ActionButton'
@@ -12,6 +13,7 @@ interface PaperRow {
   id: string
   title: string | null
   session_date: string | null
+  term: string | null
   status: ContentStatus
   total_marks: number | null
   subjects: { name: string; slug: string } | null
@@ -30,7 +32,7 @@ export default async function AdminPapersPage({
   let query = supabase
     .from('question_papers')
     .select(
-      'id, title, session_date, status, total_marks, subjects(name, slug), exam_types(name), question_sets(id, set_code, questions(id))',
+      'id, title, session_date, term, status, total_marks, subjects(name, slug), exam_types(name), question_sets(id, set_code, questions(id))',
     )
     .order('session_date', { ascending: false, nullsFirst: false })
     .limit(200)
@@ -98,7 +100,7 @@ export default async function AdminPapersPage({
                       </span>
                     </Link>
                     <p className="mt-0.5 text-xs text-ink-muted">
-                      {paper.session_date ?? 'undated'} ·{' '}
+                      {paper.session_date ?? (termFromKey(paper.term)?.label ?? 'undated')} ·{' '}
                       {(paper.question_sets ?? []).length} set
                       {(paper.question_sets ?? []).length === 1 ? '' : 's'} · {questionCount}{' '}
                       questions

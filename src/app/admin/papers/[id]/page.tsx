@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { termFromKey } from '@/lib/terms'
 import { paths } from '@/lib/seo/paths'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
@@ -18,6 +19,7 @@ interface PaperDetail {
   id: string
   title: string | null
   session_date: string | null
+  term: string | null
   status: ContentStatus
   total_marks: number | null
   duration_minutes: number | null
@@ -49,7 +51,7 @@ export default async function AdminPaperPage({ params }: { params: Params }) {
   const { data: paperRow } = await supabase
     .from('question_papers')
     .select(
-      'id, title, session_date, status, total_marks, duration_minutes, notes, subject_id, exam_type_id, subjects(name, slug), exam_types(name)',
+      'id, title, session_date, term, status, total_marks, duration_minutes, notes, subject_id, exam_type_id, subjects(name, slug), exam_types(name)',
     )
     .eq('id', id)
     .maybeSingle()
@@ -91,7 +93,7 @@ export default async function AdminPaperPage({ params }: { params: Params }) {
             {paper.subjects?.name} — {paper.exam_types?.name}
           </h2>
           <p className="mt-1 text-sm text-ink-muted">
-            {paper.session_date ?? 'undated'}
+            {paper.session_date ?? (termFromKey(paper.term)?.label ?? 'undated')}
             {paper.total_marks ? ` · ${paper.total_marks} marks` : ''}
             {paper.duration_minutes ? ` · ${paper.duration_minutes} min` : ''} ·{' '}
             <span className="font-mono">{paper.status}</span>
