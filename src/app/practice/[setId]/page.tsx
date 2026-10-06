@@ -13,7 +13,7 @@ import { buttonClass } from '@/components/ui/primitives'
 import { leadIn, openSet, recordSignal, refusal } from '@/lib/access'
 import { watermark } from '@/lib/watermark'
 import { ExamRunner } from '@/components/exam/ExamRunner'
-import { getCodeSections, getCodeSpecs } from '@/lib/code/queries'
+import { getCodeSections, getCodeSpecs, getCodeTitles } from '@/lib/code/queries'
 import { PaperBeacon } from '@/components/exam/PaperBeacon'
 import { blocksToText } from '@/lib/blocks/schema'
 import { formatSession } from '@/lib/format'
@@ -87,7 +87,14 @@ export default async function PracticePage({
 
   // OPPE questions: how to run and check each one, for the questions this visitor may see.
   const codeIds = questions.filter((question) => question.type === 'programming').map((question) => question.id)
-  const [codeSpecs, codeSections] = await Promise.all([getCodeSpecs(setId, codeIds), codeIds.length ? getCodeSections(setId) : []])
+  // Signed out, the coding questions past the preview are listed by title, locked; nothing else of them is sent.
+  const lockedQuestions = profile ? [] : context.questions.slice(questions.length)
+  const lockedCodeIds = lockedQuestions.filter((question) => question.type === 'programming').map((question) => question.id)
+  const [codeSpecs, codeSections, lockedTitles] = await Promise.all([
+    getCodeSpecs(setId, codeIds),
+    codeIds.length ? getCodeSections(setId) : [],
+    getCodeTitles(setId, lockedCodeIds),
+  ])
 
   const totalMarks = context.questions.reduce(
     (sum, question) => sum + Number(question.marks),
@@ -103,7 +110,18 @@ export default async function PracticePage({
         questions={questions}
         codeSpecs={codeSpecs}
         codeSections={codeSections}
-        locked={profile ? undefined : { total: context.questions.length }}
+        locked={
+          profile
+            ? undefined
+            : {
+                total: context.questions.length,
+                items: lockedQuestions.map((question) => ({
+                  number: question.number,
+                  title: lockedTitles[question.id]?.title ?? null,
+                  section: lockedTitles[question.id]?.section ?? null,
+                })),
+              }
+        }
         isSignedIn={Boolean(profile)}
         startAt={q ? Number(q) : undefined}
         meta={{

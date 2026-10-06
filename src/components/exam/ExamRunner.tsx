@@ -43,6 +43,7 @@ import {
   Check,
   CheckCircle,
   Info,
+  LockSimple,
   SquaresFour,
   WarningCircle,
   X,
@@ -71,9 +72,10 @@ export interface ExamRunnerProps {
   isSignedIn: boolean
   /**
    * A signed-out preview: only the paper's first questions are here. `total`
-   * is how many the paper has; the rest open after a Google sign-in.
+   * is how many the paper has; the rest open after a Google sign-in. `items`
+   * names them (an OPPE paper lists every question by title, locked ones too).
    */
-  locked?: { total: number }
+  locked?: { total: number; items?: { number: number; title: string | null; section: string | null }[] }
   /** Question number to open on — "Solution →" in a result lands here. */
   startAt?: number
   /**
@@ -461,14 +463,29 @@ export function ExamRunner(props: ExamRunnerProps) {
   const last = index === questions.length - 1
   const negative = Number(question.negative_marks)
 
-  // An OPPE paper lists its questions by section and title, on the left, as the OPPE screen does.
+  // An OPPE paper lists its questions by section and title, on the left, as the OPPE screen does. Signed out,
+  // the questions past the preview are listed too, locked: opening one asks for a sign-in.
   const oppeList = questions.every((q) => q.type === 'programming' && props.codeSpecs?.[q.id])
-    ? questions.reduce<{ name: string | null; note: string | null; items: { id: string; number: number; title: string }[] }[]>((groups, q) => {
-        const name = props.codeSpecs?.[q.id]?.section ?? null
-        const title = props.codeSpecs?.[q.id]?.title || `Question ${q.number}`
+    ? [
+        ...questions.map((q) => ({
+          id: q.id,
+          number: q.number,
+          title: props.codeSpecs?.[q.id]?.title || `Question ${q.number}`,
+          section: props.codeSpecs?.[q.id]?.section ?? null,
+          locked: false,
+        })),
+        ...(locked?.items ?? []).map((item) => ({
+          id: `locked:${item.number}`,
+          number: item.number,
+          title: item.title || `Question ${item.number}`,
+          section: item.section,
+          locked: true,
+        })),
+      ].reduce<{ name: string | null; note: string | null; items: { id: string; number: number; title: string; locked: boolean }[] }[]>((groups, q) => {
+        const { section: name, ...item } = q
         const last = groups.at(-1)
-        if (last && last.name === name) last.items.push({ id: q.id, number: q.number, title })
-        else groups.push({ name, note: props.codeSections?.find((s) => s.name === name)?.note ?? null, items: [{ id: q.id, number: q.number, title }] })
+        if (last && last.name === name) last.items.push(item)
+        else groups.push({ name, note: props.codeSections?.find((s) => s.name === name)?.note ?? null, items: [item] })
         return groups
       }, [])
     : undefined
@@ -1024,7 +1041,7 @@ function QuestionList({
   activeId,
   onJump,
 }: {
-  sections: { name: string | null; note?: string | null; items: { id: string; number: number; title: string }[] }[]
+  sections: { name: string | null; note?: string | null; items: { id: string; number: number; title: string; locked?: boolean }[] }[]
   stateFor: (id: string) => PaletteState
   activeId: string
   onJump: (id: string) => void
@@ -1071,7 +1088,8 @@ function QuestionList({
                   >
                     <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${legendClasses(stateFor(item.id)).disc}`} />
                     <span className="shrink-0 tabular-nums">Q{item.number}</span>
-                    <span className="min-w-0 truncate">{item.title}</span>
+                    <span className="min-w-0 flex-1 truncate">{item.title}</span>
+                    {item.locked ? <LockSimple size={14} aria-label="Locked until you sign in" className="shrink-0 text-ink-faint" /> : null}
                   </button>
                 </li>
               )
@@ -1102,7 +1120,7 @@ function PalettePane({
   discussion?: { count: number | undefined; open: boolean; onToggle: () => void }
   footer: React.ReactNode
   /** OPPE papers: the questions by section, with their titles, as the OPPE screen lists them. */
-  list?: { name: string | null; note?: string | null; items: { id: string; number: number; title: string }[] }[]
+  list?: { name: string | null; note?: string | null; items: { id: string; number: number; title: string; locked?: boolean }[] }[]
 }) {
   const [legendOpen, setLegendOpen] = useState(false)
   const legendId = useId()
@@ -1254,15 +1272,18 @@ function VerdictAwarePalette({
 /** The Solution tab of a coding question for someone signed out: locked until they sign in. */
 function LockedSolution({ onSignIn }: { onSignIn: () => void }) {
   return (
-    <div className="rounded-card border border-rule bg-surface-2 px-5 py-4">
-      <p className="text-ui font-medium text-ink">The solution is locked</p>
-      <p className="mt-1 text-ui text-ink-muted">Sign in with Google to see the solution. It is free.</p>
-      <div className="mt-3">
+    <EmptyState
+      art="sign-in-required"
+      size="sm"
+      title="The solution is locked"
+      actions={
         <button type="button" onClick={onSignIn} className={buttonClass('primary', 'md')}>
           Sign in to unlock
         </button>
-      </div>
-    </div>
+      }
+    >
+      Sign in with Google to see the solution.
+    </EmptyState>
   )
 }
 

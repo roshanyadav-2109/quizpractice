@@ -97,6 +97,27 @@ export function getCodeSpecs(setId: string, questionIds: string[]): Promise<Reco
   )(questionIds)
 }
 
+/**
+ * Only the title and section of each coding question: what a signed-out visitor's question list shows for the
+ * questions still locked, with nothing that helps answer them. Cached with the set.
+ */
+export function getCodeTitles(setId: string, questionIds: string[]): Promise<Record<string, { title: string | null; section: string | null }>> {
+  if (!questionIds.length) return Promise.resolve({})
+  return unstable_cache(
+    async (ids: string[]) => {
+      const { data, error } = await contentClient()
+        .from('code_specs')
+        .select('question_id, title, section')
+        .in('question_id', ids)
+        .returns<{ question_id: string; title: string | null; section: string | null }[]>()
+      if (error) throw new Error(`code_specs failed — ${error.message}`)
+      return Object.fromEntries((data ?? []).map((s) => [s.question_id, { title: s.title, section: s.section }]))
+    },
+    ['code-titles', setId],
+    { tags: [TAG.catalogue, TAG.set(setId)], revalidate: 24 * 60 * 60 },
+  )(questionIds)
+}
+
 /** A set's OPPE sections and their rules, in order. Cached with the set. */
 export function getCodeSections(setId: string): Promise<CodeSection[]> {
   return unstable_cache(
