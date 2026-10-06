@@ -19,7 +19,9 @@ import { useWorkerRunner, type RunResult } from '@/lib/code/worker-runner'
  * question: whatever the run is given, it provides.
  */
 const PYODIDE_VERSION = '0.26.4'
-const PGLITE_URL = 'https://cdn.jsdelivr.net/npm/@electric-sql/pglite/dist/index.js'
+// Pinned: an address without a version serves whatever the package's newest release is, which would then run
+// on this site for every student. 0.5.8 is what this loaded when it was written.
+const PGLITE_URL = 'https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.5.8/dist/index.js'
 
 const WORKER_SRC = `
 ${PG_BRIDGE_JS}
