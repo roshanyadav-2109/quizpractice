@@ -33,18 +33,31 @@ Measured locally:
 | First run of a program (compile and run) | about 0.6 s |
 | Each further test of the same program | about 0.12 s |
 
-## Setup on the VPS (not done yet: needs the owner's go-ahead)
+## Setup on the VPS (done on 2026-10-06)
 
 ```sh
 apt-get install -y openjdk-17-jdk-headless bubblewrap
 useradd --system --home /srv/java-runner --shell /usr/sbin/nologin javarun
-mkdir -p /srv/java-runner/jobs && chown -R javarun:javarun /srv/java-runner
-cp server.mjs /srv/java-runner/
-echo "RUNNER_KEY=$(openssl rand -hex 32)" > /srv/java-runner/env && chmod 600 /srv/java-runner/env
+mkdir -p /srv/java-runner/jobs && chown root:root /srv/java-runner && chown javarun:javarun /srv/java-runner/jobs && chmod 700 /srv/java-runner/jobs
+cp server.mjs /srv/java-runner/                      # owned by root: the runner must not be able to change its own code
+umask 077; echo "RUNNER_KEY=$(openssl rand -hex 32)" > /srv/java-runner/env; umask 022
 cp java-runner.service java-runner.slice /etc/systemd/system/
-systemctl daemon-reload && systemctl enable --now java-runner
+
+# The hardening: the runner cannot see the other sites, has no capabilities and no network, and its job
+# folders live on a 256 MB RAM disk so a program that writes without end cannot fill the server's disk.
+mkdir -p /etc/systemd/system/java-runner.service.d
+cp java-runner-hardening.conf /etc/systemd/system/java-runner.service.d/hardening.conf
+sed "s/JAVARUN_UID/$(id -u javarun)/; s/JAVARUN_GID/$(id -g javarun)/" java-runner-jobs.mount \
+  > "/etc/systemd/system/$(systemd-escape --path --suffix=mount /srv/java-runner/jobs)"
+systemctl daemon-reload
+systemctl enable --now "$(systemd-escape --path --suffix=mount /srv/java-runner/jobs)" java-runner
 curl -s 127.0.0.1:4100/health
 ```
+
+Do not turn on `ProtectKernelTunables`, `ProtectKernelModules`, `ProtectKernelLogs`, `ProtectControlGroups`,
+`ProtectClock` or `ProtectHostname` in the hardening file: with any of them on, bubblewrap cannot mount its own
+`/proc` and every run fails with "Can't mount proc". Do not drop the RAM disk either: without it a program can
+write to the server's real disk.
 
 Then add two lines to the app's settings file, using the same key as `/srv/java-runner/env`, and
 restart the app:
