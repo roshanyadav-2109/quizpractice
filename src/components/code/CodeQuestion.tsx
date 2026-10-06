@@ -42,6 +42,7 @@ export function CodeQuestion({
   onChange,
   onSubmitted,
   solution,
+  onNeedSignIn,
 }: {
   /** The question's number, marks and instructions link, as for every question. */
   header: ReactNode
@@ -54,6 +55,8 @@ export function CodeQuestion({
   onSubmitted: (result: { passed: number; total: number }) => void
   /** Learning mode: the question's solution, on its own tab beside the test cases. */
   solution?: ReactNode
+  /** Signed out: Run and Submit open the sign-in card instead of running anything. */
+  onNeedSignIn?: () => void
 }) {
   const value = code ?? spec.starterCode ?? ''
   const sqlLike = spec.language === 'sql'
@@ -191,11 +194,11 @@ export function CodeQuestion({
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t border-rule px-4 py-3">
-          <button type="button" disabled={disabled || busy !== null} onClick={() => check('visible')} className={buttonClass('outline', 'md')}>
+          <button type="button" disabled={disabled || busy !== null} onClick={() => (onNeedSignIn ? onNeedSignIn() : check('visible'))} className={buttonClass('outline', 'md')}>
             <Play size={16} aria-hidden="true" />
             {busy === 'run' ? 'Running…' : 'Run sample tests'}
           </button>
-          <button type="button" disabled={disabled || busy !== null} onClick={() => check('all')} className={buttonClass('primary', 'md')}>
+          <button type="button" disabled={disabled || busy !== null} onClick={() => (onNeedSignIn ? onNeedSignIn() : check('all'))} className={buttonClass('primary', 'md')}>
             {busy === 'submit' ? 'Checking…' : 'Submit'}
           </button>
         </div>

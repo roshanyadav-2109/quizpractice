@@ -11,6 +11,7 @@ const HALF_HOUR = 30 * 60
 import { blocksToText, parseBlocks } from '@/lib/blocks/schema'
 import { classifyAttempt, type AttemptQuality } from '@/lib/analysis'
 import { isAutoMarkable } from '@/lib/scoring'
+import { paperDate, withTermDate } from '@/lib/terms'
 import type {
   ExamType,
   Level,
@@ -324,12 +325,12 @@ const loadPaperIndex = memoise(
     return await readAll((from, to) =>
       publicClient
         .from('question_papers')
-        .select('exam_type_id, subject_id, year, session_date')
+        .select('exam_type_id, subject_id, year, session_date, term')
         .eq('status', 'published')
         .order('id')
         .range(from, to)
         .returns<PaperIndexRow[]>(),
-    )
+    ).then((rows) => rows.map(withTermDate))
   } catch (error) {
     throw new Error(`paper index failed — ${error instanceof Error ? error.message : error}`)
   }
@@ -431,7 +432,7 @@ const loadPaperRows = shared(
           .order('id')
           .range(from, to)
           .returns<Omit<RawPaper, 'exam_type'>[]>(),
-      )
+      ).then((rows) => rows.map(withTermDate))
     } catch (error) {
       throw new Error(`papers failed — ${error instanceof Error ? error.message : error}`)
     }
@@ -955,7 +956,7 @@ export async function getRecentPapers(limit = 8): Promise<RecentPaper[]> {
   const { data } = await supabase
     .from('question_papers')
     .select(
-      'id, session_date, subjects(name, slug), exam_types(name, slug), question_sets(id)',
+      'id, session_date, term, subjects(name, slug), exam_types(name, slug), question_sets(id)',
     )
     .eq('status', 'published')
     .order('session_date', { ascending: false, nullsFirst: false })
@@ -980,7 +981,7 @@ export async function getRecentPapers(limit = 8): Promise<RecentPaper[]> {
         subject_slug: paper.subjects.slug,
         exam_type_name: paper.exam_types?.name ?? 'Exam',
         exam_type_slug: paper.exam_types?.slug ?? '',
-        session_date: paper.session_date,
+        session_date: paperDate(paper),
       },
     ]
   })
@@ -1055,7 +1056,7 @@ export async function getMyAttempts(limit = 50): Promise<MyAttempt[]> {
       .select(
         `id, set_id, score, max_score, submitted_at, duration_seconds,
          question_sets ( set_code,
-           question_papers ( session_date,
+           question_papers ( session_date, term,
              exam_types ( name ),
              subjects ( name, slug ) ) )`,
       )
@@ -1096,7 +1097,7 @@ export async function getMyAttempts(limit = 50): Promise<MyAttempt[]> {
           subject_slug: paper.subjects.slug,
           exam_type_name: paper.exam_types?.name ?? 'Exam',
           set_code: row.question_sets?.set_code ?? '',
-          session_date: paper.session_date,
+          session_date: paperDate(paper),
         },
       ]
     })
@@ -1336,7 +1337,7 @@ export async function getSuggestedSets(
   const { data } = await supabase
     .from('question_sets')
     .select(
-      'id, set_code, question_papers!inner(session_date, status, exam_types(name), subjects!inner(name, slug))',
+      'id, set_code, question_papers!inner(session_date, term, status, exam_types(name), subjects!inner(name, slug))',
     )
     .eq('question_papers.status', 'published')
     .in('question_papers.subjects.slug', subjectSlugs)
@@ -1363,7 +1364,7 @@ export async function getSuggestedSets(
           subject_name: paper.subjects.name,
           subject_slug: paper.subjects.slug,
           exam_type_name: paper.exam_types?.name ?? 'Exam',
-          session_date: paper.session_date,
+          session_date: paperDate(paper),
         },
       ]
     })
@@ -1392,7 +1393,7 @@ export async function getUnattemptedPapers(
   let query = contentClient()
     .from('question_sets')
     .select(
-      'id, question_papers!inner(session_date, status, exam_types(name), subjects(name, slug)), questions(id)',
+      'id, question_papers!inner(session_date, term, status, exam_types(name), subjects(name, slug)), questions(id)',
     )
     .eq('question_papers.status', 'published')
     .eq('questions.status', 'published')
@@ -1424,7 +1425,7 @@ export async function getUnattemptedPapers(
           subject_name: paper.subjects.name,
           subject_slug: paper.subjects.slug,
           exam_type_name: paper.exam_types?.name ?? 'Exam',
-          session_date: paper.session_date,
+          session_date: paperDate(paper),
           question_count: set.questions?.length ?? 0,
         },
       ]
@@ -1577,7 +1578,7 @@ export async function getMistakeBank(): Promise<MistakeItem[]> {
       // Questions this student answered; read by the server, published ones only.
       const { data } = await contentClient()
         .from('questions')
-        .select('id, number, set_id, body, question_sets(question_papers(session_date, exam_types(name), subjects(name, slug)))')
+        .select('id, number, set_id, body, question_sets(question_papers(session_date, term, exam_types(name), subjects(name, slug)))')
         .in('id', ids.slice(i, i + 150))
         .eq('status', 'published')
       type Raw = {
@@ -1611,7 +1612,7 @@ export async function getMistakeBank(): Promise<MistakeItem[]> {
           subjectName: paper.subjects.name,
           subjectSlug: paper.subjects.slug,
           examName: paper.exam_types?.name ?? 'Exam',
-          session: paper.session_date,
+          session: paperDate(paper),
           ...state,
         })
       }

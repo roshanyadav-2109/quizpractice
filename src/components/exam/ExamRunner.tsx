@@ -646,20 +646,19 @@ export function ExamRunner(props: ExamRunnerProps) {
                 body={<BlockRenderer blocks={question.body} />}
                 spec={codeSpec}
                 code={(() => { const r = responses[question.id]; return r && 'code' in r ? r.code : null })()}
-                // Learning mode shows the solution on its own tab; an exam never loads it.
+                // Learning mode shows the solution on its own tab; an exam never loads it. Signed out, the tab
+                // stays locked and asks nothing of the server.
                 solution={
                   learning ? (
                     isSignedIn ? (
                       <LazySolutionPanel questionId={question.id} showKind={false} />
                     ) : (
-                      // The solutions route needs a sign-in; asking for it anyway only collects refusals.
-                      <p className="text-ui text-ink-muted">
-                        <SignInLink next={`/practice/${setId}?mode=learning&q=${question.number}`} /> to see the solution.
-                      </p>
+                      <LockedSolution onSignIn={() => askToSignIn(question.number)} />
                     )
                   ) : undefined
                 }
                 disabled={revealed}
+                onNeedSignIn={isSignedIn ? undefined : () => askToSignIn(question.number)}
                 onChange={(code) => setResponse(question.id, { code, passed: 0, total: 0 })}
                 onSubmitted={({ passed, total }) => {
                   const r = responses[question.id]
@@ -1252,6 +1251,21 @@ function VerdictAwarePalette({
 }
 
 /** After an unsaved (signed-out) attempt: the score, and where to go next. */
+/** The Solution tab of a coding question for someone signed out: locked until they sign in. */
+function LockedSolution({ onSignIn }: { onSignIn: () => void }) {
+  return (
+    <div className="rounded-card border border-rule bg-surface-2 px-5 py-4">
+      <p className="text-ui font-medium text-ink">The solution is locked</p>
+      <p className="mt-1 text-ui text-ink-muted">Sign in with Google to see the solution. It is free.</p>
+      <div className="mt-3">
+        <button type="button" onClick={onSignIn} className={buttonClass('primary', 'md')}>
+          Sign in to unlock
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function GradedBanner({ graded, isSignedIn }: { graded: GradeResponse; isSignedIn: boolean }) {
   const percentage = graded.maxScore > 0 ? Math.round((graded.score / graded.maxScore) * 100) : 0
   return (

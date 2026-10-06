@@ -103,7 +103,8 @@ export default async function PaperIntroPage({ params }: { params: Params }) {
                     <Trail
                       parts={[
                         termOf(paper.session_date ?? termOnlyDate(paper.term))?.label,
-                        formatSession(paper.session_date),
+                        // A paper known only by its term has no day to show; the term above says it all.
+                        paper.session_date || !paper.term ? formatSession(paper.session_date) : null,
                         `Set ${set.set_code}`,
                       ].filter((part): part is string => Boolean(part))}
                     />

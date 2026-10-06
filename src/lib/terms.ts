@@ -59,6 +59,18 @@ export function termOnlyDate(termKey: string | null | undefined): string | null 
   return match ? `${match[1]}-${TERM_MONTH[match[2] as TermSeason]}` : null
 }
 
+/** A paper's date for showing and filtering: its day, or for a paper known only by its term, that term (YYYY-MM). */
+export function paperDate(paper: { session_date: string | null; term?: string | null }): string | null {
+  return paper.session_date ?? termOnlyDate(paper.term)
+}
+
+/** A paper row with a term-only paper's date and year filled in from its term, so lists show "Sept 2023", not "Undated". */
+export function withTermDate<T extends { session_date: string | null; term?: string | null; year?: number | null }>(paper: T): T {
+  const date = paperDate(paper)
+  if (date === paper.session_date) return paper
+  return { ...paper, session_date: date, ...('year' in paper ? { year: paper.year ?? Number(date!.slice(0, 4)) } : {}) }
+}
+
 /** A date that names only a term (YYYY-MM), as termOnlyDate makes. */
 export function isTermOnly(date: string | null | undefined): boolean {
   return /^\d{4}-\d{2}$/.test(date ?? '')

@@ -111,7 +111,7 @@ export default async function PracticePage({
           subjectName: context.subject.name,
           subjectSlug: context.subject.slug,
           termLabel: termOf(context.paper.session_date ?? termOnlyDate(context.paper.term))?.label ?? null,
-          sessionLabel: formatSession(context.paper.session_date),
+          sessionLabel: context.paper.session_date || !context.paper.term ? formatSession(context.paper.session_date) : '',
           setCode: context.set.set_code,
           totalMarks: Number(context.paper.total_marks ?? totalMarks),
           durationMinutes:
