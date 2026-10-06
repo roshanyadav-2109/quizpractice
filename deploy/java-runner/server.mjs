@@ -14,9 +14,10 @@
  */
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
-import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, rm, realpath, lstat, open } from 'node:fs/promises'
+import { constants } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, dirname } from 'node:path'
+import { join, dirname, sep } from 'node:path'
 import { createHash, timingSafeEqual } from 'node:crypto'
 
 const PORT = Number(process.env.RUNNER_PORT ?? 4100)
@@ -124,7 +125,7 @@ function compile(code) {
     const file = `${code.match(PUBLIC_CLASS)?.[1] ?? 'Main'}.java`
     await writeFile(join(dir, file), code)
     await mkdir(join(dir, 'classes'))
-    const javac = await exec(dir, [BIN('javac'), '-J-Xmx256m', '-J-XX:TieredStopAtLevel=1', '-encoding', 'UTF-8', '-proc:none', '-nowarn', '-d', 'classes', file], { timeoutMs: COMPILE_MS })
+    const javac = await exec(dir, [BIN('javac'), '-J-Xmx256m', '-J-XX:MaxMetaspaceSize=128m', '-J-XX:-UsePerfData', '-J-XX:TieredStopAtLevel=1', '-encoding', 'UTF-8', '-proc:none', '-nowarn', '-d', 'classes', file], { timeoutMs: COMPILE_MS })
     if (javac.timedOut) return { error: 'Compiling took too long.', dir }
     if (javac.code !== 0) return { error: (javac.stderr || javac.stdout).trim(), dir }
     return { dir, main }
@@ -151,6 +152,30 @@ const inside = (name) =>
     .filter((p) => p && p !== '.' && p !== '..')
     .join('/')
 
+/**
+ * Reads one file the program left behind. The program runs sandboxed but it chooses what is in its own
+ * folder, so a symlink there could point at any file the runner can read ("out.txt" -> /etc/...). Only
+ * a plain file whose real path stays inside the job folder is returned.
+ */
+async function readOutput(realDir, rel) {
+  try {
+    const full = join(realDir, rel)
+    const real = await realpath(full)
+    if (!real.startsWith(realDir + sep)) return null
+    if (!(await lstat(full)).isFile()) return null
+    const handle = await open(real, constants.O_RDONLY | constants.O_NOFOLLOW)
+    try {
+      const buf = Buffer.alloc(OUTPUT_MAX)
+      const { bytesRead } = await handle.read(buf, 0, OUTPUT_MAX, 0)
+      return buf.subarray(0, bytesRead).toString('utf8')
+    } finally {
+      await handle.close()
+    }
+  } catch {
+    return null
+  }
+}
+
 async function job({ code, stdin, files, argv, timeLimitMs, outputFiles }) {
   const built = await compile(code)
   if (built.error) return { ok: false, stdout: '', stderr: built.error }
@@ -167,7 +192,7 @@ async function job({ code, stdin, files, argv, timeLimitMs, outputFiles }) {
     const runMs = Math.min(RUN_MS_MAX, Math.max(1000, Number(timeLimitMs) || 10_000))
     const run = await exec(
       dir,
-      [BIN('java'), '-Xmx256m', '-Xss16m', '-XX:+UseSerialGC', '-XX:TieredStopAtLevel=1', '-Dfile.encoding=UTF-8', '-cp', cp, built.main, ...(argv ?? []).map(String)],
+      [BIN('java'), '-Xmx256m', '-Xss16m', '-XX:MaxMetaspaceSize=96m', '-XX:MaxDirectMemorySize=64m', '-XX:ReservedCodeCacheSize=48m', '-XX:-UsePerfData', '-XX:+DisableAttachMechanism', '-XX:+UseSerialGC', '-XX:TieredStopAtLevel=1', '-Dfile.encoding=UTF-8', '-cp', cp, built.main, ...(argv ?? []).map(String)],
       { stdin: String(stdin ?? ''), timeoutMs: runMs, readOnly: [[classes, '/classes']] },
     )
     if (run.timedOut) return { ok: false, stdout: run.stdout, stderr: 'Timed out — is there an infinite loop?', timedOut: true }
@@ -175,9 +200,10 @@ async function job({ code, stdin, files, argv, timeLimitMs, outputFiles }) {
     if (run.code !== 0) stderr += (stderr ? '\n' : '') + `Program exited with status ${run.code}`
     // The files the test asks for, as the program left them.
     const written = {}
+    const realDir = await realpath(dir)
     for (const name of outputFiles ?? []) {
       const rel = inside(name)
-      written[name] = rel ? await readFile(join(dir, rel), 'utf8').then((t) => t.slice(0, OUTPUT_MAX)).catch(() => null) : null
+      written[name] = rel ? await readOutput(realDir, rel) : null
     }
     return { ok: run.code === 0, stdout: run.stdout, stderr, files: written }
   } finally {
