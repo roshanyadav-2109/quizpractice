@@ -23,8 +23,8 @@
  * reported (not fatal), which is how an engine quirk shows up before a student meets it. A starter that already
  * passes every test is reported as well. Reads NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY from .env.local.
  */
-import { readFileSync, readdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { readFileSync, readdirSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { spawnSync } from 'node:child_process'
@@ -38,9 +38,9 @@ const SKIP = flags.includes('--skip-failing')
 const skipped: string[] = []
 const only = flags.find((f) => f.startsWith('--only='))?.slice('--only='.length)
 
-type Kind = 'bash' | 'sed' | 'sed-n' | 'awk'
-interface Test { hidden: boolean; stdin: string; args: string[]; expect: string | null }
-interface Question { title: string; marks: number; kind: Kind; body: string; starter: string | null; harness: string | null; solution: string; tests: Test[]; section?: string | null }
+type Kind = 'bash' | 'sed' | 'sed-n' | 'sed-f' | 'sed-nf' | 'awk'
+interface Test { hidden: boolean; stdin: string; args: string[]; expect: string | null; files?: Record<string, string>; allowEmpty?: boolean }
+interface Question { title: string; marks: number; kind: Kind; body: string; starter: string | null; harness: string | null; solution: string; tests: Test[]; section?: string | null; explanation?: string | null }
 interface Paper { key: string; exam: string; date: string | null; term: string | null; title: string; questions: Question[]; setCode?: string | null; sections?: { name: string; best_of: number | null; note: string | null }[] }
 
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -54,15 +54,20 @@ const HARNESS: Record<Kind, string | null> = {
   bash: null,
   sed: wrap('script.sed', 'sed -Ef script.sed'),
   'sed-n': wrap('script.sed', 'sed -nEf script.sed'),
+  // The 2023 papers: sed -f with a basic regular expression (\( \) \{ \}), not -E.
+  'sed-f': wrap('script.sed', 'sed -f script.sed'),
+  'sed-nf': wrap('script.sed', 'sed -nf script.sed'),
   awk: wrap('script.awk', 'gawk -f script.awk'),
 }
 const STARTER: Record<Kind, string> = {
   bash: '#!/usr/bin/env bash\n# Write your script here\n',
   sed: '#!/usr/bin/sed -Ef\n# Write your sed script here\n',
   'sed-n': '#!/usr/bin/sed -nEf\n# Write your sed script here\n',
+  'sed-f': '#!/usr/bin/sed -f\n# Write your sed script here\n',
+  'sed-nf': '#!/usr/bin/sed -nf\n# Write your sed script here\n',
   awk: '#!/usr/bin/gawk -f\n# Write your awk script here\n',
 }
-const FENCE: Record<Kind, string> = { bash: 'bash', sed: 'sed', 'sed-n': 'sed', awk: 'awk' }
+const FENCE: Record<Kind, string> = { bash: 'bash', sed: 'sed', 'sed-n': 'sed', 'sed-f': 'sed', 'sed-nf': 'sed', awk: 'awk' }
 
 function parse(text: string, file: string): Paper {
   const blocks = text.replace(/\r\n/g, '\n').split(/^@@/m).slice(1)
@@ -104,9 +109,9 @@ function titleOf(paper: Paper): string {
 
 // ---- the engine the browser uses, run as its worker does (src/lib/code/shell-runner.ts) --------------------------
 const engine = await import(pathToFileURL(resolve('public/runtimes/just-bash-3.6.0.js')).href)
-async function runEngine(program: string, stdin: string, args: string[]): Promise<string> {
+async function runEngine(program: string, stdin: string, args: string[], files: Record<string, string> = {}): Promise<string> {
   const home = '/home/user'
-  const bash = new engine.Bash({ files: { [`${home}/main.sh`]: program }, cwd: home, env: { HOME: home, USER: 'user' }, customCommands: engine.extraCommands })
+  const bash = new engine.Bash({ files: { ...Object.fromEntries(Object.entries(files).map(([k, v]) => [`${home}/${k}`, v])), [`${home}/main.sh`]: program }, cwd: home, env: { HOME: home, USER: 'user' }, customCommands: engine.extraCommands })
   const quote = (s: string) => "'" + s.replace(/'/g, "'\\''") + "'"
   // A program that never ends is reported, not waited for (the engine cannot be cancelled from here).
   const timeout = new Promise<null>((done) => setTimeout(() => done(null), 20000))
@@ -116,10 +121,14 @@ async function runEngine(program: string, stdin: string, args: string[]): Promis
 }
 
 /** The same program in this machine's own bash, with gawk as awk if it is there. Null when a tool is missing. */
-function runReal(program: string, stdin: string, args: string[]): string | null {
+function runReal(program: string, stdin: string, args: string[], files: Record<string, string> = {}): string | null {
   const dir = mkdtempSync(join(tmpdir(), 'oppe-sh-'))
   try {
     writeFileSync(join(dir, 'main.sh'), program.replace(/\bgawk -f\b/g, 'awk -f'))
+    for (const [name, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir, name)), { recursive: true })
+      writeFileSync(join(dir, name), text)
+    }
     const r = spawnSync('bash', ['main.sh', ...args], { cwd: dir, input: stdin, encoding: 'utf8', timeout: 15000 })
     if (/command not found/.test(r.stderr ?? '')) return null
     return r.status === 0 ? r.stdout : null
@@ -142,7 +151,7 @@ for (const p of papers) if (!p.title) p.title = titleOf(p)
 
 const problems: string[] = []
 const notes: string[] = []
-interface OutTest { position: number; hidden: boolean; stdin: string; expected: string | null; expected_hash: string; setup_sql: null; files: null; argv: string[] | null; output_files: null }
+interface OutTest { position: number; hidden: boolean; stdin: string; expected: string | null; expected_hash: string; setup_sql: null; files: Record<string, string> | null; argv: string[] | null; output_files: null }
 const built: { paper: Paper; tests: OutTest[][] }[] = []
 
 for (const paper of papers) {
@@ -154,20 +163,20 @@ for (const paper of papers) {
     const mark = problems.length
     const out: OutTest[] = []
     for (const [j, t] of q.tests.entries()) {
-      const got = await runEngine(programOf(q, q.solution), t.stdin, t.args)
+      const got = await runEngine(programOf(q, q.solution), t.stdin, t.args, t.files)
       if (got.startsWith('\u0000')) { problems.push(`${where} test ${j + 1}: ${got.slice(1)}`); continue }
-      if (!normalizeOutput(got) && t.expect !== '') problems.push(`${where} test ${j + 1}: the solution printed nothing`)
+      if (!normalizeOutput(got) && t.expect !== '' && !t.allowEmpty) problems.push(`${where} test ${j + 1}: the solution printed nothing`)
       if (t.expect != null && normalizeOutput(got) !== normalizeOutput(t.expect)) {
         problems.push(`${where} test ${j + 1}: the paper expects\n${t.expect}\n  but the solution printed\n${got}`)
       }
-      const real = runReal(programOf(q, q.solution), t.stdin, t.args)
+      const real = runReal(programOf(q, q.solution), t.stdin, t.args, t.files)
       if (real !== null && normalizeOutput(real) !== normalizeOutput(got)) notes.push(`${where} test ${j + 1}: this machine's tools print\n${real}\n  the browser engine prints\n${got}`)
-      out.push({ position: j + 1, hidden: t.hidden, stdin: t.stdin, expected: t.hidden ? null : normalizeOutput(got), expected_hash: await outputDigest(got), setup_sql: null, files: null, argv: t.args.length ? t.args : null, output_files: null })
+      out.push({ position: j + 1, hidden: t.hidden, stdin: t.stdin, expected: t.hidden ? null : normalizeOutput(got), expected_hash: await outputDigest(got), setup_sql: null, files: t.files && Object.keys(t.files).length ? t.files : null, argv: t.args.length ? t.args : null, output_files: null })
     }
     if (!out.some((t) => !t.hidden)) problems.push(`${where}: no visible test`)
     if (!out.some((t) => t.hidden)) problems.push(`${where}: no hidden test`)
     const starter = q.starter ?? STARTER[q.kind]
-    const starterOut = await Promise.all(q.tests.map((t) => runEngine(programOf(q, starter), t.stdin, t.args)))
+    const starterOut = await Promise.all(q.tests.map((t) => runEngine(programOf(q, starter), t.stdin, t.args, t.files)))
     let starterPasses = 0
     for (const j of q.tests.keys()) if (out[j] && (await outputDigest(starterOut[j])) === out[j].expected_hash) starterPasses++
     if (starterPasses === q.tests.length) problems.push(`${where}: the starter already passes every test`)
@@ -237,7 +246,7 @@ for (const { paper, tests } of built) {
       database_key: null, setup_sql: null, ordered: false, input_labels: null, section: q.section ?? null,
     })
     await insert('code_tests', tests[i].map((t) => ({ question_id: row.id, ...t })))
-    await insert('solutions', { question_id: row.id, kind: 'official', body: [{ type: 'text', md: `\`\`\`${FENCE[q.kind]}\n${q.solution.replace(/\n+$/, '')}\n\`\`\`` }], status: 'approved' })
+    await insert('solutions', { question_id: row.id, kind: 'official', body: [{ type: 'text', md: `\`\`\`${FENCE[q.kind]}\n${q.solution.replace(/\n+$/, '')}\n\`\`\`${q.explanation ? `\n\n${q.explanation.trim()}` : ''}` }], status: 'approved' })
   }
   console.log(`wrote ${paper.title} (draft)`)
 }
