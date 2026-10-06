@@ -43,7 +43,6 @@ import {
   Check,
   CheckCircle,
   Info,
-  LockSimple,
   SquaresFour,
   WarningCircle,
   X,
@@ -464,7 +463,7 @@ export function ExamRunner(props: ExamRunnerProps) {
   const negative = Number(question.negative_marks)
 
   // An OPPE paper lists its questions by section and title, on the left, as the OPPE screen does. Signed out,
-  // the questions past the preview are listed too, locked: opening one asks for a sign-in.
+  // the questions past the preview are listed too: opening one asks for a sign-in.
   const oppeList = questions.every((q) => q.type === 'programming' && props.codeSpecs?.[q.id])
     ? [
         ...questions.map((q) => ({
@@ -472,16 +471,14 @@ export function ExamRunner(props: ExamRunnerProps) {
           number: q.number,
           title: props.codeSpecs?.[q.id]?.title || `Question ${q.number}`,
           section: props.codeSpecs?.[q.id]?.section ?? null,
-          locked: false,
         })),
         ...(locked?.items ?? []).map((item) => ({
           id: `locked:${item.number}`,
           number: item.number,
           title: item.title || `Question ${item.number}`,
           section: item.section,
-          locked: true,
         })),
-      ].reduce<{ name: string | null; note: string | null; items: { id: string; number: number; title: string; locked: boolean }[] }[]>((groups, q) => {
+      ].reduce<{ name: string | null; note: string | null; items: { id: string; number: number; title: string }[] }[]>((groups, q) => {
         const { section: name, ...item } = q
         const last = groups.at(-1)
         if (last && last.name === name) last.items.push(item)
@@ -1041,7 +1038,7 @@ function QuestionList({
   activeId,
   onJump,
 }: {
-  sections: { name: string | null; note?: string | null; items: { id: string; number: number; title: string; locked?: boolean }[] }[]
+  sections: { name: string | null; note?: string | null; items: { id: string; number: number; title: string }[] }[]
   stateFor: (id: string) => PaletteState
   activeId: string
   onJump: (id: string) => void
@@ -1088,8 +1085,7 @@ function QuestionList({
                   >
                     <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${legendClasses(stateFor(item.id)).disc}`} />
                     <span className="shrink-0 tabular-nums">Q{item.number}</span>
-                    <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                    {item.locked ? <LockSimple size={14} aria-label="Locked until you sign in" className="shrink-0 text-ink-faint" /> : null}
+                    <span className="min-w-0 truncate">{item.title}</span>
                   </button>
                 </li>
               )
@@ -1120,7 +1116,7 @@ function PalettePane({
   discussion?: { count: number | undefined; open: boolean; onToggle: () => void }
   footer: React.ReactNode
   /** OPPE papers: the questions by section, with their titles, as the OPPE screen lists them. */
-  list?: { name: string | null; note?: string | null; items: { id: string; number: number; title: string; locked?: boolean }[] }[]
+  list?: { name: string | null; note?: string | null; items: { id: string; number: number; title: string }[] }[]
 }) {
   const [legendOpen, setLegendOpen] = useState(false)
   const legendId = useId()
