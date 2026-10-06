@@ -17,9 +17,18 @@ export interface Runners {
 const programRunner = (language: CodeSpec['language'], runners: Runners): ProgramRunner =>
   language === 'c' ? runners.c : language === 'shell' ? runners.shell : language === 'java' ? runners.java : runners.python
 
-/** "Write a function" questions: the hidden harness reads the input, calls it and prints the result. */
+/**
+ * "Write a function" questions: the hidden harness reads the input, calls it and prints the result, after the code.
+ * A harness that contains {{code}} wraps the code instead: the code goes where the marker is. The shell questions
+ * that ask for a sed or awk script use it, to write the script to a file and run it as the exam does
+ * (sed -Ef script.sed, gawk -f script.awk).
+ */
+export const CODE_MARKER = '{{code}}'
+
 export function withHarness(spec: CodeSpec, code: string): string {
-  return spec.harness ? `${code}\n\n${spec.harness}\n` : code
+  if (!spec.harness) return code
+  if (spec.harness.includes(CODE_MARKER)) return spec.harness.replace(CODE_MARKER, () => code)
+  return `${code}\n\n${spec.harness}\n`
 }
 
 async function checkOne(spec: CodeSpec, code: string, test: CodeTest, runners: Runners): Promise<TestOutcome> {

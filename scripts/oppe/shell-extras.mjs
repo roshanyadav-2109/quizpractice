@@ -221,4 +221,44 @@ export const bc = defineCommand('bc', async (args, ctx) => {
   }
 })
 
-export const extraCommands = [bc]
+/**
+ * awk -f program.awk, and gawk: just-bash's awk takes only the program on the command line. A program file
+ * (or several, each -f) is read here and handed to the bundled awk as the program text, with the options
+ * (-F, -v) and the files after it. gawk is the same command, which the exam's awk questions run as
+ * `gawk -f script.awk`.
+ */
+const quoteWord = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'"
+
+export const awk = defineCommand('awk', async (args, ctx) => {
+  const files = []
+  const options = []
+  const operands = []
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]
+    if (a === '--') {
+      operands.push(...args.slice(i + 1))
+      break
+    }
+    if (a === '-f' || a === '--file') files.push(args[++i])
+    else if (a.startsWith('-f') && a.length > 2) files.push(a.slice(2))
+    else if (a === '-F' || a === '-v') options.push(a, args[++i] ?? '')
+    else if (a.startsWith('-')) options.push(a)
+    else operands.push(a)
+  }
+  if (!files.length) return ctx.origCommand(args)
+  let program = ''
+  for (const f of files) {
+    try {
+      program += (await ctx.fs.readFile(ctx.fs.resolvePath(ctx.cwd, f))) + '\n'
+    } catch {
+      return { stdout: '', stderr: `awk: fatal: can't open source file \`${f}' for reading: No such file or directory\n`, exitCode: 2 }
+    }
+  }
+  return ctx.origCommand([...options, program, ...operands])
+})
+
+export const gawk = defineCommand('gawk', async (args, ctx) =>
+  ctx.exec(['awk', ...args].map(quoteWord).join(' '), { cwd: ctx.cwd, env: ctx.env, stdin: ctx.stdin }),
+)
+
+export const extraCommands = [bc, awk, gawk]

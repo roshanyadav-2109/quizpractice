@@ -103,6 +103,28 @@ Java is the one language that runs on our server, since a JVM does not fit in a 
 A paper's exam (OPPE 1 or OPPE 2) can be changed on its admin page. A paper needs a term or a sitting date to
 have a good title and address; a paper with neither is titled "Undated".
 
+## System Commands (bash, sed, awk)
+
+System Commands OPPE answers run in the browser engine above, so the engine has to behave like the real tools the exam
+used (GNU bash, sed and gawk). It does not out of the box, and `scripts/oppe/build-shell-runtime.mjs` patches it. Each
+patch has to match the library's code exactly once, so a new just-bash version stops the build instead of losing a fix.
+What is patched: `gawk` and `awk -f` (`shell-extras.mjs`); `asort`, `asorti`; number to string by CONVFMT (`%.6g`, also
+for `printf "%s"`); `printf %f` rounding of exact ties to even; awk operator precedence (concatenation, then comparison,
+then `~`); awk `continue` leaking out of an inner loop; `sed -E` for `/regex/` addresses; grep `\+` and `\?`;
+`$(( ${x//a/b} ))` and `$(( $(cmd) ))` evaluated as expressions; `paste -d '\0'`; and sed `\U \L \E \u \l`.
+
+A sed or awk question stores a **harness** containing `{{code}}` (`CODE_MARKER` in `check.ts`): the student's code is
+written to `script.sed` or `script.awk` and run as the exam runs it. Other questions need no harness.
+
+- `scripts/oppe/import-shell.mts <folder>` checks and imports papers (drafts). It runs every reference solution in the
+  same engine, compares with the output the paper gives, runs the same program in this machine's own tools and reports
+  differences, and refuses a starter that already passes. `--skip-failing` leaves out questions whose solution does not
+  reproduce its own tests (the older papers' own solutions are not all right, and some need a real system: `file`,
+  `ls -l` on real files, processes). Papers can be `.txt` (see the header of the script) or `.json`.
+- Quizzes and end terms known only by their term come from the official answer-key PDFs through `scripts/answer-keys`
+  (`convert.py`, `sheets.py`, `upload-sheets.mjs`, with a placeholder date) and `scripts/oppe/import-term-papers.mts`,
+  which then replaces the placeholder with the term.
+
 ## Where to look
 
 | What | Where |
