@@ -258,6 +258,9 @@ const PATCHES = [
     'function p0(e){let t=e.parseAddSub();for(;e.match(le.LT,le.LE,le.GE,le.EQ,le.NE);){let n=e.advance(),r=e.parseAddSub();',
     'function p0(e){let t=rS(e);for(;e.match(le.LT,le.LE,le.GE,le.EQ,le.NE);){let n=e.advance(),r=rS(e);',
   ],
+  // sort -k: with the default field separator, leading blanks do not make an empty first field (the padded output of
+  // `uniq -c` is "      2 .mp3": field 1 is the count). GNU counts them with the field; either way, field 1 is not empty.
+  ['function Hu(e,t,n){let r=n!==null?n:/\\s+/,s=e.split(r),i=t.startField-1;', 'function Hu(e,t,n){let r=n!==null?n:/\\s+/,s=(n!==null?e:e.replace(/^\\s+/,"")).split(r),i=t.startField-1;'],
   // awk: asort and asorti.
   ['Qm=new Map([["length",rE],', 'Qm=new Map([["asort",__asort],["asorti",__asorti],["length",rE],'],
   // printf %f (awk and the shell's own) rounds an exact tie to even, as C does.
