@@ -233,6 +233,7 @@ export const awk = defineCommand('awk', async (args, ctx) => {
   const files = []
   const options = []
   const operands = []
+  let special = ''
   for (let i = 0; i < args.length; i++) {
     const a = args[i]
     if (a === '--') {
@@ -241,12 +242,24 @@ export const awk = defineCommand('awk', async (args, ctx) => {
     }
     if (a === '-f' || a === '--file') files.push(args[++i])
     else if (a.startsWith('-f') && a.length > 2) files.push(a.slice(2))
-    else if (a === '-F' || a === '-v') options.push(a, args[++i] ?? '')
+    else if (a === '-v' || (a.startsWith('-v') && a.length > 2)) {
+      const assign = a === '-v' ? (args[++i] ?? '') : a.slice(2)
+      const m = /^(OFS|ORS|OFMT|CONVFMT|SUBSEP)=([\s\S]*)$/.exec(assign)
+      // The bundled awk ignores -v for its own variables, so they are set in a BEGIN before the program.
+      if (m) special += `${m[1]} = "${m[2].replace(/"/g, '\\"').replace(/\n/g, '\\n')}"; `
+      else options.push('-v', assign)
+    } else if (a === '-F') options.push(a, args[++i] ?? '')
     else if (a.startsWith('-')) options.push(a)
     else operands.push(a)
   }
-  if (!files.length) return ctx.origCommand(args)
-  let program = ''
+  const begin = special ? `BEGIN { ${special}}\n` : ''
+  if (!files.length) {
+    if (!special) return ctx.origCommand(args)
+    if (!operands.length) return ctx.origCommand(args)
+    const [text, ...rest] = operands
+    return ctx.origCommand([...options, begin + text, ...rest])
+  }
+  let program = begin
   for (const f of files) {
     try {
       program += (await ctx.fs.readFile(ctx.fs.resolvePath(ctx.cwd, f))) + '\n'
