@@ -75,19 +75,18 @@ Java is the one language that runs on our server, since a JVM does not fit in a 
 - Set up on 2026-10-06: `openjdk-17-jdk-headless` and `bubblewrap` installed, user `javarun`, `/srv/java-runner`,
   service `java-runner`. A test run of the sandbox showed: no network, none of the server's files visible, memory
   and fork bombs stopped, infinite loops killed, 40 simultaneous runs answered 32 and 8 "busy" with the site unaffected.
-- **Extra hardening that exists only on the server** (not in this repository):
-  - `/etc/systemd/system/java-runner.service.d/hardening.conf`: the runner cannot see the other sites (`/srv` is
-    hidden apart from its own folder), has an empty capability set, no network except its own port, blocks the
-    system calls attacks use (kernel modules, raw I/O, debugging, BPF, io_uring, keyrings), and a file size limit.
+- **Extra hardening** (all in `deploy/java-runner/`, installed by the steps in its README):
+  - `java-runner-hardening.conf` (a systemd drop-in): the runner cannot see the other sites (`/srv` is hidden apart
+    from its own folder), has an empty capability set, no network except its own port, blocks the system calls
+    attacks use (kernel modules, raw I/O, debugging, BPF, io_uring, keyrings), and a file size limit.
     `ProtectKernelTunables`, `ProtectKernelModules`, `ProtectKernelLogs`, `ProtectControlGroups`, `ProtectClock`
     and `ProtectHostname` must stay **off**: with any of them on, bubblewrap cannot mount its own `/proc` and
     every run fails.
-  - A 256 MB RAM disk for the job folders (`srv-java\x2drunner-jobs.mount`, 20,000 files, no execute), so a
-    program that writes without end fills that, not the server's disk.
-  - A patched `/srv/java-runner/server.mjs`: the files a program leaves behind are read only if they are plain
-    files inside the job folder (the original followed symlinks and could return any file the runner could read),
-    and the JVM's metaspace, direct memory and code cache are capped. **The copy of `server.mjs` in this
-    repository does not have that patch.** Copying it over the server's would bring the symlink hole back.
+  - `java-runner-jobs.mount`: a 256 MB RAM disk for the job folders (20,000 files, no execute), so a program that
+    writes without end fills that, not the server's disk.
+  - In `server.mjs` itself: the files a program leaves behind are read only if they are plain files inside the job
+    folder (the first version followed symlinks and could return any file the runner could read), and the JVM's
+    metaspace, direct memory and code cache are capped.
 - Restart: `systemctl restart java-runner`. Look: `journalctl -u java-runner`, `curl 127.0.0.1:4100/health` on the server.
 - No Java question exists yet (all 218 are Python, SQL or Python-with-a-database), so the runner is idle until one is added.
 
