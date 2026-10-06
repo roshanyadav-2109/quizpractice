@@ -432,7 +432,9 @@ const loadPaperRows = shared(
           .order('id')
           .range(from, to)
           .returns<Omit<RawPaper, 'exam_type'>[]>(),
-      ).then((rows) => rows.map(withTermDate))
+        // A term-only paper gets its date here, after the database sorted it among the undated, so sort again:
+        // newest first, undated last (a stable sort keeps the database's order within a date).
+      ).then((rows) => rows.map(withTermDate).sort((a, b) => (b.session_date ?? '').localeCompare(a.session_date ?? '')))
     } catch (error) {
       throw new Error(`papers failed — ${error instanceof Error ? error.message : error}`)
     }
