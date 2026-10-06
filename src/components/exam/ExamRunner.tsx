@@ -647,7 +647,18 @@ export function ExamRunner(props: ExamRunnerProps) {
                 spec={codeSpec}
                 code={(() => { const r = responses[question.id]; return r && 'code' in r ? r.code : null })()}
                 // Learning mode shows the solution on its own tab; an exam never loads it.
-                solution={learning ? <LazySolutionPanel questionId={question.id} showKind={false} /> : undefined}
+                solution={
+                  learning ? (
+                    isSignedIn ? (
+                      <LazySolutionPanel questionId={question.id} showKind={false} />
+                    ) : (
+                      // The solutions route needs a sign-in; asking for it anyway only collects refusals.
+                      <p className="text-ui text-ink-muted">
+                        <SignInLink next={`/practice/${setId}?mode=learning&q=${question.number}`} /> to see the solution.
+                      </p>
+                    )
+                  ) : undefined
+                }
                 disabled={revealed}
                 onChange={(code) => setResponse(question.id, { code, passed: 0, total: 0 })}
                 onSubmitted={({ passed, total }) => {
