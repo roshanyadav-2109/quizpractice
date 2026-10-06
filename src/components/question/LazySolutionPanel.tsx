@@ -7,6 +7,13 @@ import { SolutionPanel } from './SolutionPanel'
 /** Each question's explanations, fetched at most once per tab. */
 const loaded = new Map<string, Promise<SolutionRow[] | null>>()
 
+/**
+ * How long a failed request is remembered. React asks again every time the panel redraws, so a failure that was
+ * forgotten at once (a sign-in needed, a paper not opened, a dropped connection) made each redraw send a new
+ * request, which failed and redrew again: a browser sent 159 requests in 8 seconds and got its address banned.
+ */
+const FAILURE_MEMORY_MS = 30_000
+
 /** Shared with the video dock, so the two never fetch the same question twice. */
 export function loadSolutions(questionId: string): Promise<SolutionRow[] | null> {
   let request = loaded.get(questionId)
@@ -15,8 +22,9 @@ export function loadSolutions(questionId: string): Promise<SolutionRow[] | null>
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
       .then((body: { solutions: SolutionRow[] }) => body.solutions)
       .catch(() => {
-        // Forget the failure, so opening the question again tries again.
-        loaded.delete(questionId)
+        // Keep the failure for a while so a redraw gets the same answer without another request, then forget it,
+        // so opening the question again later tries again.
+        setTimeout(() => loaded.delete(questionId), FAILURE_MEMORY_MS)
         return null
       })
     loaded.set(questionId, request)
