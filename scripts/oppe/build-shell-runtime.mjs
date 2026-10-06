@@ -196,7 +196,87 @@ function __pasteDelims(d) {
   }
   return out.length ? out : ['']
 }
-const HELPERS = [__sedCase, __sedHasCase, __convfmt, __toFixedC, __awkSortValues, __asort, __asorti, __arithParam, __pasteDelims]
+// Background jobs. just-bash runs `cmd &` in the foreground and leaves $! at 0. A background `sleep` (the
+// exam's stand-in for a long-running process) is not run at all: it becomes a live process in a table kept per
+// filesystem (keyed by its identity token, which commands get as ctx.fsIdentity), and ps, kill, pkill, pgrep,
+// killall, jobs and wait in shell-os.mjs read and change it. Any other background command still runs to the end in
+// the foreground, as before. Either way it gets a pid, and $! is set.
+function __procTable(fs) {
+  const all = (globalThis.__qsProcs ??= new WeakMap())
+  let t = all.get(fs)
+  if (!t) all.set(fs, (t = { shell: 104200, next: 104201, procs: [] }))
+  return t
+}
+function __bgStatement(ctx, text) {
+  const t = __procTable(Cl(ctx.fs))
+  const pid = t.next++
+  ctx.state.lastBackgroundPid = pid
+  // The statement's source text; plain $var and "$var" are filled in so ps shows `sleep 100`, not `sleep "$t"`.
+  const cmd = text
+    .replace(/\s*&\s*$/, '')
+    .trim()
+    .replace(/"?\$\{?([A-Za-z_]\w*|\d)\}?"?/g, (m, v) => ctx.state.env.get(v) ?? '')
+  const words = cmd.split(/\s+/)
+  while (words.length > 1 && (words[0] === 'nohup' || words[0] === 'exec' || /^[A-Za-z_]\w*=/.test(words[0]))) words.shift()
+  if (words[0] !== 'sleep') return false
+  // Like bash, a new job takes the number after the highest one still running.
+  const job = 1 + Math.max(0, ...t.procs.map((p) => p.job))
+  t.procs.push({ pid, comm: 'sleep', args: words.join(' '), job, cmd, start: new Date() })
+  ctx.state.lastExitCode = 0
+  ctx.state.env.set('?', '0')
+  return true
+}
+// date -d: GNU's forms (20210115, 2021/1/5, Jan 15 2021, 15 Jan 2021, 01/15/2021, 10:30, each with an optional
+// time, plus "+2 days", "1 week ago", "next month") are rewritten to the YYYY-MM-DD HH:MM:SS that just-bash reads,
+// and read in the zone date prints in (TZ, else UTC). just-bash read other forms in the machine's own zone and
+// printed them in UTC, so `date -d 2021/01/15 +%F` gave the 14th in India.
+function __dateParse(text, zone, parse) {
+  const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+  const pad = (v) => String(v).padStart(2, '0')
+  const at = (y, mo, d, h, mi, se) => `${y}-${pad(mo)}-${pad(d)}` + (h !== undefined ? ` ${pad(h)}:${mi}:${se ?? '00'}` : '')
+  let s = text.trim().replace(/\s+/g, ' ')
+  const rel = []
+  const UNIT = '(sec(?:ond)?|min(?:ute)?|hour|day|week|fortnight|month|year)s?'
+  const reRel = new RegExp(`(?:^|\\s)([+-]? ?\\d+) ?${UNIT}( ago)?(?=\\s|$)`, 'i')
+  const reWord = new RegExp(`(?:^|\\s)(next|last) ${UNIT}(?=\\s|$)`, 'i')
+  let m
+  while ((m = reRel.exec(s))) {
+    rel.push([Number(m[1].replace(/ /g, '')) * (m[3] ? -1 : 1), m[2].toLowerCase()])
+    s = (s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length)).trim()
+  }
+  while ((m = reWord.exec(s))) {
+    rel.push([m[1].toLowerCase() === 'next' ? 1 : -1, m[2].toLowerCase()])
+    s = (s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length)).trim()
+  }
+  let n = s
+  let x
+  const month = (w) => MONTHS.indexOf(w.slice(0, 3).toLowerCase()) + 1
+  const TIME = '(?:[ T](\\d{1,2}):?(\\d{2})(?::?(\\d{2}))?)?'
+  if ((x = n.match(new RegExp(`^(\\d{4})(\\d{2})(\\d{2})${TIME}$`)))) n = at(x[1], x[2], x[3], x[4], x[5], x[6])
+  else if ((x = n.match(new RegExp(`^(\\d{4})[-/](\\d{1,2})[-/](\\d{1,2})${TIME}$`)))) n = at(x[1], x[2], x[3], x[4], x[5], x[6])
+  else if ((x = n.match(new RegExp(`^(\\d{1,2})/(\\d{1,2})/(\\d{4})${TIME}$`)))) n = at(x[3], x[1], x[2], x[4], x[5], x[6])
+  else if ((x = n.match(new RegExp(`^(\\d{1,2})[ -]([a-z]+)\\.?,?[ -](\\d{4})${TIME}$`, 'i'))) && month(x[2])) n = at(x[3], month(x[2]), x[1], x[4], x[5], x[6])
+  else if ((x = n.match(new RegExp(`^(?:[a-z]+,? )?([a-z]+)\\.? (\\d{1,2}),? (\\d{4})${TIME}$`, 'i'))) && month(x[1])) n = at(x[3], month(x[1]), x[2], x[4], x[5], x[6])
+  else if ((x = n.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/))) {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+    n = `${today} ${pad(x[1])}:${x[2]}:${x[3] ?? '00'}`
+  }
+  const base = n === '' ? new Date() : parse(n, zone)
+  if (!base) return null
+  const d = new Date(base.getTime())
+  for (const [k, u] of rel) {
+    if (u.startsWith('sec')) d.setTime(d.getTime() + k * 1e3)
+    else if (u.startsWith('min')) d.setTime(d.getTime() + k * 6e4)
+    else if (u === 'hour') d.setTime(d.getTime() + k * 36e5)
+    else if (u === 'day') d.setTime(d.getTime() + k * 864e5)
+    else if (u === 'week') d.setTime(d.getTime() + k * 6048e5)
+    else if (u === 'fortnight') d.setTime(d.getTime() + k * 12096e5)
+    else if (u === 'month') d.setUTCMonth(d.getUTCMonth() + k)
+    else if (u === 'year') d.setUTCFullYear(d.getUTCFullYear() + k)
+  }
+  return d
+}
+const HELPERS = [__sedCase, __sedHasCase, __convfmt, __toFixedC, __awkSortValues, __asort, __asorti, __arithParam, __pasteDelims, __procTable, __bgStatement, __dateParse]
   .map((fn) => fn.toString())
   .join('\n')
 
@@ -215,6 +295,36 @@ const PATCHES = [
   // sed -E: an address /regex/ is an extended expression too (/[0-9]+/p), not only the pattern of an s command.
   ['case ce.PATTERN:return this.advance(),{pattern:t.pattern||t.value};', 'case ce.PATTERN:return this.advance(),{pattern:t.pattern||t.value,extendedRegex:this.extendedRegex};'],
   ['let o=ku(vu(i));return oe(o).test(r)', 'let o=ku(e.extendedRegex?i:vu(i));return oe(o).test(r)'],
+  // read and mapfile get their input as bytes and stored them as such, so "é" became two characters that printed
+  // garbled and broke the output accounting. Decode the values as UTF-8 before they are stored (fe keeps a value that
+  // is not valid UTF-8 as it is).
+  ['x===`\n`&&S.endsWith(`\n`)&&(S=S.slice(0,-1));let T=L=>', 'S=fe(S),x===`\n`&&S.endsWith(`\n`)&&(S=S.slice(0,-1));let T=L=>'],
+  ['e.state.env.set(W,S);for(let D=1;D<d.length;D++)', 'e.state.env.set(W,fe(S));for(let D=1;D<d.length;D++)'],
+  ['for(let y=0;y<f.length;y++)be(e,a,i+y,f[y]);', 'for(let y=0;y<f.length;y++)be(e,a,i+y,fe(f[y]));'],
+  // `cmd < emptyfile` gave the command the script's own stdin: an empty redirect looked like no redirect. The
+  // statement already knows a redirect happened (the last runCommand argument); pass it on to external commands,
+  // read and mapfile.
+  ['{...await e8(c,t,n,s,o),internalProducerCommand:t}', '{...await e8(c,t,n,s,o,a),internalProducerCommand:t}'],
+  ['async function e8(e,t,n,r,s){', 'async function e8(e,t,n,r,s,__redir){'],
+  ['let d=r||i.state.groupStdin||"",p=!1,h=o();', 'let d=__redir?r??"":r||i.state.groupStdin||"",p=!1,h=o();'],
+  ['if(t==="read")return Bp(c,n,s,l);', 'if(t==="read")return Bp(c,n,s,l,a);'],
+  ['if(t==="mapfile"||t==="readarray")return _p(c,n,s);', 'if(t==="mapfile"||t==="readarray")return _p(c,n,s,a);'],
+  ['function Bp(e,t,n,r=-1){', 'function Bp(e,t,n,r=-1,__redir=!1){'],
+  ['else!b&&e.state.groupStdin!==void 0&&(b=e.state.groupStdin);', 'else!b&&!__redir&&e.state.groupStdin!==void 0&&(b=e.state.groupStdin);'],
+  ['r>=0?ms(e,r,L):e.state.groupStdin!==void 0&&!n&&(e.state.groupStdin=b.substring(L)', 'r>=0?ms(e,r,L):e.state.groupStdin!==void 0&&!n&&!__redir&&(e.state.groupStdin=b.substring(L)'],
+  ['function _p(e,t,n){', 'function _p(e,t,n,__redir){'],
+  ['let u=n;!u&&e.state.groupStdin!==void 0&&(u=e.state.groupStdin);', 'let u=n;!u&&!__redir&&e.state.groupStdin!==void 0&&(u=e.state.groupStdin);'],
+  ['return e.state.groupStdin!==void 0&&!n&&(e.state.groupStdin=""),{...X("","",0),internalStdinConsumed:u.length}', 'return e.state.groupStdin!==void 0&&!n&&!__redir&&(e.state.groupStdin=""),{...X("","",0),internalStdinConsumed:u.length}'],
+  // find -type l: the walker reports a symlink as neither a file nor a directory (the filesystem has no other kind),
+  // so that is what l matches. p, s, b and c are accepted and match nothing.
+  ['if(a==="f"||a==="d")n.push({type:"expr",expr:{type:"type",fileType:a}});', 'if(/^[fdlpsbc]$/.test(a))n.push({type:"expr",expr:{type:"type",fileType:a}});'],
+  ['e.fileType==="d"?{matches:t.isDirectory,pruned:!1,printed:!1}:{matches:!1,pruned:!1,printed:!1};', 'e.fileType==="d"?{matches:t.isDirectory,pruned:!1,printed:!1}:{matches:e.fileType==="l"&&!t.isFile&&!t.isDirectory,pruned:!1,printed:!1};'],
+  ['e.fileType==="d"?{matches:s,pruned:!1,printed:!1}:{matches:!1,pruned:!1,printed:!1};', 'e.fileType==="d"?{matches:s,pruned:!1,printed:!1}:{matches:e.fileType==="l"&&!r&&!s,pruned:!1,printed:!1};'],
+  // date -d: see __dateParse.
+  ['c=r!==null?bC(r,l):new Date', 'c=r!==null?__dateParse(r,l??"UTC",bC):new Date'],
+  // Background jobs (see __bgStatement); a background statement's status is 0.
+  ['let r=0,s=-1,i=!1;try{for(let a=0;a<t.pipelines.length;a++){let c=t.pipelines[a]', 'if(t.background&&__bgStatement(this.ctx,aw(t)))return Le;let r=0,s=-1,i=!1;try{for(let a=0;a<t.pipelines.length;a++){let c=t.pipelines[a]'],
+  ['}catch(a){throw n.prependTo(a),a}let o=s<t.pipelines.length-1,l=this.ctx.state.errexitSafe;', '}catch(a){throw n.prependTo(a),a}t.background&&(r=0,this.ctx.state.lastExitCode=0,this.ctx.state.env.set("?","0"));let o=s<t.pipelines.length-1,l=this.ctx.state.errexitSafe;'],
   // A range whose end is a regex is only checked for its end from the line after the start (a number ends it at once).
   ['s.set(d,p),yi(l,t,n,r,i)&&(p.active=!1,typeof o=="number"&&(p.completed=!0),s.set(d,p)),!0):!1}}', 's.set(d,p),(typeof l=="number"?t>=l:typeof l!="object"&&yi(l,t,n,r,i))&&(p.active=!1,typeof o=="number"&&(p.completed=!0),s.set(d,p)),!0):!1}}'],
   // awk: `continue` stays set after the loop body ends, so a continue in the last pass of an inner loop made the
@@ -309,4 +419,4 @@ await build({
     },
   ],
 })
-console.log(`wrote ${outfile} (${PATCHES.length} patches, extra commands: bc)`)
+console.log(`wrote ${outfile} (${PATCHES.length} patches)`)

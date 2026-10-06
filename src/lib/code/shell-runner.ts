@@ -6,9 +6,9 @@ import type { RunContext } from '@/lib/code/python-runner'
 
 /**
  * Bash in the browser: just-bash, a bash interpreter with the usual tools (awk, sed, grep, sort,
- * cut, tr, find, ...) over an in-memory filesystem, plus bc (scripts/oppe/shell-extras.mjs). Each
- * run gets a fresh filesystem holding the test's files and the script, which runs as
- * `bash main.sh <arguments>` in /home/user.
+ * cut, tr, find, ...) over an in-memory filesystem, plus bc, gawk and GNU-like ls, stat, ps, kill and
+ * others (scripts/oppe/shell-extras.mjs, shell-os.mjs). Each run gets a fresh filesystem holding the
+ * test's files and the script, which runs as `bash main.sh <arguments>` in /home/user.
  *
  * The library is bundled into public/runtimes by scripts/oppe/build-shell-runtime.mjs (its npm
  * build needs a bundler, and jsDelivr cannot bundle it).

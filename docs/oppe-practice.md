@@ -111,7 +111,18 @@ patch has to match the library's code exactly once, so a new just-bash version s
 What is patched: `gawk` and `awk -f` (`shell-extras.mjs`); `asort`, `asorti`; number to string by CONVFMT (`%.6g`, also
 for `printf "%s"`); `printf %f` rounding of exact ties to even; awk operator precedence (concatenation, then comparison,
 then `~`); awk `continue` leaking out of an inner loop; `sed -E` for `/regex/` addresses; grep `\+` and `\?`;
-`$(( ${x//a/b} ))` and `$(( $(cmd) ))` evaluated as expressions; `paste -d '\0'`; and sed `\U \L \E \u \l`.
+`$(( ${x//a/b} ))` and `$(( $(cmd) ))` evaluated as expressions; `paste -d '\0'`; sed `\U \L \E \u \l`; sed ranges
+whose end regex also matches the start line; `sort -k` on lines with leading blanks; `awk -v OFS=` (and ORS, OFMT,
+CONVFMT, SUBSEP); `read` and `mapfile` on non-ASCII text; `cmd < emptyfile` reading the script's stdin; `find -type l`;
+and `date -d` (20210115, Jan 15 2021, +2 days, ...; read in the zone it prints in, TZ or UTC).
+
+The operating-system side is `scripts/oppe/shell-os.mjs`. Hard links are one file under two names (writes, chmod and
+link counts follow), with stable inode numbers. `ls`, `stat`, `du`, `cmp`, `file` and `shasum` are rewritten to print
+what GNU prints when piped (`ls -l` with real modes, link counts and `->` targets, `ls -i`, `stat -c %h %i`, `du -b`,
+`file` from the content). Processes: `cmd &` gives `$!` a pid, and a background `sleep` (not run) stays a live process
+that `ps` (plain, `-f`, `-ef`, `u`, `aux`, `-o`), `kill` (signals, `%job`), `pkill`, `pgrep`, `killall`, `jobs` and
+`wait` see and end. A harness that needs processes starts them itself, for example `for t in "$@"; do sleep "$t" &
+done`, and prints `ps -o comm=` (pids depend on how many processes an answer starts).
 
 A sed or awk question stores a **harness** containing `{{code}}` (`CODE_MARKER` in `check.ts`): the student's code is
 written to `script.sed` or `script.awk` and run as the exam runs it. Other questions need no harness.
@@ -119,8 +130,9 @@ written to `script.sed` or `script.awk` and run as the exam runs it. Other quest
 - `scripts/oppe/import-shell.mts <folder>` checks and imports papers (drafts). It runs every reference solution in the
   same engine, compares with the output the paper gives, runs the same program in this machine's own tools and reports
   differences, and refuses a starter that already passes. `--skip-failing` leaves out questions whose solution does not
-  reproduce its own tests (the older papers' own solutions are not all right, and some need a real system: `file`,
-  `ls -l` on real files, processes). Papers can be `.txt` (see the header of the script) or `.json`.
+  reproduce its own tests (the older papers' own solutions are not all right). Differences from this machine's tools
+  are expected on Windows (no symlinks or chmod, case-insensitive names, its own `ps`). Papers can be `.txt` (see the
+  header of the script) or `.json`.
 - Quizzes and end terms known only by their term come from the official answer-key PDFs through `scripts/answer-keys`
   (`convert.py`, `sheets.py`, `upload-sheets.mjs`, with a placeholder date) and `scripts/oppe/import-term-papers.mts`,
   which then replaces the placeholder with the term.

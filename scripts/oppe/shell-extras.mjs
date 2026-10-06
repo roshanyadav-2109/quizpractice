@@ -10,6 +10,7 @@
  * computed in floating point, so only their first 15 or so digits are exact).
  */
 import { defineCommand } from 'just-bash/browser'
+import { osCommands } from './shell-os.mjs'
 
 const decode = (stdin) => (typeof stdin === 'string' ? stdin : new TextDecoder().decode(stdin ?? new Uint8Array()))
 const TEN = 10n
@@ -274,4 +275,4 @@ export const gawk = defineCommand('gawk', async (args, ctx) =>
   ctx.exec(['awk', ...args].map(quoteWord).join(' '), { cwd: ctx.cwd, env: ctx.env, stdin: ctx.stdin }),
 )
 
-export const extraCommands = [bc, awk, gawk]
+export const extraCommands = [bc, awk, gawk, ...osCommands]
