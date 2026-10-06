@@ -215,6 +215,8 @@ const PATCHES = [
   // sed -E: an address /regex/ is an extended expression too (/[0-9]+/p), not only the pattern of an s command.
   ['case ce.PATTERN:return this.advance(),{pattern:t.pattern||t.value};', 'case ce.PATTERN:return this.advance(),{pattern:t.pattern||t.value,extendedRegex:this.extendedRegex};'],
   ['let o=ku(vu(i));return oe(o).test(r)', 'let o=ku(e.extendedRegex?i:vu(i));return oe(o).test(r)'],
+  // A range whose end is a regex is only checked for its end from the line after the start (a number ends it at once).
+  ['s.set(d,p),yi(l,t,n,r,i)&&(p.active=!1,typeof o=="number"&&(p.completed=!0),s.set(d,p)),!0):!1}}', 's.set(d,p),(typeof l=="number"?t>=l:typeof l!="object"&&yi(l,t,n,r,i))&&(p.active=!1,typeof o=="number"&&(p.completed=!0),s.set(d,p)),!0):!1}}'],
   // awk: `continue` stays set after the loop body ends, so a continue in the last pass of an inner loop made the
   // outer loop skip the rest of its own body. Clear it as soon as each body returns.
   ...['for', 'for-in', 'do-while', 'while'].map((kind) => [
