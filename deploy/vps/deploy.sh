@@ -44,6 +44,11 @@ if [ "$BUILT" = 0 ]; then
   ssh_ "systemd-run --wait --collect --pipe --unit=quizspace-build-$SHA -p User=quiz -p MemoryMax=3G -p CPUQuota=100% -p Nice=19 -p WorkingDirectory=/srv/quizspace/releases/$SHA -p Environment=HOME=/srv/quizspace -p Environment=NODE_OPTIONS=--max-old-space-size=2560 /bin/bash -c 'npm ci --no-audit --no-fund --loglevel=error && npm run build && touch .built'"
 fi
 
+# The hashed script and style files of this release join the pool Caddy serves them from, beside those of earlier releases (see
+# deploy/vps/static-pool.sh). Done before the switch, so the files exist from the first request. A failure here does not stop the
+# deploy: Caddy falls back to the app for any file the pool lacks.
+ssh_ "bash -s -- $SHA" < "$(dirname "$0")/static-pool.sh" || echo "warning: the static pool was not updated (the site is unaffected)"
+
 ssh_ "set -e
   PREV=\$(readlink -f /srv/quizspace/current || true)
   ln -sfn /srv/quizspace/releases/$SHA /srv/quizspace/current && chown -h quiz:quiz /srv/quizspace/current
@@ -63,4 +68,14 @@ ssh_ "set -e
   done
   echo 'both copies answer 200: deploy ok'
   ls -1dt /srv/quizspace/releases/*/ | tail -n +4 | xargs -r rm -rf   # keep the newest three"
+# Cloudflare may hold copies of pages from before this release (cache rules, deploy/cloudflare/README.md). Clear them now that the new
+# release answers. Needs CLOUDFLARE_PURGE_TOKEN (environment or .env.local); never stops the deploy.
+if [ -n "${CLOUDFLARE_PURGE_TOKEN:-}" ] || grep -qs '^CLOUDFLARE_PURGE_TOKEN=' .env.local; then
+  # This host's copies only (everything under it); the whole zone if Cloudflare will not take a prefix.
+  npx --no-install tsx scripts/cloudflare/purge.mts --prefix=/ --apply \
+    || npx --no-install tsx scripts/cloudflare/purge.mts --everything --apply \
+    || echo "warning: Cloudflare was NOT purged: its copies of pages expire by themselves (a day at the longest)"
+else
+  echo "note: CLOUDFLARE_PURGE_TOKEN is not set, so Cloudflare's copies of pages were not purged (they expire by themselves; only matters once cache rules are on)"
+fi
 echo "live: https://quizspace.unknowniitians.com (release $SHA)"

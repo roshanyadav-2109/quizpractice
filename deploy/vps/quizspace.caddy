@@ -19,13 +19,19 @@ quizspace.unknowniitians.com {
 
 	# Origin lock: this site is reached only through Cloudflare. A direct connection to the server's address
 	# (which skips Cloudflare's bot filter, flood rule and bans) is refused. The server itself is allowed so
-	# its own checks work. Remove these two lines to open the server again.
+	# its own checks work. Remove this block (and its @bypass line) to open the server again.
 	@bypass not remote_ip 127.0.0.1/8 ::1 62.72.29.5 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
-	respond @bypass "Use https://quizspace.unknowniitians.com" 403
+	# (A handle block, not a bare respond: Caddy runs handle blocks before bare respond lines, and the cache policy further down is in
+	# handle blocks, which would otherwise answer a direct connection before this lock could.)
+	handle @bypass {
+		respond "Use https://quizspace.unknowniitians.com" 403
+	}
 
 	# A connection that copied the question bank; the app also blocks by address and account.
 	@scraper header X-Real-IP 122.176.158.89
-	respond @scraper 403
+	handle @scraper {
+		respond 403
+	}
 
 	# Access log for fail2ban (the trap and the rate limits). Static files are left out to keep it small.
 	# (/var/log/caddy was refused by the service sandbox; /var/lib/caddy is Caddy's own writable folder.)
@@ -49,6 +55,43 @@ quizspace.unknowniitians.com {
 		# it. See docs/security-headers.md. Written without the header's own line breaks, as one long value.
 		Reporting-Endpoints `csp="https://quizspace.unknowniitians.com/csp-report"`
 		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://www.googletagmanager.com https://www.google-analytics.com https://www.youtube.com https://s.ytimg.com https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://res.cloudinary.com https://lh3.googleusercontent.com https://i.ytimg.com https://www.google-analytics.com https://www.googletagmanager.com https://*.google-analytics.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://accounts.google.com; worker-src 'self' blob:; media-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com; report-uri /csp-report; report-to csp"
+	}
+
+	# ---- What a cache in front of this site (Cloudflare) may keep: see deploy/cloudflare/README.md ----------------------------
+	# 1. Next.js marks its navigation requests with ?_rsc=<hash> AND the header "RSC: 1"; the page and its navigation payload share
+	#    one address apart from that. A request with the hash but without the header is not a navigation: it is a script or a bot
+	#    (a crawler was found sending these by the thousand, each answered with the whole page). Left alone, a cache could keep that
+	#    page under the key real navigation uses and break link clicks until it expired. It gets a 400 that nothing may keep.
+	@rscMismatch {
+		query _rsc=*
+		not header Rsc 1
+	}
+	handle @rscMismatch {
+		header Cache-Control "no-store"
+		respond "Not a page address" 400
+	}
+
+	# 2. An error is never kept. The app gives "not found" pages the same s-maxage as real ones; a cache that kept one would go on
+	#    answering "not found" after the page had been published. (">" replaces the app's header instead of adding a second.)
+	header >Cache-Control "no-store" {
+		match status 4xx 5xx
+	}
+
+	# 3. The hashed script and style files of this and every recent release, served straight from disk (deploy.sh keeps
+	#    /srv/quizspace-static-pool up to date; beside /srv/quizspace and not inside it, because that folder is private to the app's own user and
+	#    Caddy runs as another). A page kept by a cache before a deploy names files of the old build; with the pool
+	#    they still exist, so such a page keeps working until it expires. If a file is not in the pool the app answers as before.
+	@pooled {
+		path /_next/static/*
+		file {
+			root /srv/quizspace-static-pool
+			try_files {path}
+		}
+	}
+	handle @pooled {
+		root * /srv/quizspace-static-pool
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
 	}
 
 	# The app reads the visitor address from X-Real-IP (its limits, blocks and the activity record), set above.
