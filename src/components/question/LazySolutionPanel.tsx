@@ -3,6 +3,7 @@
 import { Suspense, use } from 'react'
 import type { SolutionRow } from '@/types/db'
 import { SolutionPanel } from './SolutionPanel'
+import type { QuestionWithAnswerData } from './QuestionWithAnswer'
 
 /** Each question's explanations, fetched at most once per tab. */
 const loaded = new Map<string, Promise<SolutionRow[] | null>>()
@@ -36,17 +37,26 @@ export function loadSolutions(questionId: string): Promise<SolutionRow[] | null>
  * A question's explanations, loaded only once its answer is opened — a paper
  * of sixteen questions no longer brings sixteen explanations with it.
  */
-export function LazySolutionPanel({ questionId, showKind = true }: { questionId: string; showKind?: boolean }) {
+export function LazySolutionPanel({
+  questionId,
+  showKind = true,
+  question = null,
+}: {
+  questionId: string
+  showKind?: boolean
+  /** The question, so a board drawing that had the question card behind its ink can draw it there. */
+  question?: QuestionWithAnswerData | null
+}) {
   return (
     <Suspense
       fallback={<div aria-label="Loading the explanation" className="h-24 animate-pulse rounded-card bg-surface-2" />}
     >
-      <Solutions questionId={questionId} showKind={showKind} />
+      <Solutions questionId={questionId} showKind={showKind} question={question} />
     </Suspense>
   )
 }
 
-function Solutions({ questionId, showKind }: { questionId: string; showKind: boolean }) {
+function Solutions({ questionId, showKind, question }: { questionId: string; showKind: boolean; question: QuestionWithAnswerData | null }) {
   const solutions = use(loadSolutions(questionId))
   if (solutions === null) {
     return (
@@ -57,5 +67,5 @@ function Solutions({ questionId, showKind }: { questionId: string; showKind: boo
   }
   // Students see the explanation, not who wrote it; the video plays from the
   // dock at the bottom left of the question (SolutionVideoDock).
-  return <SolutionPanel solutions={solutions} showAuthor={false} videoInline={false} showKind={showKind} />
+  return <SolutionPanel solutions={solutions} showAuthor={false} videoInline={false} showKind={showKind} question={question} />
 }

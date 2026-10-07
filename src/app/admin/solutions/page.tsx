@@ -5,6 +5,7 @@ import { deleteSolution, moderateSolution } from '@/app/admin/actions'
 import { ActionButton } from '@/components/admin/ActionButton'
 import { BlockRenderer } from '@/components/blocks/BlockRenderer'
 import { SolutionPanel } from '@/components/question/SolutionPanel'
+import type { QuestionWithAnswerData } from '@/components/question/QuestionWithAnswer'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { CheckCircle, Shuffle } from '@/components/ui/icons'
 import { getBrowseTree } from '@/lib/queries'
@@ -473,6 +474,7 @@ function SolutionCard({
       <div className="mt-3 rounded-md bg-surface-2 p-3">
         <SolutionPanel
           solutions={[{ id: solution.id, kind: solution.kind, body: parseBlocks(solution.body), video_url: solution.video_url }]}
+          question={question ? cardQuestion(question) : null}
         />
       </div>
 
@@ -585,6 +587,22 @@ function ModerationButtons({
       )
     default:
       return remove
+  }
+}
+
+/** The question as the board's card shows it, from the review query's rows: a drawing that had the card behind its ink draws it there. */
+function cardQuestion(question: NonNullable<SolutionRecord['question']>): QuestionWithAnswerData {
+  return {
+    number: question.number,
+    type: question.type,
+    marks: question.marks,
+    negative_marks: 0,
+    body: parseBlocks(question.body),
+    correct_answer: question.correct_answer,
+    answer_tolerance: question.answer_tolerance,
+    options: [...(question.question_options ?? [])]
+      .sort((a, b) => a.sort_order - b.sort_order || a.label.localeCompare(b.label))
+      .map((option) => ({ id: option.id, label: option.label, content: parseBlocks(option.content), is_correct: option.is_correct })),
   }
 }
 

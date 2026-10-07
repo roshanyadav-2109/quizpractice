@@ -3,6 +3,7 @@ import { figureImageUrl, sketchToSvgPaths, type SketchPath } from '@/lib/board/s
 import { DOT_COLOR, DOT_RADIUS, GRID_COLOR, GRID_STEP } from '@/lib/board/types'
 import { FigureCaption, type BlockContext } from './BlockRenderer'
 import { ZoomableFigure } from './ZoomableFigure'
+import { SketchQuestionCard } from './SketchQuestionCard'
 
 /** Path data may hold only these commands and numbers — nothing that could smuggle markup or a URL. */
 const SAFE_PATH = /^[MLQCZmlqcz0-9.,\s-]+$/
@@ -73,6 +74,9 @@ function SketchSvg({
     <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label} className={className}>
       <rect width={w} height={h} fill="#ffffff" />
       <Ruling bg={block.bg ?? 'plain'} w={w} h={h} />
+
+      {/* The question, where the card sat on the board: beneath the figures and the ink. */}
+      {block.card ? <SketchQuestionCard card={block.card} /> : null}
 
       {block.figures?.map((figure, index) => {
         const href = figureImageUrl(figure.image)

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SKETCH_MAX_BYTES, jsonByteLength, sketchBlockSchema } from '@/lib/blocks/schema'
-import { SketchTooLargeError, sketchToPage, sketchToSvgPaths, toSketch } from './sketch'
+import { SketchTooLargeError, boardSketchesToAdd, drawingKey, sketchToPage, sketchToSvgPaths, toSketch } from './sketch'
 import type { BoardPage, Stroke } from './types'
 
 const SAFE_PATH = /^[MLQCZmlqcz0-9.,\s-]+$/
@@ -147,4 +147,61 @@ test('source_url figures and bad colours fail validation', () => {
       }),
     ),
   )
+})
+
+test('the same drawing has the same key whatever its words; a different drawing does not', () => {
+  const ink = [wave(60, 100)]
+  const first = toSketch(page(ink), 'Board working for question 3')
+  const again = { ...toSketch(page(ink), 'Another description'), caption: 'A caption' }
+  assert.equal(drawingKey(first), drawingKey(again))
+  assert.notEqual(drawingKey(first), drawingKey(toSketch(page([...ink, wave(40, 220)]), 'Board working for question 3')))
+})
+
+function boardOf(pages: BoardPage[]) {
+  return { pages: () => pages, toSketch: (index: number, alt: string) => toSketch(pages[index], alt) }
+}
+
+test('the whiteboard that was recorded goes with the explanation: every page with a drawing, once', () => {
+  const empty = page([])
+  const cardOnly = page([], { figures: [{ id: 'f', x: 0, y: 0, w: 400, h: 300, card: 'plain' }] })
+  const first = page([wave(60, 100)])
+  const second = page([wave(60, 100), wave(40, 220)])
+  const board = boardOf([empty, first, cardOnly, second])
+
+  const all = boardSketchesToAdd(board, 7, new Set())
+  assert.equal(all.problem, null)
+  assert.equal(all.blocks.length, 2)
+  assert.match(all.blocks[0].alt ?? '', /question 7 \(page 1 of 2\)/)
+
+  // The first page is already in the explanation: only the second goes.
+  const have = new Set([drawingKey(all.blocks[0])])
+  const rest = boardSketchesToAdd(board, 7, have)
+  assert.equal(rest.blocks.length, 1)
+  assert.equal(drawingKey(rest.blocks[0]), drawingKey(all.blocks[1]))
+
+  // Everything already in: nothing to add.
+  assert.deepEqual(boardSketchesToAdd(board, 7, new Set(all.blocks.map(drawingKey))), { blocks: [], problem: null })
+})
+
+test('a board page too large for a sketch is reported and the other pages still go', () => {
+  const huge = page(Array.from({ length: 60 }, (_, i) => wave(1_500, i * 12)))
+  const fine = page([wave(60, 100)])
+  const result = boardSketchesToAdd(boardOf([huge, fine]), 2, new Set())
+  assert.equal(result.blocks.length, 1)
+  assert.match(result.problem ?? '', /^Board page 1 was not saved with the explanation/)
+})
+
+test('the question card on the board is kept as its place on the page, and comes back on the board', () => {
+  const withCard = page([wave(60, 100)], { figures: [{ id: 'f', x: 20.04, y: 30, w: 400, h: 300.26, card: 'answer' }] })
+  const sketch = toSketch(withCard, 'Board working for question 4')
+  assert.deepEqual(sketch.card, { kind: 'answer', x: 20, y: 30, w: 400, h: 300.3 })
+  assert.equal(sketchBlockSchema.safeParse(sketch).success, true)
+  // No picture is stored: the card is a place, not an image.
+  assert.equal(sketch.figures, undefined)
+  // Put back on the board to change, the card is where it was, beneath everything else.
+  const back = sketchToPage(sketch)
+  assert.equal(back.figures[0].card, 'answer')
+  assert.deepEqual([back.figures[0].x, back.figures[0].y, back.figures[0].w, back.figures[0].h], [20, 30, 400, 300.3])
+  // The key tells a page with the card from the same ink without it.
+  assert.notEqual(drawingKey(sketch), drawingKey(toSketch(page([wave(60, 100)]), 'Board working for question 4')))
 })

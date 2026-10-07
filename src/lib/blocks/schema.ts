@@ -272,6 +272,19 @@ export const sketchBlockSchema = z
       )
       .max(4)
       .optional(),
+    /**
+     * Where the question card sat on the board, with the answer marked or not. The card is no image: the
+     * student's page draws the real question there, under the ink, so what was written round it lines up.
+     */
+    card: z
+      .object({
+        kind: z.enum(['plain', 'answer']),
+        x: z.number(),
+        y: z.number(),
+        w: z.number().positive(),
+        h: z.number().positive(),
+      })
+      .optional(),
     /** What the drawing shows, for screen readers and search. */
     alt: z.string().max(2_000),
     caption: z.string().max(2_000).optional(),

@@ -246,8 +246,18 @@ function buildSketch(page: BoardPage, alt: string, caption: string | undefined, 
     alt,
   }
   if (page.bg !== 'plain') block.bg = page.bg
-  // The question card is a picture made in the browser, never uploaded: a
-  // saved page keeps the ink and the site's own figures, not the card.
+  // The question card is a picture made in the browser, never uploaded: a saved page keeps where it sat, and
+  // the student's page draws the real question there. The ink and the site's own figures are kept as they are.
+  const cardFigure = page.figures.find((figure) => figure.card)
+  if (cardFigure?.card) {
+    block.card = {
+      kind: cardFigure.card,
+      x: Math.round(cardFigure.x * 10) / 10,
+      y: Math.round(cardFigure.y * 10) / 10,
+      w: Math.round(cardFigure.w * 10) / 10,
+      h: Math.round(cardFigure.h * 10) / 10,
+    }
+  }
   const figures = page.figures.filter((figure): figure is PinnedFigure & { image: NonNullable<PinnedFigure['image']> } =>
     Boolean(figure.image),
   )
@@ -309,6 +319,56 @@ export function sketchToPage(block: SketchBlock): BoardPage {
       size: stroke.size,
       pts: isFreehandTool(stroke.tool) ? stroke.pts.map((value, i) => (i % 3 === 2 ? value / 100 : value)) : [...stroke.pts],
     })),
-    figures: (block.figures ?? []).map((figure) => ({ id: newId(), ...figure })),
+    // The question card first, so it lies beneath the other figures as it did.
+    figures: [
+      ...(block.card ? [{ id: newId(), card: block.card.kind, x: block.card.x, y: block.card.y, w: block.card.w, h: block.card.h }] : []),
+      ...(block.figures ?? []).map((figure) => ({ id: newId(), ...figure })),
+    ],
   }
+}
+
+/**
+ * What a sketch draws, whatever words it carries: the same page turned into a block twice has the same key, with
+ * a different description or caption. The studio uses it to tell whether a board page is already in the
+ * explanation, so the whiteboard goes out with a video once and not again on every save.
+ */
+export function drawingKey(block: SketchBlock): string {
+  return JSON.stringify([block.w, block.h, block.bg ?? null, block.strokes, block.figures ?? null, block.card ?? null])
+}
+
+/**
+ * Every page of the whiteboard with a drawing on it that the written explanation does not hold yet, as one
+ * sketch each, in order. `have` holds the drawing keys already in the explanation (and any the studio put in
+ * and the teacher took out again). A page with nothing on it, or only the question card, is left out; a page
+ * that cannot be turned into a sketch (too large) is reported in `problem` and the others still go.
+ */
+export function boardSketchesToAdd(
+  board: { pages(): BoardPage[]; toSketch(pageIndex: number, alt: string): SketchBlock },
+  questionNumber: number,
+  have: ReadonlySet<string>,
+): { blocks: SketchBlock[]; problem: string | null } {
+  // A page counts when something was drawn or pinned on it: the question card alone is no drawing.
+  const filled = board
+    .pages()
+    .map((page, index) => ({ page, index }))
+    .filter(({ page }) => page.strokes.length > 0 || page.figures.some((figure) => figure.image))
+  const blocks: SketchBlock[] = []
+  const seen = new Set(have)
+  let problem: string | null = null
+  for (const [n, { index }] of filled.entries()) {
+    try {
+      const alt = `Board working for question ${questionNumber}${filled.length > 1 ? ` (page ${n + 1} of ${filled.length})` : ''}`
+      const checked = sketchBlockSchema.safeParse(board.toSketch(index, alt))
+      if (!checked.success) throw new Error(checked.error.issues[0]?.message ?? 'it could not be added')
+      const sketch = checked.data
+      if (sketch.strokes.length === 0 && !sketch.figures?.length) continue
+      const key = drawingKey(sketch)
+      if (seen.has(key)) continue
+      seen.add(key)
+      blocks.push(sketch)
+    } catch (failure) {
+      problem = `Board page ${index + 1} was not saved with the explanation: ${failure instanceof Error ? failure.message : 'it could not be added'}`
+    }
+  }
+  return { blocks, problem }
 }

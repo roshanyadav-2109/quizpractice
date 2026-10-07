@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/icons'
 import { buttonClass } from '@/components/ui/primitives'
 import { blocksToText, type Block, type CloudinaryRef, type SketchBlock } from '@/lib/blocks/schema'
+import { boardSketchesToAdd, drawingKey } from '@/lib/board/sketch'
 import { formatSession } from '@/lib/format'
 import { ChunkStore } from '@/lib/studio/chunk-store'
 import { recordingFilename, videoDescription, videoTitle, type RecordingPlace } from '@/lib/studio/filename'
@@ -288,6 +289,10 @@ export function Studio({
   const [take, setTake] = useState<Take | null>(null)
   /** YouTube has the take: it can go without asking. */
   const [takeSaved, setTakeSaved] = useState(false)
+  /** Drawings the studio has already put in the explanation: one a teacher takes out is not put back. */
+  const boardAdded = useRef(new Set<string>())
+  /** A video has just landed after a recording: the whiteboard is saved with it, as soon as the screen has caught up. */
+  const boardWithVideo = useRef(false)
 
   // A finished take is reviewed in the normal layout, not over the board.
   useEffect(() => {
@@ -342,6 +347,14 @@ export function Studio({
   useEffect(() => {
     claimRef.current = claim
   }, [claim])
+
+  // A video has landed after a recording: save the whiteboard with it, once the screen holds the video's state.
+  useEffect(() => {
+    if (!boardWithVideo.current) return
+    boardWithVideo.current = false
+    window.setTimeout(() => void save('keep'), 0)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target.videoUrl])
 
   /**
    * Something real happened: note it for the heartbeat, and take the hold
@@ -411,17 +424,49 @@ export function Studio({
   // Saving
   // -------------------------------------------------------------------------
 
-  async function save(intent: 'draft' | 'submit') {
+  /**
+   * The whiteboard is part of what was recorded: its pages go with the explanation and its video, not left to a
+   * button the teacher has to remember. Pages already in the explanation, or put in and taken out again, are skipped.
+   */
+  function boardPagesToAdd(current: EditorItem[]): { blocks: SketchBlock[]; problem: string | null } {
+    const board = boardRef.current
+    if (!board) return { blocks: [], problem: null }
+    const have = new Set([
+      ...current.flatMap((item) => (item.block.type === 'sketch' ? [drawingKey(item.block)] : [])),
+      ...boardAdded.current,
+    ])
+    return boardSketchesToAdd(board, question.number, have)
+  }
+
+  async function save(intent: 'draft' | 'submit' | 'keep') {
     if (locked) return
-    const prepared = prepareBlocks(items.map((item) => item.block))
+    // After a recording the whiteboard goes with the explanation. 'keep' is the save that follows a video landing:
+    // it leaves the explanation in the state the video is in (draft, in review or live) and only adds the board.
+    let working = items
+    let boardPages = 0
+    if (target.mine && (intent === 'keep' || target.videoUrl || take || takeSaved)) {
+      const extra = boardPagesToAdd(items)
+      if (extra.problem) setBoardNotice({ tone: 'error', text: extra.problem })
+      if (extra.blocks.length > 0) {
+        for (const block of extra.blocks) boardAdded.current.add(drawingKey(block))
+        working = [...items, ...extra.blocks.map((block) => ({ key: newItemKey(), block }))]
+        boardPages = extra.blocks.length
+        setItems(working)
+      } else if (intent === 'keep') {
+        return
+      }
+    } else if (intent === 'keep') {
+      return
+    }
+    const prepared = prepareBlocks(working.map((item) => item.block))
     if (!prepared.ok) {
       setSaveError(prepared.error)
       setNotice(null)
       return
     }
     touch()
-    const sent = items
-    setSaving(intent)
+    const sent = working
+    setSaving(intent === 'keep' ? 'draft' : intent)
     setSaveError(null)
     setNotice(null)
     let result: SaveExplanationResult
@@ -443,7 +488,13 @@ export function Studio({
 
     const savedJson = JSON.stringify(prepared.blocks)
     const submittedAt =
-      result.status !== 'pending' ? target.submittedAt : intent === 'submit' ? new Date().toISOString() : null
+      result.status !== 'pending'
+        ? target.submittedAt
+        : intent === 'submit'
+          ? new Date().toISOString()
+          : intent === 'keep' && target.status !== 'rejected'
+            ? target.submittedAt
+            : null
     // The editor now holds what was saved, as the server read it (empty blocks
     // dropped, keys in the schema's order) — unless the teacher kept typing
     // while it saved, in which case their newer words stay, still unsaved.
@@ -465,16 +516,23 @@ export function Studio({
     }
 
     const copies = `${result.reach} ${result.reach === 1 ? 'copy' : 'copies'} of the question`
+    const withBoard = boardPages > 0 ? ` The whiteboard (${boardPages} ${boardPages === 1 ? 'page' : 'pages'}) went with it.` : ''
     setNotice(
-      result.status === 'approved'
+      (result.status === 'approved'
         ? `Published. It shows on ${copies}.`
         : intent === 'submit'
           ? `Sent for review. Once approved it shows on ${copies}.`
-          : 'Draft saved. Only you and the admins can see it.',
+          : intent === 'keep'
+            ? submittedAt
+              ? 'Saved with the video. It is in review.'
+              : 'Saved with the video. Submit it to publish.'
+            : 'Draft saved. Only you and the admins can see it.') + withBoard,
     )
   }
 
   function onVideo(change: VideoChange) {
+    // A video from a recording: the whiteboard that was recorded goes with it.
+    if (change.videoUrl && target.mine && (take || takeSaved)) boardWithVideo.current = true
     setTarget((current) => {
       // 'keep' leaves the state alone — except that a first save or a
       // rejected explanation becomes a draft, and an untrusted teacher's

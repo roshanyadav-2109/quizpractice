@@ -127,6 +127,7 @@ export function ReferencePane({
               <OtherExplanation
                 key={explanation.id}
                 explanation={explanation}
+                question={question}
                 canEdit={viewer.isAdmin}
                 editing={editingId === explanation.id}
                 onEdit={() => onEdit(explanation)}
@@ -309,11 +310,13 @@ function CopyList({ copies, subjectName }: { copies: GroupMember[]; subjectName:
 
 function OtherExplanation({
   explanation,
+  question,
   canEdit,
   editing,
   onEdit,
 }: {
   explanation: GroupExplanation
+  question: QuestionWithOptions
   canEdit: boolean
   editing: boolean
   onEdit: () => void
@@ -343,6 +346,7 @@ function OtherExplanation({
           solutions={[
             { id: explanation.id, kind: explanation.kind, body: explanation.body, video_url: explanation.videoUrl },
           ]}
+          question={question}
         />
       ) : (
         <p className="text-meta text-ink-faint">Nothing written or recorded yet.</p>

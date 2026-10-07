@@ -2,6 +2,8 @@ import { BlockRenderer } from '@/components/blocks/BlockRenderer'
 import type { SolutionRow } from '@/types/db'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { parseYouTubeUrl, youTubeEmbedUrl } from '@/lib/youtube/url'
+import { SketchQuestionProvider } from '@/components/blocks/SketchQuestionCard'
+import type { QuestionWithAnswerData } from './QuestionWithAnswer'
 
 /** What the panel needs of an explanation: the student API's rows, or a full row in the admin review. */
 export type SolutionView = Pick<SolutionRow, 'id' | 'kind' | 'body' | 'video_url'> & {
@@ -25,6 +27,7 @@ export function SolutionPanel({
   showAuthor = true,
   videoInline = true,
   showKind = true,
+  question = null,
 }: {
   solutions: SolutionView[]
   /** Who wrote it: for staff reviewing; students are not shown it. */
@@ -33,6 +36,8 @@ export function SolutionPanel({
   videoInline?: boolean
   /** False where the tab already says what this is (a coding question's Solution tab). */
   showKind?: boolean
+  /** The question these explain: a board drawing that had the question card behind its ink draws the question there. */
+  question?: QuestionWithAnswerData | null
 }) {
   if (!solutions.length) {
     return (
@@ -43,6 +48,7 @@ export function SolutionPanel({
   }
 
   return (
+    <SketchQuestionProvider question={question}>
     <div className="flex flex-col gap-4">
       {solutions.map((solution) => (
         <section key={solution.id} aria-label={kindLabel(solution.kind)}>
@@ -82,6 +88,7 @@ export function SolutionPanel({
         </section>
       ))}
     </div>
+    </SketchQuestionProvider>
   )
 }
 

@@ -711,7 +711,7 @@ export function ExamRunner(props: ExamRunnerProps) {
                 solution={
                   learning ? (
                     isSignedIn ? (
-                      <LazySolutionPanel questionId={question.id} showKind={false} />
+                      <LazySolutionPanel questionId={question.id} showKind={false} question={question} />
                     ) : (
                       <LockedSolution onSignIn={() => askToSignIn(question.number)} />
                     )
@@ -778,7 +778,7 @@ export function ExamRunner(props: ExamRunnerProps) {
                 <>
                   <div className="mt-6">
                     {learning ? (
-                      <LazySolutionPanel questionId={question.id} />
+                      <LazySolutionPanel questionId={question.id} question={question} />
                     ) : (
                       // Exam mode never loads solutions; point at learning mode
                       // rather than claim there are none.
