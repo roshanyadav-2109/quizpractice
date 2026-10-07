@@ -74,7 +74,17 @@ const BUFFERING = 3
 const NOT_ALLOWED = new Set([101, 150])
 
 /** One tap to a search: the artists students ask for most. */
-const QUICK = ['Karan Aujla', 'Diljit Dosanjh', 'AP Dhillon', 'Talwiinder', 'Arijit Singh', 'Neha Kakkar', 'Jubin Nautiyal', 'Punjabi', 'Lo-fi']
+const QUICK = [
+  'Karan Aujla',
+  'Diljit Dosanjh',
+  'AP Dhillon',
+  'Talwiinder',
+  'Arijit Singh',
+  'Neha Kakkar',
+  'Jubin Nautiyal',
+  'Punjabi',
+  'Lo-fi',
+]
 
 let apiLoading: Promise<YTNamespace> | null = null
 function loadApi(): Promise<YTNamespace> {
@@ -389,7 +399,6 @@ export function FocusMusic() {
   }
 
   const live = state === 'playing' || state === 'paused' || state === 'loading' || state === 'tap'
-  const link = now?.videoId ? `https://www.youtube.com/watch?v=${now.videoId}` : null
 
   return (
     <>
@@ -482,17 +491,7 @@ export function FocusMusic() {
                       : 'Nothing playing'}
             </p>
             {!now?.title && state === 'idle' ? <p className="mt-0.5 text-ui font-medium text-surface">Pick a song below</p> : null}
-            {now?.title ? (
-              <p className="mt-0.5 line-clamp-2 text-ui font-medium text-surface">
-                {link ? (
-                  <a href={link} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                    {now.title}
-                  </a>
-                ) : (
-                  now.title
-                )}
-              </p>
-            ) : null}
+            {now?.title ? <p className="mt-0.5 line-clamp-2 text-ui font-medium text-surface">{now.title}</p> : null}
             {now?.author ? <p className="truncate text-micro text-surface/60">{now.author}</p> : null}
 
             {state === 'playing' || state === 'paused' ? (
