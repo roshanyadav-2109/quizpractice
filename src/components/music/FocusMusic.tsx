@@ -51,7 +51,11 @@ interface YTNamespace {
       height: number
       videoId?: string
       playerVars: Record<string, string | number>
-      events: { onReady: (event: YTEvent) => void; onStateChange: (event: YTEvent) => void; onError: (event: YTEvent) => void }
+      events: {
+        onReady: (event: YTEvent) => void
+        onStateChange: (event: YTEvent) => void
+        onError: (event: YTEvent) => void
+      }
     },
   ) => YTPlayer
 }
@@ -174,7 +178,10 @@ export function FocusMusic() {
     const read = () => {
       const current = player.current
       if (!current) return
-      setClock({ at: current.getCurrentTime() || 0, total: current.getDuration() || 0 })
+      setClock({
+        at: current.getCurrentTime() || 0,
+        total: current.getDuration() || 0,
+      })
     }
     read()
     if (state !== 'playing') return
@@ -211,7 +218,9 @@ export function FocusMusic() {
     const controller = new AbortController()
     const timer = window.setTimeout(
       () => {
-        fetch(`/api/music/search?q=${encodeURIComponent(query)}`, { signal: controller.signal })
+        fetch(`/api/music/search?q=${encodeURIComponent(query)}`, {
+          signal: controller.signal,
+        })
           .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
           .then((body: { results: Hit[]; searched: boolean }) => {
             setHits(body.results)
@@ -300,7 +309,12 @@ export function FocusMusic() {
         },
         onStateChange: (event) => {
           const data = event.target.getVideoData()
-          if (data?.video_id) setNow({ title: data.title ?? '', author: data.author ?? '', videoId: data.video_id })
+          if (data?.video_id)
+            setNow({
+              title: data.title ?? '',
+              author: data.author ?? '',
+              videoId: data.video_id,
+            })
           if (event.data === PLAYING) {
             window.clearTimeout(startTimer.current)
             setState('playing')
@@ -341,7 +355,12 @@ export function FocusMusic() {
   function playHit(list: Hit[], at: number) {
     const picked = list[at]
     if (!picked) return
-    void begin(`song:${picked.id}`, { kind: 'video', id: picked.id }, list.slice(at + 1).map((entry) => entry.id), picked)
+    void begin(
+      `song:${picked.id}`,
+      { kind: 'video', id: picked.id },
+      list.slice(at + 1).map((entry) => entry.id),
+      picked,
+    )
   }
 
   function nextSong() {
@@ -400,255 +419,287 @@ export function FocusMusic() {
       />
 
       {open ? (
-        <div
-          id={panelId}
-          role="dialog"
-          aria-label="Study music"
-          className="fixed top-[4.25rem] right-3 z-40 max-h-[calc(100dvh-5.5rem)] w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto rounded-card border border-rule bg-surface p-3"
-        >
-          <div className="flex items-center gap-2">
-            <p className="flex-1 text-ui font-medium text-ink">Study music</p>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Close this panel (the music keeps playing)"
-              title="Close (the music keeps playing)"
-              className="flex h-8 w-8 items-center justify-center rounded-control text-ink-muted hover:bg-surface-2 hover:text-ink"
-            >
-              <X size={18} aria-hidden="true" />
-            </button>
-          </div>
+        <button
+          type="button"
+          aria-label="Close the music"
+          onClick={() => setOpen(false)}
+          className="fixed inset-x-0 top-16 bottom-0 z-30 bg-ink/10 lg:hidden"
+        />
+      ) : null}
+      <aside
+        id={panelId}
+        aria-label="Study music"
+        inert={!open}
+        className={`fixed top-16 right-0 bottom-0 z-40 flex w-full flex-col overflow-y-auto border-l border-rule bg-surface p-4 font-sans transition-transform duration-200 ease-out sm:w-[26.25rem] lg:w-[21.25rem] ${
+          open ? 'translate-x-0' : 'translate-x-full'
+        }`}
+      >
+        <div className="flex items-center gap-2">
+          <h2 className="flex-1 text-ui text-ink">Study music</h2>
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            aria-label="Close this panel (the music keeps playing)"
+            title="Close (the music keeps playing)"
+            className="flex h-8 w-8 items-center justify-center rounded-control text-ink-muted hover:bg-surface-2 hover:text-ink"
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
 
-          {live || state === 'blocked' || state === 'failed' ? (
-            <div className="mt-2 overflow-hidden rounded-card bg-ink px-4 pt-5 pb-4 text-surface">
-              <div className="flex justify-center">
-                <div className="relative h-36 w-36">
-                  {/* The record: grooves, a sheen that turns with it, the song's picture as its label. It turns while the song plays and rests when it is paused. */}
-                  <div
-                    aria-hidden="true"
-                    className="qs-disc absolute inset-0 rounded-full"
-                    style={{ animationPlayState: state === 'playing' ? 'running' : 'paused' }}
-                  >
-                    <span className="qs-disc-label absolute top-1/2 left-1/2 h-[2.6rem] w-[2.6rem] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full">
-                      {now?.videoId ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- YouTube's own thumbnail; nothing to optimise
-                        <img src={`https://i.ytimg.com/vi/${now.videoId}/mqdefault.jpg`} alt="" className="h-full w-full object-cover" />
-                      ) : null}
-                    </span>
-                    <span className="absolute top-1/2 left-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink" />
-                  </div>
+        {live || state === 'blocked' || state === 'failed' ? (
+          <div className="mt-2 overflow-hidden rounded-card bg-ink px-4 pt-5 pb-4 text-surface">
+            <div className="flex justify-center">
+              <div className="relative h-36 w-36">
+                {/* The record: grooves, a sheen that turns with it, the song's picture as its label. It turns while the song plays and rests when it is paused. */}
+                <div
+                  aria-hidden="true"
+                  className="qs-disc absolute inset-0 rounded-full"
+                  style={{
+                    animationPlayState: state === 'playing' ? 'running' : 'paused',
+                  }}
+                >
+                  <span className="qs-disc-label absolute top-1/2 left-1/2 h-[2.6rem] w-[2.6rem] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full">
+                    {now?.videoId ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- YouTube's own thumbnail; nothing to optimise
+                      <img src={`https://i.ytimg.com/vi/${now.videoId}/mqdefault.jpg`} alt="" className="h-full w-full object-cover" />
+                    ) : null}
+                  </span>
+                  <span className="absolute top-1/2 left-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink" />
                 </div>
               </div>
+            </div>
 
-              <p className="mt-4 text-micro text-surface/55">
-                {state === 'loading' ? 'Starting…' : state === 'paused' ? 'Paused' : state === 'tap' ? 'Press to start' : state === 'playing' ? 'Now playing' : ''}
+            <p className="mt-4 text-micro text-surface/55">
+              {state === 'loading'
+                ? 'Starting…'
+                : state === 'paused'
+                  ? 'Paused'
+                  : state === 'tap'
+                    ? 'Press to start'
+                    : state === 'playing'
+                      ? 'Now playing'
+                      : ''}
+            </p>
+            {now?.title ? (
+              <p className="mt-0.5 line-clamp-2 text-ui font-medium text-surface">
+                {link ? (
+                  <a href={link} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                    {now.title}
+                  </a>
+                ) : (
+                  now.title
+                )}
               </p>
-              {now?.title ? (
-                <p className="mt-0.5 line-clamp-2 text-ui font-medium text-surface">
-                  {link ? (
-                    <a href={link} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                      {now.title}
-                    </a>
-                  ) : (
-                    now.title
-                  )}
-                </p>
-              ) : null}
-              {now?.author ? <p className="truncate text-micro text-surface/60">{now.author}</p> : null}
+            ) : null}
+            {now?.author ? <p className="truncate text-micro text-surface/60">{now.author}</p> : null}
 
-              {state === 'playing' || state === 'paused' ? (
-                <div className="mt-3">
-                  <input
-                    type="range"
-                    aria-label="Song position"
-                    aria-valuetext={`${clockText(scrub ?? clock.at)} of ${clockText(clock.total)}`}
-                    min={0}
-                    max={Math.max(1, Math.floor(clock.total))}
-                    step={1}
-                    disabled={clock.total <= 0}
-                    value={Math.min(scrub ?? clock.at, Math.max(1, clock.total))}
-                    onChange={(event) => setScrub(Number(event.target.value))}
-                    onPointerUp={() => {
-                      if (scrub !== null) player.current?.seekTo(scrub, true)
-                      setClock((c) => ({ ...c, at: scrub ?? c.at }))
-                      setScrub(null)
-                    }}
-                    onKeyUp={() => {
-                      if (scrub !== null) player.current?.seekTo(scrub, true)
-                      setClock((c) => ({ ...c, at: scrub ?? c.at }))
-                      setScrub(null)
-                    }}
-                    onBlur={() => setScrub(null)}
-                    className="qs-seek w-full"
-                    style={{ ['--seek' as string]: `${clock.total > 0 ? Math.min(100, ((scrub ?? clock.at) / clock.total) * 100) : 0}%` }}
-                  />
-                  <div className="mt-1 flex justify-between text-micro tabular-nums text-surface/55">
-                    <span>{clockText(scrub ?? clock.at)}</span>
-                    <span>{clockText(clock.total)}</span>
-                  </div>
+            {state === 'playing' || state === 'paused' ? (
+              <div className="mt-3">
+                <input
+                  type="range"
+                  aria-label="Song position"
+                  aria-valuetext={`${clockText(scrub ?? clock.at)} of ${clockText(clock.total)}`}
+                  min={0}
+                  max={Math.max(1, Math.floor(clock.total))}
+                  step={1}
+                  disabled={clock.total <= 0}
+                  value={Math.min(scrub ?? clock.at, Math.max(1, clock.total))}
+                  onChange={(event) => setScrub(Number(event.target.value))}
+                  onPointerUp={() => {
+                    if (scrub !== null) player.current?.seekTo(scrub, true)
+                    setClock((c) => ({ ...c, at: scrub ?? c.at }))
+                    setScrub(null)
+                  }}
+                  onKeyUp={() => {
+                    if (scrub !== null) player.current?.seekTo(scrub, true)
+                    setClock((c) => ({ ...c, at: scrub ?? c.at }))
+                    setScrub(null)
+                  }}
+                  onBlur={() => setScrub(null)}
+                  className="qs-seek w-full"
+                  style={{
+                    ['--seek' as string]: `${clock.total > 0 ? Math.min(100, ((scrub ?? clock.at) / clock.total) * 100) : 0}%`,
+                  }}
+                />
+                <div className="mt-1 flex justify-between text-micro tabular-nums text-surface/55">
+                  <span>{clockText(scrub ?? clock.at)}</span>
+                  <span>{clockText(clock.total)}</span>
                 </div>
-              ) : null}
+              </div>
+            ) : null}
 
-              <div className="mt-3 flex items-center justify-center gap-3">
-                {state === 'playing' || state === 'paused' || state === 'tap' ? (
-                  <button
-                    type="button"
-                    onClick={() => (state === 'playing' ? player.current?.pauseVideo() : player.current?.playVideo())}
-                    aria-label={state === 'playing' ? 'Pause' : 'Play'}
-                    className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink transition-transform hover:scale-105"
-                  >
-                    {state === 'playing' ? <Pause size={20} weight="fill" aria-hidden="true" /> : <Play size={20} weight="fill" aria-hidden="true" />}
-                  </button>
-                ) : null}
-                {(isList || queueLeft > 0) && (state === 'playing' || state === 'paused') ? (
-                  <button
-                    type="button"
-                    onClick={nextSong}
-                    aria-label="Next song"
-                    title="Next song"
-                    className="flex h-9 w-9 items-center justify-center rounded-full text-surface/80 hover:bg-surface/10 hover:text-surface"
-                  >
-                    <SkipForward size={20} weight="fill" aria-hidden="true" />
-                  </button>
-                ) : null}
+            <div className="mt-3 flex items-center justify-center gap-3">
+              {state === 'playing' || state === 'paused' || state === 'tap' ? (
                 <button
                   type="button"
-                  onClick={stop}
-                  aria-label="Stop"
-                  title="Stop"
+                  onClick={() => (state === 'playing' ? player.current?.pauseVideo() : player.current?.playVideo())}
+                  aria-label={state === 'playing' ? 'Pause' : 'Play'}
+                  className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink transition-transform hover:scale-105"
+                >
+                  {state === 'playing' ? (
+                    <Pause size={20} weight="fill" aria-hidden="true" />
+                  ) : (
+                    <Play size={20} weight="fill" aria-hidden="true" />
+                  )}
+                </button>
+              ) : null}
+              {(isList || queueLeft > 0) && (state === 'playing' || state === 'paused') ? (
+                <button
+                  type="button"
+                  onClick={nextSong}
+                  aria-label="Next song"
+                  title="Next song"
                   className="flex h-9 w-9 items-center justify-center rounded-full text-surface/80 hover:bg-surface/10 hover:text-surface"
                 >
-                  <Stop size={16} weight="fill" aria-hidden="true" />
+                  <SkipForward size={20} weight="fill" aria-hidden="true" />
                 </button>
-              </div>
-            </div>
-          ) : null}
-
-          <div className="mt-3">
-            <label htmlFor={`${panelId}-search`} className="text-micro text-ink-faint">
-              Search a song or an artist
-            </label>
-            <input
-              id={`${panelId}-search`}
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="Try: karan aujla"
-              className="mt-1 h-9 w-full rounded-control border border-rule bg-surface px-3 text-meta text-ink placeholder:text-ink-faint"
-            />
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {QUICK.map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  onClick={() => setQuery(name)}
-                  className="rounded-full border border-rule px-2.5 py-1 text-micro text-ink-muted hover:border-rule-strong hover:text-ink"
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
-            <p className="mt-3 text-micro text-ink-faint">{searched ? `${hits.length} found` : 'Popular this year'}</p>
-            {searched && hits.length === 0 ? (
-              <p className="mt-1 text-meta text-ink-muted">Nothing found for that yet. Try the artist&apos;s name, or paste a YouTube link below.</p>
-            ) : (
-              <ul className="mt-1 flex flex-col">
-                {hits.map((hit, at) => (
-                  <li key={hit.id}>
-                    <button
-                      type="button"
-                      onClick={() => playHit(hits, at)}
-                      className={`flex w-full items-center gap-3 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-surface-2 ${now?.videoId === hit.id ? 'bg-surface-2' : ''}`}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element -- YouTube's own thumbnail; nothing to optimise */}
-                      <img src={`https://i.ytimg.com/vi/${hit.id}/default.jpg`} alt="" width={48} height={36} loading="lazy" className="h-9 w-12 shrink-0 rounded-[3px] bg-surface-2 object-cover" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-ui text-ink">{hit.title}</span>
-                        <span className="block truncate text-micro text-ink-muted">
-                          {hit.channel} · {Math.floor(hit.seconds / 60)}:{String(hit.seconds % 60).padStart(2, '0')}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <p className="mt-3 text-micro text-ink-faint">Lo-fi radio stations</p>
-          <ul className="mt-1 flex flex-col">
-            {STATIONS.map((station) => {
-              const on = choice === station.id && live
-              return (
-                <li key={station.id}>
-                  <button
-                    type="button"
-                    onClick={() => playStation(station.id)}
-                    aria-pressed={on}
-                    className={`flex w-full flex-col rounded-control px-2.5 py-1.5 text-left transition-colors hover:bg-surface-2 ${on ? 'bg-surface-2' : ''}`}
-                  >
-                    <span className="text-ui text-ink">{station.name}</span>
-                    <span className="text-micro text-ink-muted">{station.note}</span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-
-          <form
-            className="mt-3 border-t border-rule pt-3"
-            onSubmit={(event) => {
-              event.preventDefault()
-              playLink()
-            }}
-          >
-            <label htmlFor={`${panelId}-link`} className="text-micro text-ink-faint">
-              Or your own song: paste its YouTube link
-            </label>
-            <div className="mt-1 flex gap-2">
-              <input
-                id={`${panelId}-link`}
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-                inputMode="url"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="https://www.youtube.com/…"
-                className="h-9 min-w-0 flex-1 rounded-control border border-rule bg-surface px-3 text-meta text-ink placeholder:text-ink-faint"
-              />
-              <button type="submit" className={buttonClass('outline', 'sm')}>
-                Play
+              ) : null}
+              <button
+                type="button"
+                onClick={stop}
+                aria-label="Stop"
+                title="Stop"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-surface/80 hover:bg-surface/10 hover:text-surface"
+              >
+                <Stop size={16} weight="fill" aria-hidden="true" />
               </button>
             </div>
-          </form>
-
-          {problem ? (
-            <p role="alert" className="mt-2 text-micro text-incorrect">
-              {problem}
-            </p>
-          ) : null}
-
-          <div className="mt-3 border-t border-rule pt-3">
-            <label htmlFor={`${panelId}-volume`} className="flex items-center justify-between text-micro text-ink-faint">
-              <span>Volume</span>
-              <span className="tabular-nums">{prefs.volume}%</span>
-            </label>
-            <input
-              id={`${panelId}-volume`}
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={prefs.volume}
-              onChange={(event) => louder(Number(event.target.value))}
-              className="mt-1 w-full accent-[var(--color-ink)]"
-            />
           </div>
+        ) : null}
 
+        <div className="mt-3">
+          <label htmlFor={`${panelId}-volume`} className="flex items-center justify-between text-micro text-ink-faint">
+            <span>Volume</span>
+            <span className="tabular-nums">{prefs.volume}%</span>
+          </label>
+          <input
+            id={`${panelId}-volume`}
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={prefs.volume}
+            onChange={(event) => louder(Number(event.target.value))}
+            className="mt-1 w-full accent-[var(--color-ink)]"
+          />
         </div>
-      ) : null}
+
+        <div className="mt-3">
+          <label htmlFor={`${panelId}-search`} className="text-micro text-ink-faint">
+            Search a song or an artist
+          </label>
+          <input
+            id={`${panelId}-search`}
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="Try: karan aujla"
+            className="mt-1 h-9 w-full rounded-control border border-rule bg-surface px-3 text-meta text-ink placeholder:text-ink-faint"
+          />
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {QUICK.map((name) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => setQuery(name)}
+                className="rounded-full border border-rule px-2.5 py-1 text-micro text-ink-muted hover:border-rule-strong hover:text-ink"
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          <p className="mt-3 text-micro text-ink-faint">{searched ? `${hits.length} found` : 'Popular this year'}</p>
+          {searched && hits.length === 0 ? (
+            <p className="mt-1 text-meta text-ink-muted">
+              Nothing found for that yet. Try the artist&apos;s name, or paste a YouTube link below.
+            </p>
+          ) : (
+            <ul className="mt-1 flex flex-col">
+              {hits.map((hit, at) => (
+                <li key={hit.id}>
+                  <button
+                    type="button"
+                    onClick={() => playHit(hits, at)}
+                    className={`flex w-full items-center gap-3 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-surface-2 ${now?.videoId === hit.id ? 'bg-surface-2' : ''}`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element -- YouTube's own thumbnail; nothing to optimise */}
+                    <img
+                      src={`https://i.ytimg.com/vi/${hit.id}/default.jpg`}
+                      alt=""
+                      width={48}
+                      height={36}
+                      loading="lazy"
+                      className="h-9 w-12 shrink-0 rounded-[3px] bg-surface-2 object-cover"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-ui text-ink">{hit.title}</span>
+                      <span className="block truncate text-micro text-ink-muted">
+                        {hit.channel} · {Math.floor(hit.seconds / 60)}:{String(hit.seconds % 60).padStart(2, '0')}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <p className="mt-3 text-micro text-ink-faint">Lo-fi radio stations</p>
+        <ul className="mt-1 flex flex-col">
+          {STATIONS.map((station) => {
+            const on = choice === station.id && live
+            return (
+              <li key={station.id}>
+                <button
+                  type="button"
+                  onClick={() => playStation(station.id)}
+                  aria-pressed={on}
+                  className={`flex w-full flex-col rounded-control px-2.5 py-1.5 text-left transition-colors hover:bg-surface-2 ${on ? 'bg-surface-2' : ''}`}
+                >
+                  <span className="text-ui text-ink">{station.name}</span>
+                  <span className="text-micro text-ink-muted">{station.note}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+
+        <form
+          className="mt-3 border-t border-rule pt-3"
+          onSubmit={(event) => {
+            event.preventDefault()
+            playLink()
+          }}
+        >
+          <label htmlFor={`${panelId}-link`} className="text-micro text-ink-faint">
+            Or your own song: paste its YouTube link
+          </label>
+          <div className="mt-1 flex gap-2">
+            <input
+              id={`${panelId}-link`}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              inputMode="url"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="https://www.youtube.com/…"
+              className="h-9 min-w-0 flex-1 rounded-control border border-rule bg-surface px-3 text-meta text-ink placeholder:text-ink-faint"
+            />
+            <button type="submit" className={buttonClass('outline', 'sm')}>
+              Play
+            </button>
+          </div>
+        </form>
+
+        {problem ? (
+          <p role="alert" className="mt-2 text-micro text-incorrect">
+            {problem}
+          </p>
+        ) : null}
+      </aside>
     </>
   )
 }
