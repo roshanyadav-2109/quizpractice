@@ -108,7 +108,11 @@ def _oppe_run(user_code, input_str, files_json, argv_json, outputs_json):
   return ready;
 }
 
-/** Fresh database per run, so nothing a program writes survives into the next. */
+/**
+ * Fresh database per run, so nothing a program writes survives into the next: a clone of a master copy
+ * that is built once per dataset and never runs a program (a clone takes a fraction of the time a rebuild does).
+ */
+const masters = new Map();
 async function attachDatabase(setupSql) {
   if (self.__pgDb) {
     try { await self.__pgDb.close(); } catch (e) { /* already gone */ }
@@ -116,10 +120,14 @@ async function attachDatabase(setupSql) {
   }
   if (!setupSql) return;
   if (!pglite) pglite = await import(${JSON.stringify(PGLITE_URL)});
-  const db = new pglite.PGlite();
-  await db.waitReady;
-  await db.exec(setupSql);
-  self.__pgDb = db;
+  let master = masters.get(setupSql);
+  if (!master) {
+    master = new pglite.PGlite();
+    await master.waitReady;
+    await master.exec(setupSql);
+    masters.set(setupSql, master);
+  }
+  self.__pgDb = await master.clone();
 }
 
 self.onmessage = async (e) => {

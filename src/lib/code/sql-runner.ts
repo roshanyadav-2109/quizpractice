@@ -5,18 +5,16 @@ import type { SqlResultLike } from '@/lib/code/grading'
 import { runSqlAnswer, type SqlDb } from '@/lib/code/sql-exec'
 
 /** The part of PGlite this file uses; the module itself loads from the CDN when first needed. */
-interface PGliteDb extends SqlDb {
-  close(): Promise<void>
-}
+type PGliteDb = SqlDb
 
 // The bundled package's WASM does not start under Turbopack; the CDN build is self-contained.
 const PGLITE_CDN = 'https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.5.4/dist/index.js'
 
 /**
- * Postgres in the browser for SQL questions. One database per dataset, built once and kept while
- * the question is open. Answers run as runSqlAnswer (sql-exec.ts) runs them: several statements
- * allowed, a question's check query graded when it has one, and everything rolled back after, so a
- * query that writes leaves nothing behind for the next check.
+ * Postgres in the browser for SQL questions. One master database per dataset, built once and kept
+ * while the question is open; it never runs an answer. Answers run as runSqlAnswer (sql-exec.ts)
+ * runs them: each on its own clone of the master, thrown away after, so whatever a query does is gone
+ * before the next check.
  */
 export function useSqlRunner() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

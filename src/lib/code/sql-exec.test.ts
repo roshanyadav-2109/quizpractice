@@ -41,20 +41,14 @@ test('nothing an answer does survives: every run starts from the same data', asy
   assert.deepEqual(await rows(db), before)
 })
 
-test('transaction commands are refused, so a COMMIT cannot keep changes', async () => {
+test('even a COMMIT keeps nothing: each run works on its own copy', async () => {
   const db = await fresh()
   const before = await rows(db)
-  for (const q of ["insert into orders values (9, 'x', 1); commit", 'begin; delete from orders; rollback', 'START TRANSACTION; select 1']) {
-    const r = await runSqlAnswer(db, q, null)
-    assert.match(r.error ?? '', /BEGIN, COMMIT and ROLLBACK/)
-  }
+  const r = await runSqlAnswer(db, "begin; insert into orders values (9, 'x', 1); commit; select count(*) from orders", null)
+  assert.deepEqual(r.rows, [[4]])
+  await runSqlAnswer(db, 'begin; delete from orders; commit', null)
   assert.deepEqual(await rows(db), before)
-})
-
-test('the words inside a string or a comment are not commands', async () => {
-  const db = await fresh()
-  const r = await runSqlAnswer(db, "-- commit the answer\nselect 'commit' as word, 'begin' as other", null)
-  assert.deepEqual(r, { columns: ['word', 'other'], rows: [['commit', 'begin']] })
+  assert.deepEqual((await runSqlAnswer(db, 'select count(*) from orders', null)).rows, [[3]])
 })
 
 test('an error is reported, and statements that return nothing give no rows', async () => {

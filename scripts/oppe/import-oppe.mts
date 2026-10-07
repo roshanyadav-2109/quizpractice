@@ -160,7 +160,7 @@ async function db(setup: string) {
   }
   return instance
 }
-/** The reference answer, run exactly as the browser runs a student's (sql-exec.ts). */
+/** The reference answer, run exactly as the browser runs a student's (sql-exec.ts), on a clone of the dataset. */
 async function query(sql: string, setup: string, check: string | null = null): Promise<SqlResultLike> {
   return runSqlAnswer((await db(setup)) as unknown as SqlDb, sql, check)
 }
