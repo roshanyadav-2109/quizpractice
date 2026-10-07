@@ -4,6 +4,9 @@ import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import { supabaseAnonKey, supabaseUrl } from '@/lib/env'
+import { bumpContentVersion } from '@/lib/content-version'
+import { purgeEdgeForTags } from '@/lib/edge/purge'
+import { anyAffectsPublicPages } from '@/lib/edge/tags'
 
 /**
  * The caches between the site and Supabase, so that content is read from the
@@ -105,6 +108,9 @@ export async function personal<T>(
 
 /** Drops cached entries now, so the next read goes to the database. */
 export function refresh(...tags: string[]): void {
+  // Public content changed: tell every copy of the app to drop what it holds in memory (see content-version.ts), first of all, so that
+  // the Cloudflare purge below can never fetch a page built from stale memory.
+  if (anyAffectsPublicPages(tags)) bumpContentVersion()
   for (const tag of tags) revalidateTag(tag, { expire: 0 })
   // The catalogue pages are rendered once and served from the CDN, and they
   // read the taxonomy and paper list through an in-process memo, so a tag
@@ -114,4 +120,7 @@ export function refresh(...tags: string[]): void {
   if (tags.includes(TAG.catalogue) || tags.includes(TAG.taxonomy)) {
     revalidatePath('/', 'layout')
   }
+  // Last: Cloudflare's copies of the public pages go too, at the same moment, for everyone. Only for tags that public pages show;
+  // a student's own attempts (user:<id>) never cause one. A no-op without CLOUDFLARE_PURGE_TOKEN.
+  purgeEdgeForTags(tags)
 }

@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 
 export const REAL_CADDYFILE = fileURLToPath(new URL('../../deploy/vps/quizspace.caddy', import.meta.url))
 
-export function localCaddyfile(real: string, options: { port: number; upstream: number; pool: string }): string {
+export function localCaddyfile(real: string, options: { port: number; upstream: number | number[]; pool: string }): string {
   let text = real
   const must = (pattern: RegExp | string, replacement: string, what: string) => {
     const before = text
@@ -21,7 +21,8 @@ export function localCaddyfile(real: string, options: { port: number; upstream: 
   }
   must('quizspace.unknowniitians.com {', `:${options.port} {`, 'the site address')
   must(/\tlog \{[\s\S]*?\n\t\}\n/, '\tlog {\n\t\toutput discard\n\t\tformat json\n\t}\n', 'the access log block')
-  must(/reverse_proxy 127\.0\.0\.1:3100 127\.0\.0\.1:3101 \{/, `reverse_proxy 127.0.0.1:${options.upstream} {`, 'the upstream')
+  const upstreams = ([] as number[]).concat(options.upstream).map((port) => `127.0.0.1:${port}`).join(' ')
+  must(/reverse_proxy 127\.0\.0\.1:3100 127\.0\.0\.1:3101 \{/, `reverse_proxy ${upstreams} {`, 'the upstream')
   must('/srv/quizspace-static-pool', options.pool, 'the static pool folder')
   return `{\n\tauto_https off\n\tadmin off\n}\n${text}`
 }
