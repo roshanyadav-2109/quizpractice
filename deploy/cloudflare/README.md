@@ -111,23 +111,49 @@ pages). `apply.mts --stage=2 --apply` also checks the guard is live.
 **Rollback at any point:** `npx tsx scripts/cloudflare/apply.mts --remove --apply` removes only our rules (the zone's earlier rules were saved to
 `deploy/cloudflare/backups/` and are never deleted by this tool unless you let it). Then `purge.mts --prefix=/ --apply`.
 
-## Freshness and purging
+## Freshness: changes reach everyone at the same moment
 
-A kept page does not hear about a new paper or a corrected question until its lifetime ends (set by the page): `/` and `/program/…` 1 hour,
-subject and exam pages and `/year/…` 15 minutes, paper pages 1 hour to a day, `/about` a day, sitemaps 6 hours. After publishing something you
-want live at once:
+Built so that nothing has to be remembered by hand. Whenever public content changes, in this order and within about a tenth of a second:
+
+1. **The shared signal is written** (`src/lib/content-version.ts`): both app copies drop what they hold in memory for a minute (the taxonomy, the paper
+   list). Before this, `refresh()` could clear only the copy that handled the request.
+2. **Both app copies expire their page caches.** The copy that handled the change does it, then tells the other over the local network
+   (`src/lib/edge/peers.ts`, through the secret-protected `/api/revalidate`) and waits for its answer. This is needed because Next.js expires its
+   page cache only in the process that was told (its own docs say so: `how-revalidation-works.md`). The test caught exactly this: copy B went on serving
+   the old page.
+3. **Cloudflare's copies are cleared** (`src/lib/edge/purge.ts`), last, so Cloudflare can never fetch an old page from a copy that had not heard.
+
+What triggers it: everything that goes through `refresh()`: a teacher saving, approving or deleting a solution or a video; staff editing a paper, question,
+option, subject, exam type, programme, announcement or exam date; publishing or removing a paper; a script import (`npm run cache:refresh`). A student's own
+submission (`user:<id>`) never purges anything: that would empty the cache for everybody all day. **A deploy** clears Cloudflare after the new release
+answers (`deploy/vps/purge-edge.sh`, run on the server with its own token; this machine's token if the server has none).
+
+Bursts (ten solutions saved together, an import) are gathered: the first change purges at once, the rest go together as soon as 20 seconds have passed since,
+so Cloudflare's Free-plan limit (5 purge calls a minute) is respected, a failed purge is retried (after 0.7, 1.5, then 45 s...), and nothing is dropped.
+Saving never waits for Cloudflare and never fails because of it.
+
+**To switch it on, add to `/srv/quizspace/shared/.env.local` on the server** (REVALIDATE_SECRET is already there), then deploy or restart both copies:
 ```
-npx tsx scripts/cloudflare/purge.mts --prefix=/pyq/java,/exam --apply
-npx tsx scripts/cloudflare/purge.mts --prefix=/ --apply          # this host, everything
+CLOUDFLARE_PURGE_TOKEN=<token with only Zone > Cache Purge > Purge on unknowniitians.com>
+APP_PEER_URLS=http://127.0.0.1:3100,http://127.0.0.1:3101
 ```
-Free plan: 5 purge calls a minute, 100 items per call. Every deploy purges by itself when `CLOUDFLARE_PURGE_TOKEN` is set.
+Without them nothing changes from today: the app simply does not purge or relay. The same token as `CLOUDFLARE_PURGE_TOKEN` in your own `.env.local` serves the manual tool.
+
+**What "at the same moment" cannot cover** (small, and they were there before):
+- A browser that already opened the page keeps its own copy for a short time: the app's router keeps a visited page for 30 seconds (`staleTimes` in
+  `next.config.ts`), and a student's solution answers (`/api/solutions`) may be kept by their browser for 60 seconds. A reload always shows the new one.
+- Private pages are never kept, so a student or teacher signed in always sees the latest.
+
+Manual purge, any time: `npx tsx scripts/cloudflare/purge.mts --prefix=/pyq/java,/exam --apply` or `--prefix=/ --apply` for the whole host.
 
 ## Testing it yourself
 
 ```
 npx next build && npx next start -p 3999                      # a production build, one terminal
-CADDY_BIN=/path/to/caddy npm run edge:verify                  # another: about 250 checks (a Caddy 2.11.x binary; the server runs 2.11.6)
-npm test                                                      # includes the rule tests
+CADDY_BIN=/path/to/caddy npm run edge:verify                  # another: about 280 checks (rules, Caddy, attacks, apply/purge tools) (a Caddy 2.11.x binary; the server runs 2.11.6)
+npm test                                                      # includes the rule, scheduler, relay and purge tests
+# and the full change-to-everyone chain with two app copies (needs a built copy of the site, e.g. a git worktree):
+CADDY_BIN=/path/to/caddy npx tsx scripts/cloudflare/verify-purge.mts --app-dir=/tmp/qsbuild
 ```
 `edge:verify` starts the real production Caddy file on a local port, puts a model of Cloudflare's cache in front (`edge-sim.mts`, built from
 Cloudflare's documentation) and attacks it: the `_rsc` mix-up in every spelling, odd paths (`/pyq/../admin`, `/ADMIN`, `//admin`), a server that
@@ -152,5 +178,7 @@ same with a real browser: two separate visitors, link clicks stay client-side, n
 | `deploy/vps/quizspace.caddy` | the origin side: `_rsc` redirect, errors `no-store`, static pool |
 | `deploy/vps/static-pool.sh`, `deploy.sh` | the pool, and the purge after a deploy |
 | `scripts/cloudflare/apply.mts`, `purge.mts`, `api.mts` | the only code that talks to Cloudflare (dry run unless `--apply`) |
-| `scripts/cloudflare/edge-sim.mts`, `caddy-local.mts`, `stack.mts`, `verify.mts`, `browser-check.mjs` | local testing |
+| `src/lib/edge/purge.ts`, `purge-scheduler.ts`, `peers.ts`, `tags.ts`, `src/lib/content-version.ts`, `memoise.ts` | instant updates: purge, gathering, relay, shared signal |
+| `scripts/cloudflare/edge-sim.mts`, `caddy-local.mts`, `stack.mts`, `verify.mts`, `verify-purge.mts`, `browser-check.mjs` | local testing |
+| `deploy/vps/purge-edge.sh` | the purge a deploy runs on the server |
 | `deploy/cloudflare/rules/stage{0,1,2}.json` | exactly what each stage sends (`npm run edge:rules`) |
