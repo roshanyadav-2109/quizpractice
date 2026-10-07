@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Books, MusicNotes, Pause, X } from '@/components/ui/icons'
@@ -157,9 +156,9 @@ export function MusicPromo() {
           </ul>
 
           <div className="mt-7 flex flex-wrap items-center gap-3">
-            <Link href="/papers" onClick={close} className={buttonClass('primary', 'lg')}>
+            <button type="button" onClick={close} className={buttonClass('primary', 'lg')}>
               Start practising
-            </Link>
+            </button>
             <button type="button" onClick={close} className={buttonClass('ghost', 'lg')}>
               Maybe later
             </button>
