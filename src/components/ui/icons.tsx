@@ -92,6 +92,7 @@ export {
   UploadSimple,
   DownloadSimple,
   YoutubeLogo,
+  MusicNotes,
   LinkSimple,
   Copy,
   Shuffle,
