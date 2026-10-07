@@ -8,7 +8,9 @@ import type { AnswerResponse, QuestionWithOptions } from '@/types/db'
  * is not something we can know from the question data, we do not invent one:
  *
  *  - mcq        exact option match, negative marking applied when configured
- *  - msq        exact set match only; no partial credit is guessed at
+ *  - msq        every correct option and nothing else: full marks; only some of the correct options and
+ *               no wrong one: that share of the marks (two of three: two thirds), marked partly correct;
+ *               any wrong option, even beside right ones: zero, never negative
  *  - numerical  within answer_tolerance (default 0), inclusive
  *  - programming the share of its test cases that passed on the last Submit (in the
  *               student's browser), times the marks; code never submitted scores zero
@@ -23,6 +25,8 @@ export interface QuestionResult {
   autoMarked: boolean
   correctOptionIds: string[]
   correctAnswer: string | null
+  /** Some of the answer, not all: an MSQ with only some of its correct options, a program passing some tests. */
+  partial?: boolean
 }
 
 /**
@@ -93,7 +97,24 @@ export function gradeQuestion(
     return base
   }
 
-  if (question.type === 'mcq' || question.type === 'msq') {
+  if (question.type === 'msq') {
+    const correct = new Set(correctOptionIds)
+    const selected = [...new Set(selectedOptionIds(response))]
+    const right = selected.filter((id) => correct.has(id)).length
+    const wrong = selected.length - right
+    base.isCorrect = false
+    if (wrong > 0 || right === 0 || correct.size === 0) return base
+    if (right === correct.size) {
+      base.isCorrect = true
+      base.marksAwarded = Number(question.marks)
+      return base
+    }
+    base.partial = true
+    base.marksAwarded = Math.round(((Number(question.marks) * right) / correct.size) * 100) / 100
+    return base
+  }
+
+  if (question.type === 'mcq') {
     const selected = [...new Set(selectedOptionIds(response))].sort()
     const correct = [...correctOptionIds].sort()
     const matches =
@@ -111,6 +132,7 @@ export function gradeQuestion(
     const checked = response && 'code' in response ? response : null
     const fraction = checked && checked.total > 0 ? Math.min(1, checked.passed / checked.total) : 0
     base.isCorrect = fraction === 1
+    base.partial = fraction > 0 && fraction < 1
     base.marksAwarded = Math.round(Number(question.marks) * fraction * 100) / 100
     return base
   }

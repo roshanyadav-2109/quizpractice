@@ -559,11 +559,11 @@ export function ExamRunner(props: ExamRunnerProps) {
         {verdict?.autoMarked ? (
           <span
             className={`flex items-center gap-1.5 text-meta ${
-              verdict.isCorrect ? 'text-correct' : 'text-incorrect'
+              verdict.isCorrect ? 'text-correct' : verdict.partial ? 'text-ink' : 'text-incorrect'
             }`}
           >
-            {verdict.isCorrect ? <CheckCircle size={16} weight="fill" /> : <XCircle size={16} weight="fill" />}
-            {verdict.isCorrect ? 'Correct' : 'Incorrect'} · {verdict.marksAwarded > 0 ? '+' : ''}
+            {verdict.isCorrect || verdict.partial ? <CheckCircle size={16} weight="fill" /> : <XCircle size={16} weight="fill" />}
+            {verdict.isCorrect ? 'Correct' : verdict.partial ? 'Partly correct' : 'Incorrect'}, {verdict.marksAwarded > 0 ? '+' : ''}
             {verdict.marksAwarded}
           </span>
         ) : null}

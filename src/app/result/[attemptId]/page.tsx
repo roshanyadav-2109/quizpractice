@@ -30,7 +30,7 @@ type Params = Promise<{ attemptId: string }>
 const BEHAVIOUR: { quality: AttemptQuality; label: string; meaning: string }[] = [
   { quality: 'perfect', label: 'Perfect', meaning: 'Right, within the expected time' },
   { quality: 'slow_correct', label: 'Slow but correct', meaning: 'Right, well over the expected time' },
-  { quality: 'partial', label: 'Partly correct', meaning: 'A program that passed some of its tests, not all' },
+  { quality: 'partial', label: 'Partly correct', meaning: 'Some of the correct options and no wrong one, or a program that passed some tests' },
   { quality: 'rushed', label: 'Rushed', meaning: 'Wrong, answered much faster than expected' },
   { quality: 'sunk', label: 'Sunk', meaning: 'Wrong, after a long time on it' },
   { quality: 'incorrect', label: 'Incorrect', meaning: 'Wrong' },
@@ -309,8 +309,9 @@ function yourAnswer(question: QuestionWithOptions, answer: AttemptAnswerRow | nu
   if (question.type === 'mcq' || question.type === 'msq') {
     const letters = question.options.filter((o) => chosen.has(o.id)).map((o) => o.label)
     if (letters.length === 0) return <span className="text-ink-faint">—</span>
-    const right = answer?.is_correct
-    return <span className={right ? 'text-correct' : 'text-incorrect'}>{letters.join(', ')}</span>
+    // Some of an MSQ's correct options and no wrong one earned part of the marks: neither right nor wrong.
+    const tone = answer?.is_correct ? 'text-correct' : Number(answer?.marks_awarded ?? 0) > 0 ? 'text-ink' : 'text-incorrect'
+    return <span className={tone}>{letters.join(', ')}</span>
   }
   const value = responseValue(answer?.response)
   if (!value) return <span className="text-ink-faint">—</span>

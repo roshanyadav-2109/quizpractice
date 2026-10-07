@@ -202,7 +202,7 @@ export function summarise(questions: QuestionAnalysis[]): AttemptSummary {
 
 export const QUALITY_LABELS: Record<AttemptQuality, string> = {
   perfect: 'Correct, good pace',
-  partial: 'Partly correct — some tests passed',
+  partial: 'Partly correct — part of the answer',
   slow_correct: 'Correct, but slow',
   rushed: 'Wrong — answered too fast',
   sunk: 'Wrong — after a long time',
@@ -219,6 +219,7 @@ export function toAnalysisInput(
     is_correct: boolean | null
     time_spent_seconds: number | null
     response: unknown
+    marks_awarded?: number | string | null
   } | null,
   peer?: { avg_time_seconds: number | null; correct_percentage: number | null },
 ): QuestionAnalysisInput {
@@ -236,7 +237,10 @@ export function toAnalysisInput(
     marks: Number(question.marks),
     isCorrect: answer?.is_correct ?? null,
     answered,
-    partial: !!code && code.total > 0 && code.passed > 0 && code.passed < code.total,
+    // A program that passed some tests, or an MSQ with some of its correct options and no wrong one (marks between 0 and full).
+    partial:
+      (!!code && code.total > 0 && code.passed > 0 && code.passed < code.total) ||
+      (question.type === 'msq' && answer?.is_correct === false && Number(answer?.marks_awarded ?? 0) > 0),
     autoMarked: autoMarkable && answer?.is_correct !== null && answer?.is_correct !== undefined,
     timeSpentSeconds: answer?.time_spent_seconds ?? null,
     peerAverageSeconds: peer?.avg_time_seconds ?? null,

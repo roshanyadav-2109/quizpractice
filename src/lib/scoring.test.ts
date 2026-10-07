@@ -57,17 +57,38 @@ test('msq: exact set match earns full marks regardless of order', () => {
   assert.equal(gradeQuestion(question, { option_ids: ['b', 'a'] }).isCorrect, true)
 })
 
-test('msq: a partial selection is not credited', () => {
-  const question = mcq({
+// Three correct options (a, b, c) and one wrong (d), worth 2 marks, with a negative mark that MSQ never applies.
+const msq = () =>
+  mcq({
     type: 'msq',
-    options: [
-      { id: 'a', question_id: 'q1', label: 'A', content: [], is_correct: true, sort_order: 0 },
-      { id: 'b', question_id: 'q1', label: 'B', content: [], is_correct: true, sort_order: 1 },
-    ],
+    negative_marks: 1,
+    options: ['a', 'b', 'c', 'd'].map((id, index) => ({
+      id, question_id: 'q1', label: id.toUpperCase(), content: [], is_correct: id !== 'd', sort_order: index,
+    })),
   })
-  const result = gradeQuestion(question, { option_ids: ['a'] })
+
+test('msq: every correct option and nothing else earns full marks', () => {
+  const result = gradeQuestion(msq(), { option_ids: ['c', 'a', 'b'] })
+  assert.equal(result.isCorrect, true)
+  assert.equal(result.marksAwarded, 2)
+  assert.ok(!result.partial)
+})
+
+test('msq: some of the correct options and no wrong one earns that share of the marks', () => {
+  const result = gradeQuestion(msq(), { option_ids: ['a', 'b'] })
   assert.equal(result.isCorrect, false)
-  assert.equal(result.marksAwarded, 0)
+  assert.equal(result.partial, true)
+  assert.equal(result.marksAwarded, 1.33)
+  assert.equal(gradeQuestion(msq(), { option_ids: ['c'] }).marksAwarded, 0.67)
+})
+
+test('msq: a wrong option, even beside right ones, earns zero and never negative', () => {
+  for (const option_ids of [['a', 'b', 'd'], ['a', 'b', 'c', 'd'], ['d'], []]) {
+    const result = gradeQuestion(msq(), { option_ids })
+    assert.equal(result.isCorrect, false)
+    assert.equal(result.marksAwarded, 0)
+    assert.ok(!result.partial)
+  }
 })
 
 test('numerical: within tolerance is correct', () => {
