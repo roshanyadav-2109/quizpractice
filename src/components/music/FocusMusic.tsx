@@ -476,9 +476,9 @@ export function FocusMusic({ hint = false }: { hint?: boolean }) {
               style={{ left: hinting.caret }}
               className="absolute -top-1 h-2.5 w-2.5 rotate-45 rounded-[2px] bg-ink"
             />
-            <p className="text-ui text-surface">Study music</p>
+            <p className="text-ui text-surface">Got a song for this?</p>
             <p className="mt-0.5 text-meta text-surface/65">
-              Play a song while you work through the paper. It stays off until you press play.
+              Pick your track and let the questions roll. Nothing plays until you say so.
             </p>
           </div>
         ) : null}
