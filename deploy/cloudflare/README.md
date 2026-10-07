@@ -1,7 +1,18 @@
 # Cloudflare page cache for Quiz Space
 
-**Status: built and tested on a laptop; nothing is applied to Cloudflare or to the server.** Everything here is files, scripts and
-tests. Your Cloudflare account was never contacted while this was made (the tools were run against a pretend API).
+**Status (2026-10-08): LIVE, stage 2.** The Caddy policy is on the server, instant updates are on (the app clears Cloudflare itself after every public
+change; a deploy does too), and Cloudflare holds the 4 cache rules of stage 2. Everything was checked on the live site (cache behaviour for every kind of
+address, real browsers, two separate visitors, instant updates for three kinds of change). Roll back one step with
+`npx tsx scripts/cloudflare/apply.mts --stage=1 --apply`, or remove everything with `--remove --apply`.
+
+Known behaviour, observed live (nothing here is a fault, but know it):
+- Cloudflare keeps copies **per location**, so the first visitor in each city gets the server's answer and later ones in that city get the copy.
+- Once the link-click data of an address is kept, a *plain* request to that exact `?_rsc=<hash>` address is handed that data by Cloudflare instead of the
+  Caddy redirect (the request never reaches Caddy). It cannot replace what is kept (tested attacker-first on four fresh addresses), but a crawler that asks for
+  such an address when it is warm sees data instead of being redirected to the clean page. Rare, and those addresses are not the real pages.
+- The app copies' memory grew from about 300 to about 610 MB over the first hours of heavy testing; watch it (act above 2 GB).
+- The old Cloudflare purge token on the server is the broad `CLOUDFLARE_API_TOKEN`; swap it for a purge-only token and revoke the broad one.
+- The one Cloudflare rate-limit rule was raised from 400 to 1000 requests per 10 s (a flood guard, not the scraper defence).
 
 Cloudflare already sits in front of the site (proxy, rate limit, bot filter, origin lock, fail2ban bans) but keeps **no page**
 today: every page request, public or not, reaches the VPS. This adds a careful page cache.
