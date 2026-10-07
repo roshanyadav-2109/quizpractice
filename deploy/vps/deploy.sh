@@ -33,6 +33,14 @@ echo "deploying $SHA: $(git log -1 --format=%s)"
 ssh_ "[ -f /srv/quizspace/releases/$SHA/.built ]" 2>/dev/null && BUILT=1 || BUILT=0
 if [ "$BUILT" = 0 ]; then
   git archive --format=tar HEAD | ssh_ "set -e; REL=/srv/quizspace/releases/$SHA; rm -rf \$REL; mkdir -p \$REL; tar -x -C \$REL; ln -sf /srv/quizspace/shared/.env.local \$REL/.env.local; chown -R quiz:quiz \$REL"
+  # The song catalogue for the study-music search (src/lib/music/catalogue.json) is built by a script and kept out of git. A copy
+  # on this machine is sent to the server (and kept in shared/ for deploys from other machines); a release without any copy gets an
+  # empty one, so the build never fails for want of it and the search simply finds nothing until a catalogue is sent.
+  CAT=src/lib/music/catalogue.json
+  if [ -f "$CAT" ]; then
+    ssh_ "cat > /srv/quizspace/shared/catalogue.json.new && mv /srv/quizspace/shared/catalogue.json.new /srv/quizspace/shared/catalogue.json && chown quiz:quiz /srv/quizspace/shared/catalogue.json" < "$CAT"
+  fi
+  ssh_ "REL=/srv/quizspace/releases/$SHA; if [ -f /srv/quizspace/shared/catalogue.json ]; then cp /srv/quizspace/shared/catalogue.json \$REL/src/lib/music/catalogue.json; else echo '{\"builtAt\":\"\",\"count\":0,\"tags\":{},\"tracks\":[]}' > \$REL/src/lib/music/catalogue.json; fi; chown quiz:quiz \$REL/src/lib/music/catalogue.json"
   ssh_ "systemd-run --wait --collect --pipe --unit=quizspace-build-$SHA -p User=quiz -p MemoryMax=3G -p CPUQuota=100% -p Nice=19 -p WorkingDirectory=/srv/quizspace/releases/$SHA -p Environment=HOME=/srv/quizspace -p Environment=NODE_OPTIONS=--max-old-space-size=2560 /bin/bash -c 'npm ci --no-audit --no-fund --loglevel=error && npm run build && touch .built'"
 fi
 
