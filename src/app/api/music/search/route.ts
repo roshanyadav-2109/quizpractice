@@ -10,6 +10,6 @@ const index = makeIndex(catalogue.tracks as Track[])
 
 export function GET(request: NextRequest) {
   const q = (request.nextUrl.searchParams.get('q') ?? '').slice(0, 80)
-  const results = q.trim() ? index.search(q, 12) : index.popular(10)
+  const results = q.trim() ? index.searchSmart(q, 30).hits : index.popular(10)
   return NextResponse.json({ results, searched: Boolean(q.trim()) }, { headers: { 'Cache-Control': 'public, max-age=300' } })
 }

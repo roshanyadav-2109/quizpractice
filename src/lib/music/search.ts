@@ -44,44 +44,119 @@ export function normalise(text: string): string {
 
 const hit = (track: Track): Hit => ({ id: track.i, title: track.t, channel: track.a, seconds: track.d, published: track.p })
 
-export function makeIndex(tracks: readonly Track[], year = new Date().getFullYear()) {
-  const rows = tracks.map((track) => ({
+/** How many single-letter edits (insert, delete, change, swap two neighbours) turn `a` into `b`; `max + 1` when it is more than `max`. */
+export function editDistance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1
+  const rows: number[][] = []
+  for (let i = 0; i <= a.length; i++) {
+    rows.push(new Array<number>(b.length + 1).fill(0))
+    rows[i][0] = i
+  }
+  for (let j = 0; j <= b.length; j++) rows[0][j] = j
+  for (let i = 1; i <= a.length; i++) {
+    let best = max + 1
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      let d = Math.min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + cost)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d = Math.min(d, rows[i - 2][j - 2] + 1)
+      rows[i][j] = d
+      if (d < best) best = d
+    }
+    if (best > max) return max + 1
+  }
+  return Math.min(rows[a.length][b.length], max + 1)
+}
+
+export function makeIndex(initial: readonly Track[], year = new Date().getFullYear()) {
+  const build = (track: Track) => ({
     track,
     title: normalise(track.t),
     channel: normalise(`${track.a} ${track.g}`),
     more: normalise(track.x),
     weight: Math.log10(track.v + 10),
     fresh: track.p >= `${year}-01-01` ? 1.5 : track.p >= `${year - 1}-01-01` ? 0.6 : 0,
-  }))
+  })
+  const rows = initial.map(build)
+  const known = new Set(initial.map((track) => track.i))
+  let vocabulary: Map<string, number> | null = null
+
+  /** Every word in a title or channel name, with how often it occurs: what a misspelt word is compared with. */
+  const words = () => {
+    if (!vocabulary) {
+      vocabulary = new Map()
+      for (const row of rows) for (const word of `${row.title} ${row.channel} ${row.more}`.split(' ')) if (word.length >= 3) vocabulary.set(word, (vocabulary.get(word) ?? 0) + 1)
+    }
+    return vocabulary
+  }
+
+  /** The query with each unknown word replaced by its closest known word, or null when nothing needed or could be changed. */
+  const correct = (query: string): string | null => {
+    const typed = normalise(query).split(' ').filter(Boolean)
+    if (typed.length === 0 || typed.length > 8) return null
+    const vocab = words()
+    let changed = false
+    const fixed = typed.map((word) => {
+      if (word.length < 4 || vocab.has(word)) return word
+      const allowed = word.length >= 8 ? 2 : 1
+      let best = word
+      let bestDistance = allowed + 1
+      let bestCount = 0
+      for (const [candidate, count] of vocab) {
+        const distance = editDistance(word, candidate, allowed)
+        if (distance <= allowed && (distance < bestDistance || (distance === bestDistance && count > bestCount))) {
+          best = candidate
+          bestDistance = distance
+          bestCount = count
+        }
+      }
+      if (best !== word) changed = true
+      return best
+    })
+    return changed ? fixed.join(' ') : null
+  }
+
+  const search = (query: string, limit = 12): Hit[] => {
+    const wanted = normalise(query).split(' ').filter(Boolean)
+    if (wanted.length === 0 || wanted.length > 8) return []
+    const phrase = wanted.join(' ')
+    const scored: { track: Track; score: number }[] = []
+    for (const row of rows) {
+      let score = 0
+      let all = true
+      for (const word of wanted) {
+        if (row.title.includes(word)) score += 3
+        else if (row.channel.includes(word)) score += 2.2
+        else if (row.more.includes(word)) score += 0.8
+        else {
+          all = false
+          break
+        }
+      }
+      if (!all) continue
+      if (row.title.includes(phrase)) score += 2
+      if (row.channel.includes(phrase)) score += 1.5
+      scored.push({ track: row.track, score: score + row.weight * 0.45 + row.fresh })
+    }
+    return scored
+      .sort((a, b) => b.score - a.score)
+      .slice(0, limit)
+      .map((entry) => hit(entry.track))
+  }
 
   return {
     /** The best matches for what a student typed: every word has to be found, in the title, the channel or the description. */
-    search(query: string, limit = 12): Hit[] {
-      const words = normalise(query).split(' ').filter(Boolean)
-      if (words.length === 0 || words.length > 8) return []
-      const phrase = words.join(' ')
-      const scored: { track: Track; score: number }[] = []
-      for (const row of rows) {
-        let score = 0
-        let all = true
-        for (const word of words) {
-          if (row.title.includes(word)) score += 3
-          else if (row.channel.includes(word)) score += 2.2
-          else if (row.more.includes(word)) score += 0.8
-          else {
-            all = false
-            break
-          }
-        }
-        if (!all) continue
-        if (row.title.includes(phrase)) score += 2
-        if (row.channel.includes(phrase)) score += 1.5
-        scored.push({ track: row.track, score: score + row.weight * 0.45 + row.fresh })
+    search,
+
+    /** As `search`, but when it finds little, tries the query with its misspelt words put right ("karan ajula" finds Karan Aujla). */
+    searchSmart(query: string, limit = 12): { hits: Hit[]; corrected: string | null } {
+      const direct = search(query, limit)
+      // A word nobody has typed correctly is a misspelling even when its neighbours alone match plenty ("arijt singh").
+      const better = correct(query)
+      if (better) {
+        const again = search(better, limit)
+        if (again.length > 0 && (direct.length < 3 || again.length >= Math.min(3, direct.length))) return { hits: again, corrected: better }
       }
-      return scored
-        .sort((a, b) => b.score - a.score)
-        .slice(0, limit)
-        .map((entry) => hit(entry.track))
+      return { hits: direct, corrected: null }
     },
 
     /** What is popular this year: the most viewed songs published since 1 January. */
@@ -91,6 +166,19 @@ export function makeIndex(tracks: readonly Track[], year = new Date().getFullYea
         .sort((a, b) => b.track.v - a.track.v)
         .slice(0, limit)
         .map((row) => hit(row.track))
+    },
+
+    /** Teaches the index songs found later (from a live search); ones it already has are ignored. */
+    add(found: readonly Track[]): number {
+      let added = 0
+      for (const track of found) {
+        if (known.has(track.i)) continue
+        known.add(track.i)
+        rows.push(build(track))
+        added++
+      }
+      if (added) vocabulary = null
+      return added
     },
   }
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { makeIndex, normalise, type Track } from './search'
+import { editDistance, makeIndex, normalise, type Track } from './search'
 
 const song = (i: string, t: string, a: string, p: string, v: number, g = a, x = ''): Track => ({ i, t, a, g, p, d: 200, v, x })
 const tracks = [
@@ -44,4 +44,28 @@ test('nonsense, empty and over-long searches return nothing, and the limit holds
 
 test('popular this year leaves out last year and lo-fi, most viewed first', () => {
   assert.deepEqual(index.popular(10).map((h) => h.id), ['aaaaaaaaaa4', 'aaaaaaaaaa1', 'aaaaaaaaaa5'])
+})
+
+test('a misspelt artist or song is put right when the plain search finds little', () => {
+  assert.deepEqual(index.searchSmart('karan ajula'), { hits: index.search('karan aujla'), corrected: 'karan aujla' })
+  assert.equal(index.searchSmart('arijt singh').corrected, 'arijit singh')
+  assert.equal(index.searchSmart('kesaria').corrected, 'kesariya')
+  assert.equal(index.searchSmart('karan aujla').corrected, null)
+  assert.deepEqual(index.searchSmart('qqqqzzzz'), { hits: [], corrected: null })
+})
+
+test('edit distance counts a swap of two neighbours as one edit', () => {
+  assert.equal(editDistance('ajula', 'aujla', 2), 1)
+  assert.equal(editDistance('arjit', 'arijit', 2), 1)
+  assert.equal(editDistance('abc', 'xyz', 1), 2)
+  assert.equal(editDistance('same', 'same', 2), 0)
+})
+
+test('songs found later can be added, once', () => {
+  const grown = makeIndex(tracks, 2026)
+  assert.equal(grown.search('new song').length, 0)
+  const found = [song('bbbbbbbbbb1', 'Brand New Song', 'Someone', '2026-06-01', 1000)]
+  assert.equal(grown.add(found), 1)
+  assert.equal(grown.add(found), 0)
+  assert.deepEqual(grown.search('new song').map((h) => h.id), ['bbbbbbbbbb1'])
 })
