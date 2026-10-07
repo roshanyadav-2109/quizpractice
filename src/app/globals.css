@@ -591,3 +591,9 @@ mark {
     animation: none;
   }
 }
+
+/* Everything in the study-music panel, form fields and buttons included, is set in the site font. */
+.qs-music,
+.qs-music * {
+  font-family: var(--font-lexend), ui-sans-serif, system-ui, sans-serif;
+}
