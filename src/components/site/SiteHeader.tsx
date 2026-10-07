@@ -32,7 +32,8 @@ import { SITE } from '@/lib/seo/site'
 export async function SiteHeader() {
   const [tree, counts, examTypes, index, qualifierIds] = isSupabaseConfigured
     ? await Promise.all([
-        getBrowseTree(),
+        // Shared courses too: Management's menu lists the Data Science foundation courses it takes.
+        getBrowseTree({ shared: true }),
         getCatalogueCounts(),
         getExamTypes(),
         getPaperIndex(),
@@ -130,7 +131,7 @@ function examMenu(examTypes: ExamType[], index: PaperIndexRow[], tree: ProgramWi
   const programOf = new Map<string, ProgramWithLevels>()
   for (const program of tree) {
     for (const level of program.levels) {
-      for (const subject of level.subjects) programOf.set(subject.id, program)
+      for (const subject of level.subjects) if (!subject.shared) programOf.set(subject.id, program)
     }
   }
 

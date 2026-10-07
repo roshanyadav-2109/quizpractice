@@ -141,11 +141,16 @@ export default async function ExamHub({ params }: { params: Params }) {
             { name: 'Home', path: '/' },
             { name: `${examType.name} PYQ`, path },
           ],
-          items: programs.flatMap((program) =>
-            program.levels.flatMap((level) =>
-              level.subjects.map(({ node, exam }) => ({ name: `${shortName(node.subject)} ${examType.name} PYQ`, path: exam.path })),
-            ),
-          ),
+          // A course shared by two branches is listed under both; the structured data names it once.
+          items: [
+            ...new Map(
+              programs.flatMap((program) =>
+                program.levels.flatMap((level) =>
+                  level.subjects.map(({ node, exam }) => [exam.path, { name: `${shortName(node.subject)} ${examType.name} PYQ`, path: exam.path }] as const),
+                ),
+              ),
+            ).values(),
+          ],
           modified: updated,
         })}
       />

@@ -88,12 +88,13 @@ function key(subject: string, exam: string, paper: string): string {
 const dateOf = (paper: { session_date: string | null; term?: string | null }) => paper.session_date ?? termOnlyDate(paper.term)
 
 export const getSeoCatalogue = cache(async (): Promise<SeoCatalogue> => {
-  const [tree, examTypes, listings] = await Promise.all([getBrowseTree(), getExamTypes(), getPapers()])
+  const [tree, examTypes, listings] = await Promise.all([getBrowseTree({ shared: true }), getExamTypes(), getPapers()])
 
+  // Where a subject lives: its own level, never a level that only lists it as a shared course.
   const place = new Map<string, { subject: Subject; level: Level; program: Program }>()
   for (const program of tree) {
     for (const level of program.levels) {
-      for (const subject of level.subjects) place.set(subject.id, { subject, level, program })
+      for (const subject of level.subjects) if (!subject.shared) place.set(subject.id, { subject, level, program })
     }
   }
 

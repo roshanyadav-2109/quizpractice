@@ -55,7 +55,15 @@ export interface SubjectWithStats extends Subject {
 }
 
 export interface LevelWithSubjects extends Level {
-  subjects: SubjectWithStats[]
+  /** Its own subjects, and with `shared` the courses it shares with another branch (`shared: true`). */
+  subjects: (SubjectWithStats & { shared?: boolean })[]
+}
+
+/** A subject listed at a further level, of its own branch or another (migration 0056). */
+interface SubjectListing {
+  subject_id: string
+  level_id: string
+  sort_order: number
 }
 
 export interface ProgramWithLevels extends Program {
@@ -72,10 +80,11 @@ export interface ProgramWithLevels extends Program {
  */
 const loadTaxonomy = memoise(
   shared('taxonomy', [TAG.taxonomy], async () => {
-  const [programsResult, levelsResult, subjectsResult] = await Promise.all([
+  const [programsResult, levelsResult, subjectsResult, listingsResult] = await Promise.all([
     publicClient.from('programs').select('*').eq('is_active', true).returns<Program[]>(),
     publicClient.from('levels').select('*').eq('is_active', true).returns<Level[]>(),
     publicClient.from('subjects').select('*').eq('is_active', true).returns<Subject[]>(),
+    publicClient.from('subject_levels').select('subject_id, level_id, sort_order').returns<SubjectListing[]>(),
   ])
 
   for (const [name, result] of [
@@ -86,10 +95,14 @@ const loadTaxonomy = memoise(
     if (result.error) throw new Error(`taxonomy: ${name} failed — ${result.error.message}`)
   }
 
+  // The shared-course listings are extra: if they cannot be read, every subject still shows at its own level.
+  if (listingsResult.error) console.error(`taxonomy: subject_levels failed — ${listingsResult.error.message}`)
+
   return {
     programs: programsResult.data ?? [],
     levels: levelsResult.data ?? [],
     subjects: subjectsResult.data ?? [],
+    listings: listingsResult.data ?? [],
   }
 }),
   60_000,
@@ -104,7 +117,7 @@ const loadTaxonomy = memoise(
  * surface that actually prints a count.
  */
 export async function getBrowseTree(
-  { withStats = false }: { withStats?: boolean } = {},
+  { withStats = false, shared = false }: { withStats?: boolean; shared?: boolean } = {},
 ): Promise<ProgramWithLevels[]> {
   // A session client only for the stats: without them this reads nothing
   // personal, and asking for cookies would make every page that shows the
@@ -135,7 +148,7 @@ export async function getBrowseTree(
     }
   }
 
-  const { programs, levels, subjects } = taxonomy
+  const { programs, levels, subjects, listings } = taxonomy
   const programStats = new Map((programStatsResult.data ?? []).map((s) => [s.program_id, s]))
   const subjectStats = new Map((subjectStatsResult.data ?? []).map((s) => [s.subject_id, s]))
 
@@ -153,8 +166,18 @@ export async function getBrowseTree(
         .sort(bySort)
         .map((level) => ({
           ...level,
-          subjects: subjects
-            .filter((subject) => subject.level_id === level.id)
+          subjects: [
+            ...subjects.filter((subject) => subject.level_id === level.id),
+            // A course this level shares with another branch's (see subject_levels), on public browse surfaces.
+            ...(shared
+              ? listings
+                  .filter((listing) => listing.level_id === level.id)
+                  .flatMap((listing) => {
+                    const subject = subjects.find((row) => row.id === listing.subject_id && row.level_id !== level.id)
+                    return subject ? [{ ...subject, sort_order: listing.sort_order, shared: true }] : []
+                  })
+              : []),
+          ]
             .sort(bySort)
             .map((subject) => ({
               ...subject,

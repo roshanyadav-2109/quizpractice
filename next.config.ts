@@ -74,6 +74,18 @@ const nextConfig: NextConfig = {
       // paper's page instead of a 404. Temporary, so nothing caches it for
       // good in case a download ever comes back.
       { source: '/print/:setId', destination: '/paper/:setId', permanent: false },
+      // Copies of a shared course, merged into the course itself (migration 0056): their pages live there now.
+      ...[
+        ['ast-english-1', 'es-english-1'],
+        ['ast-estc', 'estc'],
+        ['ast-math-1', 'es-math-1'],
+        ['ast-c-programming', 'es-c-programming'],
+        ['mds-english-1', 'english-1'],
+        ['es-python', 'python'],
+      ].flatMap(([from, to]) => [
+        { source: `/pyq/${from}`, destination: `/pyq/${to}`, permanent: true },
+        { source: `/pyq/${from}/:path*`, destination: `/pyq/${to}/:path*`, permanent: true },
+      ]),
     ]
   },
 }
