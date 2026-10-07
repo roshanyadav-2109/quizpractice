@@ -74,7 +74,7 @@ const BUFFERING = 3
 const NOT_ALLOWED = new Set([101, 150])
 
 /** One tap to a search: the artists students ask for most. */
-const QUICK = ['Karan Aujla', 'Diljit Dosanjh', 'AP Dhillon', 'Arijit Singh', 'Neha Kakkar', 'Jubin Nautiyal', 'Punjabi', 'Lo-fi']
+const QUICK = ['Karan Aujla', 'Diljit Dosanjh', 'AP Dhillon', 'Talwiinder', 'Arijit Singh', 'Neha Kakkar', 'Jubin Nautiyal', 'Punjabi', 'Lo-fi']
 
 let apiLoading: Promise<YTNamespace> | null = null
 function loadApi(): Promise<YTNamespace> {
