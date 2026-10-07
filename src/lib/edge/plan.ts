@@ -65,6 +65,18 @@ export function planCacheRules(existing: readonly LiveRule[], desired: readonly 
   return { rules: [...sanitised, ...desired], keptOthers, removed, added: [...desired], problems }
 }
 
+/** JSON with the keys in a fixed order: Cloudflare hands settings back in its own key order, which is not a difference. */
+export function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value as Record<string, unknown>)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${canonical((value as Record<string, unknown>)[key])}`)
+      .join(',')}}`
+  }
+  return JSON.stringify(value)
+}
+
 /** Two expressions are the same if they differ only in spacing (Cloudflare may tidy them). */
 export const sameExpression = (a: string, b: string) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim()
 
@@ -77,7 +89,7 @@ export function differences(sent: readonly CloudflareRule[], now: readonly LiveR
     const live = ours[at]
     if (!live) return
     if (!sameExpression(rule.expression, live.expression)) out.push(`${rule.ref}: expression differs\n   sent: ${rule.expression}\n   held: ${live.expression}`)
-    if (JSON.stringify(rule.action_parameters) !== JSON.stringify(live.action_parameters)) out.push(`${rule.ref}: settings differ\n   sent: ${JSON.stringify(rule.action_parameters)}\n   held: ${JSON.stringify(live.action_parameters)}`)
+    if (canonical(rule.action_parameters) !== canonical(live.action_parameters)) out.push(`${rule.ref}: settings differ\n   sent: ${JSON.stringify(rule.action_parameters)}\n   held: ${JSON.stringify(live.action_parameters)}`)
     if (live.enabled === false) out.push(`${rule.ref} is switched off`)
   })
   return out

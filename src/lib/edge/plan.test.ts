@@ -57,6 +57,15 @@ test('what Cloudflare holds afterwards is compared with what was sent', () => {
   assert.equal(sameExpression('(a   and b)', '(a and b)'), true)
 })
 
+test('settings handed back with the keys in another order are not a difference', () => {
+  const reordered = ours.map((rule, at) => ({
+    ...mine(rule, `id${at}`),
+    action_parameters: Object.fromEntries(Object.entries(rule.action_parameters as Record<string, unknown>).reverse()),
+  }))
+  assert.deepEqual(differences(ours, reordered), [])
+  assert.match(differences(ours, reordered.map((r) => ({ ...r, action_parameters: { cache: false } }))).join('\n'), /settings differ/)
+})
+
 test('purge requests are checked before they are sent', () => {
   assert.deepEqual(purgeBody({ everything: true }), { purge_everything: true })
   assert.deepEqual(purgeBody({ prefixes: ['/exam/', `https://${HOST}/pyq/java`, 'pyq/x'] }), { prefixes: [`${HOST}/exam/`, `${HOST}/pyq/java`, `${HOST}/pyq/x`] })
