@@ -153,7 +153,10 @@ function clockText(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
 }
 
-export function FocusMusic() {
+const HINT_KEY = 'qs-music-hint'
+
+/** `hint`: show the one-time note under the button (the practice screen, not a timed exam). */
+export function FocusMusic({ hint = false }: { hint?: boolean }) {
   const panelId = useId()
   const host = useRef<HTMLDivElement>(null)
   const player = useRef<YTPlayer | null>(null)
@@ -174,6 +177,8 @@ export function FocusMusic() {
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<Hit[]>([])
   const [searched, setSearched] = useState(false)
+  const [hinting, setHinting] = useState<{ top: number; left: number; width: number; caret: number } | null>(null)
+  const button = useRef<HTMLButtonElement>(null)
   const [clock, setClock] = useState({ at: 0, total: 0 })
   // While the thumb is being dragged the bar follows the finger, not the song.
   const [scrub, setScrub] = useState<number | null>(null)
@@ -198,6 +203,49 @@ export function FocusMusic() {
     const timer = window.setInterval(read, 500)
     return () => window.clearInterval(timer)
   }, [state, now?.videoId])
+
+  // A short note under the button, once per device: it appears a couple of seconds after the practice screen opens and goes
+  // on any press, on Escape, when the panel is opened, or by itself.
+  useEffect(() => {
+    if (!hint) return
+    try {
+      if (localStorage.getItem(HINT_KEY) === '1') return
+    } catch {
+      return
+    }
+    const show = window.setTimeout(() => {
+      // Not on top of another announcement: it waits for the next visit.
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
+      try {
+        localStorage.setItem(HINT_KEY, '1')
+      } catch {
+        // Blocked storage: it may show again next time, which is acceptable.
+      }
+      const rect = button.current?.getBoundingClientRect()
+      if (!rect) return
+      // Under the button, kept inside the screen, with its pointer on the icon.
+      const width = Math.min(240, window.innerWidth - 24)
+      const left = Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12))
+      setHinting({ top: rect.bottom + 10, left, width, caret: Math.max(14, Math.min(width - 24, rect.left + rect.width / 2 - left - 5)) })
+    }, 2500)
+    return () => window.clearTimeout(show)
+  }, [hint])
+
+  useEffect(() => {
+    if (!hinting) return
+    const hide = () => setHinting(null)
+    const away = window.setTimeout(hide, 9000)
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') hide()
+    }
+    document.addEventListener('pointerdown', hide)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      window.clearTimeout(away)
+      document.removeEventListener('pointerdown', hide)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [hinting])
 
   // Leaving the screen ends the music.
   useEffect(
@@ -402,19 +450,39 @@ export function FocusMusic() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
-        aria-controls={panelId}
-        title="Study music"
-        className={`relative flex h-10 shrink-0 items-center justify-center gap-2 rounded-control px-2.5 text-ui text-ink transition-colors hover:bg-surface-2 sm:px-3 ${open ? 'bg-surface-2' : ''}`}
-      >
-        <MusicNotes size={20} aria-hidden="true" />
-        <span className="hidden lg:inline">Music</span>
-        {state === 'playing' ? <span aria-hidden="true" className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-correct" /> : null}
-        <span className="sr-only">{state === 'playing' ? 'Music is playing. Open its controls.' : 'Open the study music controls.'}</span>
-      </button>
+      <div className="relative shrink-0">
+        <button
+          ref={button}
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          aria-controls={panelId}
+          title="Study music"
+          className={`relative flex h-10 items-center justify-center gap-2 rounded-control px-2.5 text-ui text-ink transition-colors hover:bg-surface-2 sm:px-3 ${open ? 'bg-surface-2' : ''}`}
+        >
+          <MusicNotes size={20} aria-hidden="true" />
+          <span className="hidden lg:inline">Music</span>
+          {state === 'playing' ? <span aria-hidden="true" className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-correct" /> : null}
+          <span className="sr-only">{state === 'playing' ? 'Music is playing. Open its controls.' : 'Open the study music controls.'}</span>
+        </button>
+        {hinting && !open ? (
+          <div
+            role="status"
+            style={{ top: hinting.top, left: hinting.left, width: hinting.width }}
+            className="qs-hint pointer-events-none fixed z-50 rounded-control bg-ink px-3.5 py-3 text-left"
+          >
+            <span
+              aria-hidden="true"
+              style={{ left: hinting.caret }}
+              className="absolute -top-1 h-2.5 w-2.5 rotate-45 rounded-[2px] bg-ink"
+            />
+            <p className="text-ui text-surface">Study music</p>
+            <p className="mt-0.5 text-meta text-surface/65">
+              Play a song while you work through the paper. It stays off until you press play.
+            </p>
+          </div>
+        ) : null}
+      </div>
 
       {/* YouTube's player. Out of sight unless SHOW_PLAYER is on (src/lib/music/config.ts). */}
       <div

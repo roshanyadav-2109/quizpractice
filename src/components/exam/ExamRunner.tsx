@@ -671,7 +671,7 @@ export function ExamRunner(props: ExamRunnerProps) {
         {review || attempt ? null : <ModeSwitch setId={setId} mode={mode} isSignedIn={isSignedIn} className="hidden md:flex" />}
 
         {/* Optional study music: closed and silent until the student opens it. */}
-        <FocusMusic />
+        <FocusMusic hint={learning} />
 
         {learning ? (
           <span className={`rounded-control bg-surface-2 px-3 py-2 text-meta text-ink-muted ${attempt ? '' : 'md:hidden'}`}>
