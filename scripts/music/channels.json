@@ -2,7 +2,7 @@
  {
   "tag": "Karan Aujla",
   "channel": "UC3XBkDeCVXCoCofFgfUZXGw",
-  "pages": 3
+  "pages": 6
  },
  {
   "tag": "Diljit Dosanjh",
@@ -12,7 +12,7 @@
  {
   "tag": "AP Dhillon",
   "channel": "UCsaXTlOmt0o9aGeC_n_r8VQ",
-  "pages": 3
+  "pages": 5
  },
  {
   "tag": "Sidhu Moose Wala",
@@ -57,37 +57,37 @@
  {
   "tag": "T-Series",
   "channel": "UCq-Fj5jknLsUf-MWSy4_brA",
-  "pages": 14
+  "pages": 40
  },
  {
   "tag": "Sony Music India",
   "channel": "UC56gTxNs4f9xZ7Pa2i5xNzg",
-  "pages": 12
+  "pages": 30
  },
  {
   "tag": "Zee Music Company",
   "channel": "UCFFbwnve3yF62-tVXkTyHqg",
-  "pages": 12
+  "pages": 30
  },
  {
   "tag": "Tips Official",
   "channel": "UCJrDMFOdv1I2k8n9oK_V21w",
-  "pages": 12
+  "pages": 30
  },
  {
   "tag": "Speed Records",
   "channel": "UCOsyDsO5tIt-VZ1iwjdQmew",
-  "pages": 12
+  "pages": 30
  },
  {
   "tag": "Tips Punjabi",
   "channel": "UCF8Ar7alYrtOI5SF6b7T0xA",
-  "pages": 8
+  "pages": 20
  },
  {
   "tag": "Saregama Punjabi",
   "channel": "UCSdWkYk9pk3DHTXbof_R7XQ",
-  "pages": 6
+  "pages": 20
  },
  {
   "tag": "Lo-fi",
@@ -419,47 +419,47 @@
  {
   "tag": "Universal Music India",
   "channel": "UCOQZiBbxmbPo3euu6ECwFUA",
-  "pages": 8
+  "pages": 20
  },
  {
   "tag": "Warner Music India",
   "channel": "UC507uEmHkM4ZRoEYswIqMFQ",
-  "pages": 8
+  "pages": 20
  },
  {
   "tag": "YRF",
   "channel": "UCbTLwN10NoCU4WDzLf1JMOA",
-  "pages": 8
+  "pages": 20
  },
  {
   "tag": "Saregama Music",
   "channel": "UC_A7K2dXFsTMAciGmnNxy-Q",
-  "pages": 8
+  "pages": 30
  },
  {
   "tag": "Lahari Music",
   "channel": "UCnSqxrSfo1sK4WZ7nBpYW1Q",
-  "pages": 8
+  "pages": 20
  },
  {
   "tag": "DM - Desi Melodies",
   "channel": "UC783dnzJqf2ghHp_pFLYbGA",
-  "pages": 8
+  "pages": 20
  },
  {
   "tag": "Hitz Music",
   "channel": "UCSRpjCcSJlh714MfGptdfog",
-  "pages": 8
+  "pages": 20
  },
  {
   "tag": "Goldmines Bollywood",
   "channel": "UCOF23vGxkbhN4wl7ROrgXsA",
-  "pages": 8
+  "pages": 20
  },
  {
   "tag": "Muzik247",
   "channel": "UChRi1dpwnsZcIo1LSwzY0Iw",
-  "pages": 8
+  "pages": 15
  },
  {
   "tag": "Sony Music South",
@@ -494,7 +494,7 @@
  {
   "tag": "Shemaroo Filmi Gaane",
   "channel": "UCP6uH_XlsxrXwZQ4DlqbqPg",
-  "pages": 8
+  "pages": 15
  },
  {
   "tag": "Rajshri",
@@ -514,7 +514,7 @@
  {
   "tag": "Jass Records Worldwide",
   "channel": "UCeaXKTgHy829-hSYLQ_m7lQ",
-  "pages": 8
+  "pages": 15
  },
  {
   "tag": "Shubh",
@@ -525,5 +525,450 @@
   "tag": "Talwiinder",
   "channel": "UCHUAPEHzyyXrZU3WAHYh9MA",
   "pages": 2
+ },
+ {
+  "tag": "Shashwat Sachdev",
+  "channel": "UClaAZKlH9mP_IB_hinsI4xw",
+  "pages": 8
+ },
+ {
+  "tag": "Dhruv",
+  "channel": "UCGqoKUzBhSu87BOtqWapGFQ",
+  "pages": 8
+ },
+ {
+  "tag": "Mitraz",
+  "channel": "UCewyFby3pwB31EPE1PpCT1Q",
+  "pages": 8
+ },
+ {
+  "tag": "Sharry Mann",
+  "channel": "UCUyGtpLjiqUE-McsLlGYwFw",
+  "pages": 8
+ },
+ {
+  "tag": "Navaan Sandhu",
+  "channel": "UCdPsNbQIs6U36fyMdkzOvbQ",
+  "pages": 8
+ },
+ {
+  "tag": "Gurnam Bhullar",
+  "channel": "UC43klbDk6rsrUVyEFiU7xYQ",
+  "pages": 8
+ },
+ {
+  "tag": "Mankirt Aulakh",
+  "channel": "UCBApn9oICcOg083Ie7XvAEA",
+  "pages": 8
+ },
+ {
+  "tag": "Shehnaaz Gill",
+  "channel": "UCjTXLT2vbLd9pmJT9_TXEtA",
+  "pages": 8
+ },
+ {
+  "tag": "Yashraj Mukhate",
+  "channel": "UCBZQAxIn4Mxc2_P2LNsO_RA",
+  "pages": 8
+ },
+ {
+  "tag": "Dino James",
+  "channel": "UCtpDorOuxwQ1URGQ0WLIXmQ",
+  "pages": 8
+ },
+ {
+  "tag": "Raga",
+  "channel": "UCEOGzaTqG4uQ6xHvzlQkImw",
+  "pages": 8
+ },
+ {
+  "tag": "Fotty Seven",
+  "channel": "UCF30CDaqpyrfJD51j-ZP8kg",
+  "pages": 8
+ },
+ {
+  "tag": "Karma",
+  "channel": "UCRer1DEf96snhYg5IIeqoNg",
+  "pages": 8
+ },
+ {
+  "tag": "Brodha V",
+  "channel": "UCkRpflgoq9XYz7L7V5bozVA",
+  "pages": 8
+ },
+ {
+  "tag": "Aditya Rikhari",
+  "channel": "UCf4rdDUfjjbx0UbGaeirODQ",
+  "pages": 8
+ },
+ {
+  "tag": "Hasan Raheem",
+  "channel": "UCaQvtCweOs1RpgFIO3-ezMA",
+  "pages": 8
+ },
+ {
+  "tag": "Ali Sethi",
+  "channel": "UCq8E4b6su6DdP7oNdwaWNlg",
+  "pages": 8
+ },
+ {
+  "tag": "Nucleya",
+  "channel": "UCiOCRcSMr5CCjVH_p5vPyJQ",
+  "pages": 8
+ },
+ {
+  "tag": "When Chai Met Toast",
+  "channel": "UCbPI6xmFQaMH0jlm9aKFOwA",
+  "pages": 8
+ },
+ {
+  "tag": "The Local Train",
+  "channel": "UCTzjnbxgPIHYD0_qDBvNOSQ",
+  "pages": 8
+ },
+ {
+  "tag": "Raghav Chaitanya",
+  "channel": "UC8JB-8J7XUfYeIJKvEA1DkA",
+  "pages": 8
+ },
+ {
+  "tag": "Zaeden",
+  "channel": "UC7_zJCOlMgGD80Iv656xCjg",
+  "pages": 8
+ },
+ {
+  "tag": "A R Rahman",
+  "channel": "UC3mb5QRlm4VQmOZD_P0ctGw",
+  "pages": 8
+ },
+ {
+  "tag": "Sid Sriram",
+  "channel": "UCqA05jJsIlK5E0XH91fb2rg",
+  "pages": 8
+ },
+ {
+  "tag": "Yuvan Shankar Raja",
+  "channel": "UCan4Qk1pNBmGFO1AyIBDd0Q",
+  "pages": 8
+ },
+ {
+  "tag": "Lucky Ali",
+  "channel": "UCMilTIce3iTu6k4UtzKcCWA",
+  "pages": 8
+ },
+ {
+  "tag": "Taylor Swift",
+  "channel": "UCqECaJ8Gagnn7YCbPEzWH6g",
+  "pages": 8
+ },
+ {
+  "tag": "The Weeknd",
+  "channel": "UC0WP5P-ufpRfjbNrmOWwLBQ",
+  "pages": 8
+ },
+ {
+  "tag": "Ed Sheeran",
+  "channel": "UC0C-w0YjGpqDXGB8IHb662A",
+  "pages": 8
+ },
+ {
+  "tag": "Dua Lipa",
+  "channel": "UC-J-KZfRV8c13fOCkhXdLiQ",
+  "pages": 8
+ },
+ {
+  "tag": "Billie Eilish",
+  "channel": "UCiGm_E4ZwYSHV3bcW1pnSeQ",
+  "pages": 8
+ },
+ {
+  "tag": "Olivia Rodrigo",
+  "channel": "UCy3zgWom-5AGypGX_FVTKpg",
+  "pages": 8
+ },
+ {
+  "tag": "Justin Bieber",
+  "channel": "UCIwFjwMjI0y7PDBVEO9-bkQ",
+  "pages": 8
+ },
+ {
+  "tag": "Ariana Grande",
+  "channel": "UC9CoOnJkIBMdeijd9qYoT_g",
+  "pages": 8
+ },
+ {
+  "tag": "Harry Styles",
+  "channel": "UCZFWPqqPkFlNwIxcpsLOwew",
+  "pages": 8
+ },
+ {
+  "tag": "Bruno Mars",
+  "channel": "UCoUM-UJ7rirJYP8CQ0EIaHA",
+  "pages": 8
+ },
+ {
+  "tag": "Coldplay",
+  "channel": "UCDPM_n1atn2ijUwHd0NNRQw",
+  "pages": 8
+ },
+ {
+  "tag": "Imagine Dragons",
+  "channel": "UCT9zcQNlyht7fRlcjmflRSA",
+  "pages": 8
+ },
+ {
+  "tag": "Post Malone",
+  "channel": "UCeLHszkByNZtPKcaVXOCOQQ",
+  "pages": 8
+ },
+ {
+  "tag": "Drake",
+  "channel": "UCByOQJjav0CUDwxCk-jVNRQ",
+  "pages": 8
+ },
+ {
+  "tag": "SZA",
+  "channel": "UCO5IQ70V7l-XpHW40HwaGsw",
+  "pages": 8
+ },
+ {
+  "tag": "Doja Cat",
+  "channel": "UCzpl23pGTHVYqvKsgY0A-_w",
+  "pages": 8
+ },
+ {
+  "tag": "Sabrina Carpenter",
+  "channel": "UCPKWE1H6xhxwPlqUlKgHb_w",
+  "pages": 8
+ },
+ {
+  "tag": "Charlie Puth",
+  "channel": "UCwppdrjsBPAZg5_cUwQjfMQ",
+  "pages": 8
+ },
+ {
+  "tag": "Selena Gomez",
+  "channel": "UCPNxhDvTcytIdvwXWAm43cA",
+  "pages": 8
+ },
+ {
+  "tag": "Shawn Mendes",
+  "channel": "UCAvCL8hyXjSUHKEGuUPr1BA",
+  "pages": 8
+ },
+ {
+  "tag": "Lana Del Rey",
+  "channel": "UCqk3CdGN_j8IR9z4uBbVPSg",
+  "pages": 8
+ },
+ {
+  "tag": "Arctic Monkeys",
+  "channel": "UC-KTRBl9_6AX10-Y7IKwKdw",
+  "pages": 8
+ },
+ {
+  "tag": "Travis Scott",
+  "channel": "UClRx3MMyYUyqOxyEqA5F2nQ",
+  "pages": 8
+ },
+ {
+  "tag": "Kendrick Lamar",
+  "channel": "UC3lBXcrKFnFAFkfVk5WuKcQ",
+  "pages": 8
+ },
+ {
+  "tag": "Eminem",
+  "channel": "UCfM3zsQsOnfWNUppiycmBuw",
+  "pages": 8
+ },
+ {
+  "tag": "Rihanna",
+  "channel": "UCcgqSM4YEo5vVQpqwN-MaNw",
+  "pages": 8
+ },
+ {
+  "tag": "Lady Gaga",
+  "channel": "UCNL1ZadSjHpjm4q9j2sVtOA",
+  "pages": 8
+ },
+ {
+  "tag": "Adele",
+  "channel": "UCsRM0YB_dabtEPGPTKo-gcw",
+  "pages": 8
+ },
+ {
+  "tag": "Sam Smith",
+  "channel": "UCvpDeGlR5wLP9Z3Tb6K0Xfg",
+  "pages": 8
+ },
+ {
+  "tag": "Maroon 5",
+  "channel": "UCBVjMGOIkavEAhyqpxJ73Dw",
+  "pages": 8
+ },
+ {
+  "tag": "OneRepublic",
+  "channel": "UCi4EDAgjULwwNBHOg1aaCig",
+  "pages": 8
+ },
+ {
+  "tag": "Linkin Park",
+  "channel": "UCZU9T1ceaOgwfLRq7OKFU4Q",
+  "pages": 8
+ },
+ {
+  "tag": "Twenty One Pilots",
+  "channel": "UCBQZwaNPFfJ1gZ1fLZpAEGw",
+  "pages": 8
+ },
+ {
+  "tag": "Alan Walker",
+  "channel": "UCJrOtniJ0-NWz37R30urifQ",
+  "pages": 8
+ },
+ {
+  "tag": "Marshmello",
+  "channel": "UCEdvpU2pFRCVqU6yIPyTpMQ",
+  "pages": 8
+ },
+ {
+  "tag": "The Chainsmokers",
+  "channel": "UCq3Ci-h945sbEYXpVlw7rJg",
+  "pages": 8
+ },
+ {
+  "tag": "Martin Garrix",
+  "channel": "UC5H_KXkPbEsGs0tFt8R35mA",
+  "pages": 8
+ },
+ {
+  "tag": "Avicii",
+  "channel": "UCPHjpfnnGklkRBBTd0k6aHg",
+  "pages": 8
+ },
+ {
+  "tag": "David Guetta",
+  "channel": "UC1l7wYrva1qCH-wgqcHaaRg",
+  "pages": 8
+ },
+ {
+  "tag": "Calvin Harris",
+  "channel": "UCIjYyZxkFucP_W-tmXg_9Ow",
+  "pages": 8
+ },
+ {
+  "tag": "Kygo",
+  "channel": "UCCFJeI-2sT_cWgz-QJRgbCw",
+  "pages": 8
+ },
+ {
+  "tag": "ZAYN",
+  "channel": "UC3PdiRW5dUA4V70ueeR1eHA",
+  "pages": 8
+ },
+ {
+  "tag": "One Direction",
+  "channel": "UCbW18JZRgko_mOGm5er8Yzg",
+  "pages": 8
+ },
+ {
+  "tag": "Lewis Capaldi",
+  "channel": "UCveFkLdSOUsGwMJEgedO9dQ",
+  "pages": 8
+ },
+ {
+  "tag": "Tate McRae",
+  "channel": "UCQh6LB206jF3JxpCDD-fp5Q",
+  "pages": 8
+ },
+ {
+  "tag": "Chappell Roan",
+  "channel": "UCTKTRVaWrythRIGNfZYBp2A",
+  "pages": 8
+ },
+ {
+  "tag": "Benson Boone",
+  "channel": "UCvILah8hAWYhYOmAG3ZjvBA",
+  "pages": 8
+ },
+ {
+  "tag": "Gracie Abrams",
+  "channel": "UCwXDwwxNVRXPcPk7ABkakdA",
+  "pages": 8
+ },
+ {
+  "tag": "Teddy Swims",
+  "channel": "UCb-ikMqe9iS8GjG7WgGwCrQ",
+  "pages": 8
+ },
+ {
+  "tag": "Katy Perry",
+  "channel": "UCYvmuw-JtVrTZQ-7Y4kd63Q",
+  "pages": 8
+ },
+ {
+  "tag": "Miley Cyrus",
+  "channel": "UCdI8evszfZvyAl2UVCypkTA",
+  "pages": 8
+ },
+ {
+  "tag": "Camila Cabello",
+  "channel": "UCio_FVgKVgqcHrRiXDpnqbw",
+  "pages": 8
+ },
+ {
+  "tag": "Halsey",
+  "channel": "UCOCgB3xd-B-1qAm-hR9OLrA",
+  "pages": 8
+ },
+ {
+  "tag": "Khalid",
+  "channel": "UCkntT5Je5DDopF70YUsnuEQ",
+  "pages": 8
+ },
+ {
+  "tag": "Ravyn Lenae",
+  "channel": "UCtgNg5yxCyfjEE7Q7KeSmBw",
+  "pages": 8
+ },
+ {
+  "tag": "Shakira",
+  "channel": "UCYLNGLIzMhRTi6ZOLjAPSmw",
+  "pages": 8
+ },
+ {
+  "tag": "J Balvin",
+  "channel": "UCt-k6JwNWHMXDBGm9IYHdsg",
+  "pages": 8
+ },
+ {
+  "tag": "Ozuna",
+  "channel": "UCjIA3wwhi0QjSOXAZwOXbPA",
+  "pages": 8
+ },
+ {
+  "tag": "HYBE LABELS",
+  "channel": "UC3IZKseVpdzPSBaWxBxundA",
+  "pages": 8
+ },
+ {
+  "tag": "BLACKPINK",
+  "channel": "UCOmHUn--16B90oW2L6FRR3A",
+  "pages": 8
+ },
+ {
+  "tag": "SMTOWN",
+  "channel": "UCEf_Bc-KVd7onSeifS3py9g",
+  "pages": 8
+ },
+ {
+  "tag": "JYP Entertainment",
+  "channel": "UCaO6TYtlC8U5ttz62hTrZgg",
+  "pages": 8
+ },
+ {
+  "tag": "Stray Kids",
+  "channel": "UC9rMiEjNaCSsebs31MRDCRA",
+  "pages": 8
  }
 ]

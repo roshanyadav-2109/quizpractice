@@ -104,10 +104,8 @@ const found = new Map<string, Track>()
 // --only=Shubh,Badshah: fetch just those sources and keep everything else already in the catalogue (a few points,
 // not a full rebuild).
 const ONLY = process.argv.find((arg) => arg.startsWith('--only='))?.slice('--only='.length).split(',').map((tag) => tag.trim())
-if (ONLY) {
-  const existing = JSON.parse(readFileSync(OUT, 'utf8')) as { tracks: Track[] }
-  for (const track of existing.tracks) if (!ONLY.includes(track.g)) found.set(track.i, track)
-}
+const existing = ONLY ? (JSON.parse(readFileSync(OUT, 'utf8')) as { tracks: Track[] }).tracks : []
+if (ONLY) for (const track of existing) if (!ONLY.includes(track.g)) found.set(track.i, track)
 function keep(video: Video, tag: string, long: boolean) {
   const length = seconds(video.contentDetails.duration)
   const { snippet } = video
@@ -150,21 +148,28 @@ console.log('chart:', found.size, 'songs so far')
 // 2. Each channel's newest uploads.
 for (const source of SOURCES.filter((entry) => !ONLY || ONLY.includes(entry.tag))) {
   const ids: string[] = []
-  let next: string | undefined
-  for (let page = 0; page < source.pages; page++) {
-    const list = await api<{ items: { contentDetails: { videoId: string } }[]; nextPageToken?: string }>('playlistItems', {
-      part: 'contentDetails',
-      playlistId: 'UU' + source.channel.slice(2),
-      maxResults: '50',
-      ...(next ? { pageToken: next } : {}),
-    })
-    ids.push(...list.items.map((item) => item.contentDetails.videoId))
-    next = list.nextPageToken
-    if (!next) break
-  }
   const before = found.size
-  for (const video of await videosOf(ids)) keep(video, source.tag, Boolean(source.long))
-  console.log(source.tag.padEnd(20), 'read', String(ids.length).padStart(4), 'uploads, kept', found.size - before)
+  try {
+    let next: string | undefined
+    for (let page = 0; page < source.pages; page++) {
+      const list = await api<{ items: { contentDetails: { videoId: string } }[]; nextPageToken?: string }>('playlistItems', {
+        part: 'contentDetails',
+        playlistId: 'UU' + source.channel.slice(2),
+        maxResults: '50',
+        ...(next ? { pageToken: next } : {}),
+      })
+      ids.push(...list.items.map((item) => item.contentDetails.videoId))
+      next = list.nextPageToken
+      if (!next) break
+    }
+    for (const video of await videosOf(ids)) keep(video, source.tag, Boolean(source.long))
+    console.log(source.tag.padEnd(20), 'read', String(ids.length).padStart(4), 'uploads, kept', found.size - before)
+  } catch (error) {
+    // A failed source (quota out, channel gone) keeps what the catalogue already had for it.
+    for (const track of existing) if (track.g === source.tag && !found.has(track.i)) found.set(track.i, track)
+    console.log(source.tag.padEnd(20), 'FAILED, kept the old songs:', String(error).slice(0, 90))
+    if (String(error).includes('quota')) break
+  }
 }
 
 const tracks = [...found.values()].sort((a, b) => b.v - a.v)
