@@ -115,8 +115,14 @@ export function refreshHere(...tags: string[]): void {
   // alone does not reach them. When either changes, every rendered page is
   // marked stale; each is rebuilt, from the caches, on its next visit.
   // (Explanations are read without the memo, so their tag reaches the pages.)
-  if (tags.includes(TAG.catalogue) || tags.includes(TAG.taxonomy)) {
+  if (tags.includes(TAG.catalogue) || tags.includes(TAG.taxonomy) || tags.includes(TAG.spotlight)) {
     revalidatePath('/', 'layout')
+  } else if (tags.includes(TAG.solutions) || tags.some((tag) => tag.startsWith('set:'))) {
+    // A tag alone makes Next.js serve the old page ONCE while it builds the new one, so the first visitor after a teacher's save would
+    // still see the old solution. Expiring the pages that show solutions (the paper page and its question pages) makes the next visit wait
+    // for the new one instead, for everybody, including the first.
+    revalidatePath('/pyq/[subject]/[exam]/[paper]', 'page')
+    revalidatePath('/pyq/[subject]/[exam]/[paper]/[question]', 'page')
   }
 }
 

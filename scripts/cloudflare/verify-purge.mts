@@ -189,6 +189,26 @@ const fresh1 = await viaEdge('/exam/end-term')
 const fresh2 = await viaEdge('/exam/end-term')
 check(header(fresh1, 'cf-cache-status') === 'MISS' && header(fresh2, 'cf-cache-status') === 'HIT', `the next visitor gets the rebuilt page and then it is kept again (${header(fresh1, 'cf-cache-status')}, ${header(fresh2, 'cf-cache-status')})`)
 
+group('a teacher saves a solution: not even the first visitor after it gets the old paper page')
+{
+  await wait(1700)
+  const PAPER = '/pyq/java/end-term/13-sep-2026-1'
+  for (const port of [A, B]) {
+    await get(port, PAPER)
+    await get(port, PAPER)
+  }
+  const warm = await get(A, PAPER)
+  check(header(warm, 'x-nextjs-cache') === 'HIT', `the paper page is held by the app copies (${header(warm, 'x-nextjs-cache')})`)
+  await revalidate(A, ['solutions'])
+  await wait(300)
+  for (const [name, port] of [['A', A], ['B', B]] as const) {
+    const first = await get(port, PAPER)
+    check(!['HIT', 'STALE'].includes(header(first, 'x-nextjs-cache')) && header(first, 'cache-control').includes('s-maxage'), `copy ${name}: the first visitor after the change gets a rebuilt page (x-nextjs-cache ${header(first, 'x-nextjs-cache')}), not the old one`, `cache-control "${header(first, 'cache-control')}"`)
+  }
+  const edgeFirst = await viaEdge(PAPER)
+  check(['MISS', 'HIT'].includes(header(edgeFirst, 'cf-cache-status')) && edgeFirst.status === 200, `and at the edge it is a normal cacheable answer (${header(edgeFirst, 'cf-cache-status')})`)
+}
+
 group('the copies tell each other, and a relay never purges or relays on')
 {
   await wait(1700)
