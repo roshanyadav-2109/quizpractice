@@ -8,15 +8,22 @@ import { watermark } from '@/lib/watermark'
 import { isSupabaseConfigured } from '@/lib/env'
 import { SetupNotice } from '@/components/site/SetupNotice'
 import { responseValue, selectedOptionIds } from '@/lib/scoring'
-import {
-  analyseQuestion,
-  summarise,
-  toAnalysisInput,
-  type AttemptQuality,
-} from '@/lib/analysis'
+import { analyseQuestion, toAnalysisInput } from '@/lib/analysis'
 import { buttonClass } from '@/components/ui/primitives'
-import { Breadcrumb, SHELL, TitleCard } from '@/components/site/Page'
+import { TitleCard } from '@/components/site/Page'
 import { ArrowRight } from '@/components/ui/icons'
+import { ArticleTable } from '@/components/catalogue/SeoArticle'
+import {
+  ChartCard,
+  CompareBars,
+  Donut,
+  OUTCOME,
+  OUTCOME_ORDER,
+  StatCard,
+  TimeChart,
+  short,
+  type Outcome,
+} from '@/components/result/ResultCharts'
 import { formatSession } from '@/lib/format'
 import type { AttemptAnswerRow, AttemptRow, QuestionWithOptions } from '@/types/db'
 
@@ -26,18 +33,7 @@ export const metadata: Metadata = { title: 'Your result', robots: { index: false
 
 type Params = Promise<{ attemptId: string }>
 
-/** The eight behaviours, in the order a student should read them. */
-const BEHAVIOUR: { quality: AttemptQuality; label: string; meaning: string }[] = [
-  { quality: 'perfect', label: 'Perfect', meaning: 'Right, within the expected time' },
-  { quality: 'slow_correct', label: 'Slow but correct', meaning: 'Right, well over the expected time' },
-  { quality: 'partial', label: 'Partly correct', meaning: 'Some of the correct options and no wrong one, or a program that passed some tests' },
-  { quality: 'rushed', label: 'Rushed', meaning: 'Wrong, answered much faster than expected' },
-  { quality: 'sunk', label: 'Sunk', meaning: 'Wrong, after a long time on it' },
-  { quality: 'incorrect', label: 'Incorrect', meaning: 'Wrong' },
-  { quality: 'abandoned', label: 'Abandoned', meaning: 'Time spent, then left blank' },
-  { quality: 'skipped', label: 'Skipped', meaning: 'Not attempted' },
-  { quality: 'unmarked', label: 'Unmarked', meaning: 'Written answers, not marked automatically' },
-]
+const WIDE = 'mx-auto w-full max-w-[100rem] px-4 sm:px-6 lg:px-10'
 
 const TYPE_GROUP: Record<QuestionWithOptions['type'], string> = {
   mcq: 'Single correct',
@@ -47,9 +43,17 @@ const TYPE_GROUP: Record<QuestionWithOptions['type'], string> = {
   programming: 'Programming',
 }
 
+interface TopperStats {
+  topper_percentage: number | null
+  topper_accuracy: number | null
+  topper_duration_seconds: number | null
+  avg_accuracy: number | null
+}
+
 /**
- * One attempt, read back: the score, where the marks went, how each question
- * was handled, and every question in a table you can jump into.
+ * One attempt, read back as a test-series analysis: the headline figures, you
+ * against the topper and the average, where the questions and the time went,
+ * then every topic and every question in a table you can jump into.
  */
 export default async function ResultPage({ params }: { params: Params }) {
   if (!isSupabaseConfigured) return <SetupNotice />
@@ -68,11 +72,13 @@ export default async function ResultPage({ params }: { params: Params }) {
   // exist or is not yours — both a 404 from the viewer's side.
   if (!attempt) notFound()
 
-  const [context, peer] = await Promise.all([
+  const [context, peer, topperResult] = await Promise.all([
     getSetContext(attempt.set_id, { includeAnswers: true }),
     getPeerStats(attempt.set_id),
+    supabase.rpc('set_topper_stats', { target_set: attempt.set_id }),
   ])
   if (!context) notFound()
+  const topper = ((topperResult.data as TopperStats[] | null) ?? [])[0] ?? null
 
   const { subject, examType, paper, set } = context
   // The whole paper, answers and all, as the student sat it — carrying their
@@ -81,218 +87,241 @@ export default async function ResultPage({ params }: { params: Params }) {
   const answerBy = new Map((answers ?? []).map((answer) => [answer.question_id, answer]))
 
   const analysed = questions.map((question) =>
-    analyseQuestion(
-      toAnalysisInput(question, answerBy.get(question.id) ?? null, peer.questions.get(question.id)),
-    ),
+    analyseQuestion(toAnalysisInput(question, answerBy.get(question.id) ?? null, peer.questions.get(question.id))),
   )
-  const summary = summarise(analysed)
 
   const score = Number(attempt.score ?? 0)
   const maxScore = Number(attempt.max_score ?? 0)
   const percentage = maxScore > 0 ? Math.round((score / maxScore) * 100) : 0
-  const incorrect = analysed.filter((q) => q.autoMarked && q.answered && q.isCorrect === false && !q.partial).length
-  const partlyCorrect = summary.counts.partial
-  const skipped = analysed.filter((q) => !q.answered).length
+  const duration = attempt.duration_seconds ?? null
 
-  // Where the marks went: for every auto-marked question, what it was worth
-  // minus what it earned, gathered by topic — or by question type when the
-  // paper has no topics tagged, so the section is never empty.
+  const outcomes: Outcome[] = analysed.map((q) =>
+    !q.answered ? 'skipped' : !q.autoMarked ? 'unmarked' : q.partial ? 'partial' : q.isCorrect ? 'correct' : 'incorrect',
+  )
+  const counts: Record<Outcome, number> = { correct: 0, partial: 0, incorrect: 0, skipped: 0, unmarked: 0 }
+  const timeOn: Record<Outcome, number> = { correct: 0, partial: 0, incorrect: 0, skipped: 0, unmarked: 0 }
+  outcomes.forEach((outcome, i) => {
+    counts[outcome] += 1
+    timeOn[outcome] += analysed[i].timeSpentSeconds ?? 0
+  })
+  const answered = questions.length - counts.skipped
+  const accuracy = answered > 0 ? Math.round((counts.correct / answered) * 100) : 0
+
+  // Others' figures only mean something once someone else has sat the paper.
+  const others = peer.set && peer.set.attempt_count > 1 ? peer.set : null
+  const percentile =
+    others?.your_rank != null ? Math.round(((others.attempt_count - others.your_rank) / others.attempt_count) * 100) : null
+  const best = others ? topper : null
+
+  // Topic-wise: every auto-marked question, by topic — or by question type
+  // when the paper has no topics tagged, so the table is never empty.
   const useTopics = questions.some((q) => q.topics.length > 0)
-  const lost = new Map<string, { lost: number; right: number; total: number }>()
-  for (const question of questions) {
-    const answer = answerBy.get(question.id)
-    if (question.type === 'subjective') continue
-    const earned = Number(answer?.marks_awarded ?? 0)
+  const topics = new Map<string, { questions: number; correct: number; wrong: number; skipped: number; marks: number; earned: number }>()
+  questions.forEach((question, i) => {
+    if (question.type === 'subjective') return
     const groups = useTopics ? question.topics : [TYPE_GROUP[question.type]]
     for (const group of groups.length ? groups : ['Untagged']) {
-      const entry = lost.get(group) ?? { lost: 0, right: 0, total: 0 }
-      entry.lost += Number(question.marks) - earned
-      entry.total += 1
-      if (answer?.is_correct) entry.right += 1
-      lost.set(group, entry)
+      const entry = topics.get(group) ?? { questions: 0, correct: 0, wrong: 0, skipped: 0, marks: 0, earned: 0 }
+      entry.questions += 1
+      if (outcomes[i] === 'correct') entry.correct += 1
+      else if (outcomes[i] === 'skipped') entry.skipped += 1
+      else entry.wrong += 1
+      entry.marks += Number(question.marks)
+      entry.earned += Number(answerBy.get(question.id)?.marks_awarded ?? 0)
+      topics.set(group, entry)
     }
-  }
-  const lostRows = [...lost.entries()]
-    .map(([group, entry]) => ({ group, ...entry }))
-    .filter((row) => row.lost > 0)
-    .sort((a, b) => b.lost - a.lost)
-  const mostLost = lostRows[0]?.lost ?? 1
+  })
+  const topicRows = [...topics.entries()].map(([group, entry]) => ({ group, ...entry }))
 
-  const metrics = [
-    { label: 'Score', value: `${score}/${maxScore}` },
-    { label: 'Percentage', value: `${percentage}%` },
-    { label: 'Time taken', value: attempt.duration_seconds ? clock(attempt.duration_seconds) : '—' },
-    { label: 'Correct', value: String(summary.correct), tone: 'text-correct' },
-    { label: 'Incorrect', value: String(incorrect), tone: 'text-incorrect' },
-    ...(partlyCorrect > 0 ? [{ label: 'Partly correct', value: String(partlyCorrect) }] : []),
-    { label: 'Skipped', value: String(skipped) },
-  ]
+  const outcomeParts = OUTCOME_ORDER.filter((key) => counts[key] > 0 || key === 'correct' || key === 'incorrect' || key === 'skipped')
 
   return (
-    <div className={`${SHELL} py-6`}>
-      <Breadcrumb
-        crumbs={[
-          { label: 'Dashboard', href: '/dashboard' },
-          { label: subject.name, href: paths.subject(subject.slug) },
-          { label: examType.name },
-        ]}
-      />
+    <div className="min-h-[calc(100dvh-4rem)] bg-canvas">
+      <div className={`${WIDE} py-8`}>
+        <TitleCard
+          back={paths.subject(subject.slug)}
+          title="Your result"
+          aside={
+            <>
+              <Link href={`/practice/${set.id}?mode=learning`} className={buttonClass('outline', 'md')}>
+                Learning mode
+              </Link>
+              <Link href={`/paper/${set.id}`} className={buttonClass('primary', 'md')}>
+                Re-attempt
+              </Link>
+            </>
+          }
+        />
 
-      <TitleCard
-        back={paths.subject(subject.slug)}
-        title="Your result"
-        subtitle={[
-          `${subject.name} · ${examType.name}`,
-          formatSession(paper.session_date),
-          `Set ${set.set_code}`,
-        ].join(' · ')}
-        aside={
-          <>
-            <Link href={`/practice/${set.id}?mode=learning`} className={buttonClass('outline', 'md')}>
-              Learning mode
-            </Link>
-            <Link href={`/paper/${set.id}`} className={buttonClass('primary', 'md')}>
-              Re-attempt
-            </Link>
-          </>
-        }
-      />
+        <div className={`mt-7 grid grid-cols-2 gap-3 max-md:[&>div:last-child:nth-child(odd)]:col-span-2 sm:gap-4 md:grid-cols-3 ${others ? 'xl:grid-cols-5' : 'xl:grid-cols-3'}`}>
+          <StatCard label="Score" value={trim(score)} unit={`/${trim(maxScore)}`} />
+          {others ? (
+            <>
+              <StatCard
+                label="Rank"
+                value={others.your_rank ?? '—'}
+                unit={`/${others.attempt_count}`}
+              />
+              <StatCard label="Percentile" value={percentile ?? '—'} />
+            </>
+          ) : null}
+          <StatCard label="Accuracy" value={`${accuracy}%`} />
+          <StatCard
+            label="Time taken"
+            value={duration !== null ? clock(duration) : '—'}
+          />
+        </div>
 
-      <dl className="mt-5 grid grid-cols-3 overflow-hidden rounded-card border border-rule bg-rule gap-px lg:grid-cols-6">
-        {metrics.map((metric) => (
-          <div key={metric.label} className="bg-surface px-4 py-4 sm:px-5">
-            <dt className="text-meta text-ink-faint">{metric.label}</dt>
-            <dd className={`mt-1 text-[1.375rem] leading-tight tabular-nums ${metric.tone ?? 'text-ink'}`}>
-              {metric.value}
-            </dd>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-[12px] border border-rule bg-surface px-5 py-4">
+          <div className="min-w-0">
+            <p className="text-meta text-ink-muted">Paper attempted</p>
+            <p className="mt-1 text-body font-medium text-ink">
+              <Link href={paths.subject(subject.slug)} className="hover:text-accent">
+                {subject.name} {examType.name}
+              </Link>
+              <span className="font-normal text-ink-muted">
+                , {formatSession(paper.session_date)}, Set {set.set_code}
+              </span>
+            </p>
           </div>
-        ))}
-      </dl>
+          <Link href={`/result/${attempt.id}/review`} className={buttonClass('primary', 'md')}>
+            Review the paper
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </div>
 
-      {peer.set?.your_rank ? (
-        <p className="mt-3 text-meta text-ink-muted tabular-nums">
-          Rank {peer.set.your_rank} of {peer.set.attempt_count} · average {peer.set.avg_percentage}% ·
-          median {peer.set.median_percentage}%
-        </p>
-      ) : null}
+        <div className={`mt-4 grid gap-4 ${others ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
+          {others ? (
+            <ChartCard title="Compare with topper">
+              <CompareBars
+                groups={[
+                  {
+                    label: 'Score',
+                    max: 100,
+                    show: (n) => `${Math.round(n)}%`,
+                    values: { you: percentage, topper: num(best?.topper_percentage), average: num(others.avg_percentage) },
+                  },
+                  {
+                    label: 'Accuracy',
+                    max: 100,
+                    show: (n) => `${Math.round(n)}%`,
+                    values: { you: accuracy, topper: num(best?.topper_accuracy), average: num(best?.avg_accuracy) },
+                  },
+                  {
+                    label: 'Time taken',
+                    max: Math.max(duration ?? 0, num(best?.topper_duration_seconds) ?? 0, num(others.avg_duration_seconds) ?? 0),
+                    show: (n) => short(n),
+                    values: { you: duration, topper: num(best?.topper_duration_seconds), average: num(others.avg_duration_seconds) },
+                  },
+                ]}
+              />
+            </ChartCard>
+          ) : null}
 
-      <div className="mt-5 grid items-start gap-5 lg:grid-cols-2">
-        <section className="rounded-card border border-rule bg-surface p-5">
-          <h2 className="text-[1.25rem] leading-tight font-medium text-ink">Where did you lose marks?</h2>
-          {lostRows.length > 0 ? (
-            <ul className="mt-4 flex flex-col gap-3.5">
-              {lostRows.map((row) => (
-                <li key={row.group}>
-                  <div className="flex items-baseline justify-between gap-3 text-ui">
-                    <span className="min-w-0 truncate text-ink">{row.group}</span>
-                    <span className="shrink-0 text-ink-muted tabular-nums">
-                      −{trim(row.lost)} <span className="text-ink-faint">· {row.right}/{row.total} right</span>
-                    </span>
-                  </div>
-                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2">
-                    <div
-                      className="h-full rounded-full bg-accent"
-                      style={{ width: `${Math.max(4, (row.lost / mostLost) * 100)}%` }}
-                    />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-3 text-ui text-ink-muted">No marks lost on the questions marked automatically.</p>
-          )}
+          <ChartCard title="Questions">
+            <Donut
+              centre={`${answered}/${questions.length}`}
+              caption="attempted"
+              parts={outcomeParts.map((key) => ({ key, label: OUTCOME[key].label, value: counts[key], color: OUTCOME[key].color }))}
+            />
+          </ChartCard>
+
+          <ChartCard title="Time spent">
+            <Donut
+              centre={duration !== null ? short(duration) : '—'}
+              caption="in total"
+              show={(n) => short(n)}
+              parts={outcomeParts.map((key) => ({ key, label: OUTCOME[key].label, value: timeOn[key], color: OUTCOME[key].color }))}
+            />
+          </ChartCard>
+        </div>
+
+        <ChartCard title="Time per question" className="mt-4">
+          <TimeChart
+            rows={questions.map((question, i) => ({
+              number: question.number,
+              seconds: analysed[i].timeSpentSeconds,
+              outcome: outcomes[i],
+            }))}
+          />
+        </ChartCard>
+
+        <section className="mt-8">
+          <h2 className="mb-3 text-[1.0625rem] leading-snug font-medium text-ink">
+            {useTopics ? 'Topic-wise analysis' : 'Question type analysis'}
+          </h2>
+          <div className="bg-surface">
+            <ArticleTable
+              caption={useTopics ? 'Topic-wise analysis' : 'Question type analysis'}
+              minWidth="40rem"
+              head={[useTopics ? 'Topic' : 'Type', 'Questions', 'Correct', 'Wrong', 'Skipped', 'Marks', 'Accuracy']}
+              rows={topicRows.map((row) => {
+                const tried = row.correct + row.wrong
+                return {
+                  key: row.group,
+                  cells: [
+                    row.group,
+                    row.questions,
+                    <span key="c" className="text-correct">{row.correct}</span>,
+                    <span key="w" className="text-incorrect">{row.wrong}</span>,
+                    row.skipped,
+                    `${trim(row.earned)}/${trim(row.marks)}`,
+                    tried ? `${Math.round((row.correct / tried) * 100)}%` : '—',
+                  ],
+                }
+              })}
+            />
+          </div>
         </section>
 
-        <section className="rounded-card border border-rule bg-surface p-5">
-          <h2 className="text-[1.25rem] leading-tight font-medium text-ink">Question behaviour</h2>
-          <dl className="mt-3 flex flex-col">
-            {BEHAVIOUR.map(({ quality, label, meaning }) => (
-              <div
-                key={quality}
-                className="flex items-baseline justify-between gap-4 border-b border-rule py-2.5 last:border-0"
-              >
-                <dt className="min-w-0">
-                  <span className="text-ui text-ink">{label}</span>
-                  <span className="ml-2 text-meta text-ink-faint">{meaning}</span>
-                </dt>
-                <dd
-                  className={`shrink-0 text-ui tabular-nums ${
-                    summary.counts[quality] > 0 ? 'text-ink' : 'text-ink-faint'
-                  }`}
-                >
-                  {summary.counts[quality]}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      </div>
-
-      <section className="mt-5 overflow-hidden rounded-card border border-rule bg-surface">
-        <h2 className="px-5 pt-5 pb-3 text-[1.25rem] leading-tight font-medium text-ink">
-          Question by question
-        </h2>
-        {/* Wide on purpose; on a phone it scrolls inside its own box. Relative
-            so the screen-reader-only header text is clipped with the table
-            instead of anchoring to the page and widening it. */}
-        <div className="relative overflow-x-auto">
-          <table className="w-full min-w-[40rem] text-left text-ui">
-            <thead className="border-y border-rule bg-surface-2 text-meta text-ink-muted">
-              <tr>
-                <th scope="col" className="px-5 py-2.5 font-normal">Question</th>
-                <th scope="col" className="px-3 py-2.5 font-normal">Your answer</th>
-                <th scope="col" className="px-3 py-2.5 font-normal">Correct answer</th>
-                <th scope="col" className="px-3 py-2.5 text-right font-normal">Marks</th>
-                <th scope="col" className="px-3 py-2.5 text-right font-normal">Time</th>
-                <th scope="col" className="px-5 py-2.5 text-right font-normal">
-                  <span className="sr-only">Solution</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {questions.map((question, i) => {
+        <section className="mt-8">
+          <h2 className="mb-3 text-[1.0625rem] leading-snug font-medium text-ink">Question-wise analysis</h2>
+          <div className="bg-surface">
+            <ArticleTable
+              caption="Question-wise analysis"
+              minWidth="40rem"
+              head={['Question', 'Your answer', 'Correct answer', 'Status', 'Marks', 'Time', 'Solution']}
+              rows={questions.map((question, i) => {
                 const answer = answerBy.get(question.id) ?? null
                 const row = analysed[i]
-                const awarded = answer?.marks_awarded
-                return (
-                  <tr key={question.id} className="border-b border-rule last:border-0">
-                    <td className="px-5 py-3 text-ink tabular-nums">Q{question.number}</td>
-                    <td className="px-3 py-3 tabular-nums">{yourAnswer(question, answer)}</td>
-                    <td className="px-3 py-3 text-ink-muted tabular-nums">{correctAnswer(question)}</td>
-                    <td
-                      className={`px-3 py-3 text-right tabular-nums ${
-                        !row.autoMarked
-                          ? 'text-ink-faint'
-                          : awarded && awarded > 0
-                            ? 'text-correct'
-                            : awarded && awarded < 0
-                              ? 'text-incorrect'
-                              : 'text-ink-muted'
-                      }`}
+                const awarded = Number(answer?.marks_awarded ?? 0)
+                const outcome = outcomes[i]
+                return {
+                  key: question.id,
+                  cells: [
+                    `Q${question.number}`,
+                    yourAnswer(question, answer),
+                    correctAnswer(question),
+                    <span key="s" className="inline-flex items-center gap-1.5">
+                      <span className="size-2 rounded-full" style={{ background: OUTCOME[outcome].color }} aria-hidden="true" />
+                      {OUTCOME[outcome].label}
+                    </span>,
+                    <span key="m" className={awarded > 0 ? 'text-correct' : awarded < 0 ? 'text-incorrect' : 'text-ink-muted'}>
+                      {!row.autoMarked ? '—' : `${awarded > 0 ? '+' : ''}${trim(awarded)}`}
+                    </span>,
+                    row.timeSpentSeconds !== null ? clock(row.timeSpentSeconds) : '—',
+                    <Link
+                      key="v"
+                      href={`/practice/${set.id}?mode=learning&q=${question.number}`}
+                      className="inline-flex items-center gap-1 whitespace-nowrap"
                     >
-                      {!row.autoMarked ? '—' : `${awarded && awarded > 0 ? '+' : ''}${trim(Number(awarded ?? 0))}`}
-                    </td>
-                    <td className="px-3 py-3 text-right text-ink-muted tabular-nums">
-                      {row.timeSpentSeconds !== null ? clock(row.timeSpentSeconds) : '—'}
-                    </td>
-                    <td className="px-5 py-3 text-right">
-                      <Link
-                        href={`/practice/${set.id}?mode=learning&q=${question.number}`}
-                        className="inline-flex items-center gap-1 whitespace-nowrap text-accent hover:underline"
-                      >
-                        Solution
-                        <ArrowRight size={14} aria-hidden="true" />
-                      </Link>
-                    </td>
-                  </tr>
-                )
+                      View
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </Link>,
+                  ],
+                }
               })}
-            </tbody>
-          </table>
-        </div>
-      </section>
+            />
+          </div>
+        </section>
+      </div>
     </div>
   )
+}
+
+/** The database sends numerics as strings; null stays null. */
+function num(value: number | string | null | undefined): number | null {
+  return value === null || value === undefined ? null : Number(value)
 }
 
 /** What the student put: option letters, a value, or that they wrote something. */

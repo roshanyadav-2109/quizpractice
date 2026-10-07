@@ -23,7 +23,7 @@ export function FitWidth({ children, className = '' }: { children: ReactNode; cl
       inner.style.zoom = ''
       // The box's own scroll width: it counts text spilling out of a cell too.
       const need = element.scrollWidth
-      inner.style.zoom = need > width + 1 ? String(width / need) : ''
+      inner.style.zoom = need > width + 1 ? String((width - 2) / need) : ''
     }
     fit()
     const observer = new ResizeObserver(fit)

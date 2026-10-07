@@ -27,6 +27,7 @@ import { formatCount, formatDuration, formatSession, formatShortDate, istDayKey 
 import { MetricExplorer, type MetricKey, type MetricSummary, type PaperPoint } from '@/components/dashboard/MetricExplorer'
 import { PaperCarousel, type CarouselPaper } from '@/components/dashboard/PaperCarousel'
 import { Leaderboard, type Board } from '@/components/dashboard/Leaderboard'
+import { PapersPracticed } from '@/components/dashboard/PapersPracticed'
 import { SpeedMap, type SubjectQuality } from '@/components/dashboard/SpeedMap'
 import { artFor } from '@/lib/art'
 import { ActivityCalendar, AnswerSplit, Gauge, Panel, SubjectBars, type SubjectScore } from '@/components/dashboard/panels'
@@ -642,67 +643,10 @@ export default async function StudentDashboard() {
           <ActivityCalendar days={activity} />
         </Panel>
 
-        {/* Every recent paper */}
+        {/* Every paper practised, once each, with its best score */}
         <div className="mt-4">
-          <Panel
-            title="Recent attempts"
-            note={attempts.length === 1 ? 'Your only paper so far' : `Your last ${Math.min(10, attempts.length)} papers`}
-          >
-            <div className="-mx-5 overflow-x-auto sm:-mx-6">
-              <table className="w-full min-w-[600px] text-left">
-                <thead>
-                  <tr className="border-y border-rule text-meta text-ink-faint">
-                    <th className="px-5 py-2.5 font-normal sm:px-6">Paper</th>
-                    <th className="px-3 py-2.5 font-normal">Sat on</th>
-                    <th className="px-3 py-2.5 text-right font-normal">Marks</th>
-                    <th className="px-3 py-2.5 font-normal">Score</th>
-                    <th className="px-3 py-2.5 text-right font-normal">Time</th>
-                    <th className="px-5 py-2.5 sm:px-6" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {attempts.slice(0, 10).map((attempt) => {
-                    const pct = percentageOf(attempt)
-                    return (
-                      <tr key={attempt.id} className="border-b border-rule last:border-b-0 hover:bg-surface-2">
-                        <td className="px-5 py-3.5 sm:px-6">
-                          <p className="text-ui text-ink">{attempt.subject_name}</p>
-                          <p className="text-meta font-light text-ink-faint">
-                            {attempt.exam_type_name} · {formatSession(attempt.session_date)}
-                          </p>
-                        </td>
-                        <td className="px-3 py-3.5 text-ui font-light text-ink-muted tabular-nums">
-                          {attempt.submitted_at ? formatShortDate(attempt.submitted_at) : '—'}
-                        </td>
-                        <td className="px-3 py-3.5 text-right text-ui text-ink tabular-nums">
-                          {attempt.max_score ? `${Number(attempt.score ?? 0)} / ${Number(attempt.max_score)}` : '—'}
-                        </td>
-                        <td className="px-3 py-3.5">
-                          {pct === null ? (
-                            <span className="text-ui text-ink-faint">—</span>
-                          ) : (
-                            <div className="flex items-center gap-3">
-                              <div className="h-1.5 w-16 bg-surface-2">
-                                <div className="h-full rounded-r-[4px] bg-accent" style={{ width: `${Math.max(2, pct)}%` }} />
-                              </div>
-                              <span className="w-10 text-ui text-ink tabular-nums">{pct}%</span>
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-3 py-3.5 text-right text-ui font-light text-ink-muted tabular-nums">
-                          {attempt.duration_seconds ? formatDuration(attempt.duration_seconds) : '—'}
-                        </td>
-                        <td className="px-5 py-3.5 text-right sm:px-6">
-                          <Link href={`/result/${attempt.id}`} className="text-meta text-accent hover:underline">
-                            Review
-                          </Link>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+          <Panel title="Your papers" note="Best score on each paper, and every score you have had on it">
+            <PapersPracticed attempts={attempts} />
           </Panel>
         </div>
       </div>

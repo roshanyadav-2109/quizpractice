@@ -78,6 +78,18 @@ export interface ExamRunnerProps {
   /** Question number to open on — "Solution →" in a result lands here. */
   startAt?: number
   /**
+   * A submitted attempt, read back: the learning-mode screen opened already
+   * marked, with the answers the student gave and the marks they were given.
+   * Nothing can be changed and nothing is saved.
+   */
+  attempt?: {
+    id: string
+    responses: Record<string, AnswerResponse>
+    score: number
+    maxScore: number
+    results: QuestionResult[]
+  }
+  /**
    * Retrying mistakes rather than sitting one paper: the same learning-mode
    * screen, titled and linked for the mistake bank, each question labelled
    * with the paper it came from, and every check saved to the bank.
@@ -128,14 +140,20 @@ const TYPE_LABEL: Record<QuestionWithOptions['type'], string> = {
  * nobody has to scroll past the question to find it.
  */
 export function ExamRunner(props: ExamRunnerProps) {
-  const { setId, mode, questions, meta, isSignedIn, startAt, review, locked } = props
+  const { setId, mode, questions, meta, isSignedIn, startAt, review, locked, attempt } = props
   // Picking and typing answers is open to all; seeing an answer and submitting ask for a Google sign-in.
   const { openSignIn } = useSignIn()
   const router = useRouter()
   const learning = mode === 'learning'
   // Learning mode keeps its own scratch answers: checking yourself against the
   // key must never leak into — or be restored from — a timed attempt.
-  const storageKey = review ? 'qp:mistakes' : learning ? `qp:learning:${setId}` : `qp:attempt:${setId}`
+  const storageKey = attempt
+    ? `qp:review:${attempt.id}`
+    : review
+      ? 'qp:mistakes'
+      : learning
+        ? `qp:learning:${setId}`
+        : `qp:attempt:${setId}`
 
   /**
    * In-progress answers survive a refresh — refreshing mid-paper is common and
@@ -148,11 +166,24 @@ export function ExamRunner(props: ExamRunnerProps) {
   const draft = useMemo(() => parseDraft(draftJson), [draftJson])
   const [edits, setEdits] = useState<Draft | null>(null)
 
-  const responses = edits?.responses ?? draft.responses
+  const responses = attempt?.responses ?? edits?.responses ?? draft.responses
   const markedIds = edits?.marked ?? draft.marked
   const marked = useMemo(() => new Set(markedIds), [markedIds])
 
-  const [graded, setGraded] = useState<GradeResponse | null>(null)
+  const [graded, setGraded] = useState<GradeResponse | null>(() =>
+    attempt
+      ? {
+          saved: true,
+          attemptId: attempt.id,
+          score: attempt.score,
+          maxScore: attempt.maxScore,
+          correctCount: attempt.results.filter((r) => r.isCorrect).length,
+          autoMarkedCount: attempt.results.filter((r) => r.autoMarked).length,
+          manualCount: attempt.results.filter((r) => !r.autoMarked).length,
+          results: attempt.results,
+        }
+      : null,
+  )
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [index, setIndex] = useState(() =>
@@ -244,6 +275,8 @@ export function ExamRunner(props: ExamRunnerProps) {
   const verdictFor = useCallback(
     (questionId: string): 'correct' | 'incorrect' | null => {
       const result = resultsById.get(questionId)
+      // A submitted attempt read back: a question left blank was skipped, not got wrong.
+      if (attempt && !isAnswered(responses[questionId])) return null
       if (result?.autoMarked) return result.isCorrect ? 'correct' : 'incorrect'
       // A question checked in learning mode shows its verdict on the palette too.
       if (learning && checked.has(questionId) && isAnswered(responses[questionId])) {
@@ -253,7 +286,7 @@ export function ExamRunner(props: ExamRunnerProps) {
       }
       return null
     },
-    [resultsById, learning, checked, responses, questions],
+    [resultsById, learning, checked, responses, questions, attempt],
   )
 
   // Signed out, only the paper's first questions are here; the rest are
@@ -458,7 +491,7 @@ export function ExamRunner(props: ExamRunnerProps) {
         ? gradeQuestion(question, responses[question.id])
         : learningModeResult(question)
       : null
-  const verdict = graded ? result : checkedHere && answered ? shownResult : null
+  const verdict = graded ? (attempt && !answered ? null : result) : checkedHere && answered ? shownResult : null
   const last = index === questions.length - 1
   const negative = Number(question.negative_marks)
 
@@ -509,7 +542,16 @@ export function ExamRunner(props: ExamRunnerProps) {
           : undefined
       }
       footer={
-        graded ? (
+        attempt ? (
+          <div className="flex flex-col gap-2">
+            <Link href={`/result/${attempt.id}`} className={buttonClass('outline', 'lg', 'w-full')}>
+              Back to result
+            </Link>
+            <Link href={`/paper/${setId}`} className={buttonClass('primary', 'lg', 'w-full')}>
+              Re-attempt
+            </Link>
+          </div>
+        ) : graded ? (
           <div className="flex flex-col gap-2">
             <Link href={`/practice/${setId}?mode=learning`} className={buttonClass('primary', 'lg', 'w-full')}>
               Review with solutions
@@ -625,11 +667,11 @@ export function ExamRunner(props: ExamRunnerProps) {
           )}
         </div>
 
-        {review ? null : <ModeSwitch setId={setId} mode={mode} isSignedIn={isSignedIn} className="hidden md:flex" />}
+        {review || attempt ? null : <ModeSwitch setId={setId} mode={mode} isSignedIn={isSignedIn} className="hidden md:flex" />}
 
         {learning ? (
-          <span className="rounded-control bg-surface-2 px-3 py-2 text-meta text-ink-muted md:hidden">
-            Learning mode
+          <span className={`rounded-control bg-surface-2 px-3 py-2 text-meta text-ink-muted ${attempt ? '' : 'md:hidden'}`}>
+            {attempt ? 'Your answers' : 'Learning mode'}
           </span>
         ) : (
           <ExamTimer countdownFrom={meta.durationMinutes} frozen={graded !== null} elapsedRef={elapsedRef} />
@@ -683,7 +725,7 @@ export function ExamRunner(props: ExamRunnerProps) {
           ) : (
           <div ref={scroller} className="h-full overflow-y-auto">
             <div ref={questionColumn} className={`mx-auto max-w-4xl px-4 py-5 sm:px-8 sm:py-6 ${revealed && learning ? 'pb-36 sm:pb-36' : ''}`}>
-              {graded ? <GradedBanner graded={graded} isSignedIn={isSignedIn} /> : null}
+              {graded && !attempt ? <GradedBanner graded={graded} isSignedIn={isSignedIn} /> : null}
 
               {questionHeader}
 
