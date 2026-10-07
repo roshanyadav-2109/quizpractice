@@ -1,12 +1,14 @@
 import { timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
-import { refresh } from '@/lib/cache'
+import { refresh, refreshHere } from '@/lib/cache'
 
 const input = z.object({
   tags: z
     .array(z.string().regex(/^(taxonomy|catalogue|spotlight|solutions|search|activity|(set|user):[0-9a-f-]{36})$/, 'Unknown tag.'))
     .min(1)
     .max(50),
+  /** Set by another copy of the app relaying a change it has already handled: expire here and stop (no purge, no relay). */
+  peer: z.boolean().optional(),
 })
 
 /** Whether the request carries the revalidation secret, compared in constant time. */
@@ -27,6 +29,7 @@ export async function POST(request: Request) {
   if (!authorised(request)) return Response.json({ error: 'Not allowed.' }, { status: 401 })
   const parsed = input.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return Response.json({ error: parsed.error.issues[0].message }, { status: 400 })
-  refresh(...parsed.data.tags)
+  if (parsed.data.peer) refreshHere(...parsed.data.tags)
+  else refresh(...parsed.data.tags)
   return Response.json({ refreshed: parsed.data.tags })
 }

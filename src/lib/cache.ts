@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 import { supabaseAnonKey, supabaseUrl } from '@/lib/env'
 import { bumpContentVersion } from '@/lib/content-version'
 import { purgeEdgeForTags } from '@/lib/edge/purge'
+import { notifyPeers } from '@/lib/edge/peers'
 import { anyAffectsPublicPages } from '@/lib/edge/tags'
 
 /**
@@ -106,11 +107,8 @@ export async function personal<T>(
   return read(me.id)
 }
 
-/** Drops cached entries now, so the next read goes to the database. */
-export function refresh(...tags: string[]): void {
-  // Public content changed: tell every copy of the app to drop what it holds in memory (see content-version.ts), first of all, so that
-  // the Cloudflare purge below can never fetch a page built from stale memory.
-  if (anyAffectsPublicPages(tags)) bumpContentVersion()
+/** Drops this copy's cached entries now, so its next read goes to the database. (A copy told by another one does only this.) */
+export function refreshHere(...tags: string[]): void {
   for (const tag of tags) revalidateTag(tag, { expire: 0 })
   // The catalogue pages are rendered once and served from the CDN, and they
   // read the taxonomy and paper list through an in-process memo, so a tag
@@ -120,7 +118,22 @@ export function refresh(...tags: string[]): void {
   if (tags.includes(TAG.catalogue) || tags.includes(TAG.taxonomy)) {
     revalidatePath('/', 'layout')
   }
-  // Last: Cloudflare's copies of the public pages go too, at the same moment, for everyone. Only for tags that public pages show;
-  // a student's own attempts (user:<id>) never cause one. A no-op without CLOUDFLARE_PURGE_TOKEN.
-  purgeEdgeForTags(tags)
+}
+
+/**
+ * Drops cached entries now, so the next read goes to the database, in every copy of the app and, for public content, at Cloudflare.
+ *
+ *   1. The shared "content changed" signal is written first, so every copy drops what it holds in memory (content-version.ts).
+ *   2. This copy expires its caches; the other copies are told to expire theirs, and answer (peers.ts). Next.js expires a cache only
+ *      in the process that was told, so without this half the visitors could still get the old page.
+ *   3. Only then, and only for tags that public pages show, Cloudflare's copies are cleared (edge/purge.ts): a purge sooner would let
+ *      Cloudflare fetch the old page from a copy that had not yet heard, and keep it.
+ * A no-op beyond step 2 without APP_PEER_URLS / CLOUDFLARE_PURGE_TOKEN, so development behaves as always. Never waits and never fails.
+ */
+export function refresh(...tags: string[]): void {
+  if (anyAffectsPublicPages(tags)) bumpContentVersion()
+  refreshHere(...tags)
+  void notifyPeers(tags)
+    .catch(() => undefined)
+    .then(() => purgeEdgeForTags(tags))
 }
