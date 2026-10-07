@@ -36,31 +36,8 @@ interface Source {
   long?: boolean
 }
 
-// Channel ids come from YouTube's own lookup (channels.list by handle), checked by name and subscriber count.
-const SOURCES: Source[] = [
-  { tag: 'Karan Aujla', channel: 'UC3XBkDeCVXCoCofFgfUZXGw', pages: 3 },
-  { tag: 'Diljit Dosanjh', channel: 'UCZRdNleCgW-BGUJf-bbjzQg', pages: 7 },
-  { tag: 'AP Dhillon', channel: 'UCsaXTlOmt0o9aGeC_n_r8VQ', pages: 3 },
-  { tag: 'Sidhu Moose Wala', channel: 'UC9ChdqQRCaZmTCwSJ49tcbw', pages: 3 },
-  { tag: 'Yo Yo Honey Singh', channel: 'UC1KonH1j8WMhc5cT6Bp7NtA', pages: 6 },
-  { tag: 'Guru Randhawa', channel: 'UC8MyBFjXbTezvZgMTEBFwgA', pages: 8 },
-  { tag: 'Jubin Nautiyal', channel: 'UCzqQvVAkCEFrWI2VOPzFpeg', pages: 7 },
-  { tag: 'Anuv Jain', channel: 'UCafUh796DToiY2U3s7X_WTw', pages: 2 },
-  { tag: 'Atif Aslam', channel: 'UCF4uIIqbIy05Cmzx3rRt_8g', pages: 3 },
-  { tag: 'Neha Kakkar', channel: 'UCicMnWThgzNjUmqpd-nUTXQ', pages: 6 },
-  { tag: 'Dhvani Bhanushali', channel: 'UCHB7C9wDcFQguDm84nh9KCw', pages: 7 },
-  // Labels: most Bollywood and Punjabi songs are published here, by singers who have no channel of their own.
-  { tag: 'T-Series', channel: 'UCq-Fj5jknLsUf-MWSy4_brA', pages: 14 },
-  { tag: 'Sony Music India', channel: 'UC56gTxNs4f9xZ7Pa2i5xNzg', pages: 12 },
-  { tag: 'Zee Music Company', channel: 'UCFFbwnve3yF62-tVXkTyHqg', pages: 12 },
-  { tag: 'Tips Official', channel: 'UCJrDMFOdv1I2k8n9oK_V21w', pages: 12 },
-  { tag: 'Speed Records', channel: 'UCOsyDsO5tIt-VZ1iwjdQmew', pages: 12 },
-  { tag: 'Tips Punjabi', channel: 'UCF8Ar7alYrtOI5SF6b7T0xA', pages: 8 },
-  { tag: 'Saregama Punjabi', channel: 'UCSdWkYk9pk3DHTXbof_R7XQ', pages: 6 },
-  // Study music.
-  { tag: 'Lo-fi', channel: 'UCSJ4gkVC6NrvII8umztf0Ow', pages: 6, long: true },
-  { tag: 'Lo-fi', channel: 'UCOxqgCwgOqC2lMqC5PYz_Dg', pages: 6, long: true },
-]
+// The channels are in scripts/music/channels.json (found with scripts/music/find-channels.mts, checked by name and audience).
+const SOURCES: Source[] = JSON.parse(readFileSync(fileURLToPath(new URL('./channels.json', import.meta.url)), 'utf8'))
 
 let points = 0
 async function api<T>(path: string, params: Record<string, string>): Promise<T> {
@@ -123,6 +100,14 @@ interface Track {
 }
 
 const found = new Map<string, Track>()
+
+// --only=Shubh,Badshah: fetch just those sources and keep everything else already in the catalogue (a few points,
+// not a full rebuild).
+const ONLY = process.argv.find((arg) => arg.startsWith('--only='))?.slice('--only='.length).split(',').map((tag) => tag.trim())
+if (ONLY) {
+  const existing = JSON.parse(readFileSync(OUT, 'utf8')) as { tracks: Track[] }
+  for (const track of existing.tracks) if (!ONLY.includes(track.g)) found.set(track.i, track)
+}
 function keep(video: Video, tag: string, long: boolean) {
   const length = seconds(video.contentDetails.duration)
   const { snippet } = video
@@ -147,7 +132,7 @@ function keep(video: Video, tag: string, long: boolean) {
 
 // 1. India's most-popular music right now.
 let token: string | undefined
-for (let page = 0; page < 4; page++) {
+for (let page = 0; page < (ONLY ? 0 : 4); page++) {
   const chart = await api<{ items: Video[]; nextPageToken?: string }>('videos', {
     part: 'snippet,contentDetails,statistics,status',
     chart: 'mostPopular',
@@ -163,7 +148,7 @@ for (let page = 0; page < 4; page++) {
 console.log('chart:', found.size, 'songs so far')
 
 // 2. Each channel's newest uploads.
-for (const source of SOURCES) {
+for (const source of SOURCES.filter((entry) => !ONLY || ONLY.includes(entry.tag))) {
   const ids: string[] = []
   let next: string | undefined
   for (let page = 0; page < source.pages; page++) {
