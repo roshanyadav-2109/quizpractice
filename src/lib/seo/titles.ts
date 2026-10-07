@@ -138,11 +138,13 @@ export const titles = {
       ])
     }
     const term = paper.term?.short ?? ''
+    // A paper known only by its term has that term for its date: say it once, not "Jan 2022: Jan 2022".
+    const when = term && date !== term ? `${term}: ${date}` : date || term
     return fit([
-      `${short} ${paper.examType.name} PYQ ${term}: ${date}${set} with Video Solutions`,
-      `${short} ${paper.examType.name} PYQ ${term}: ${date}${set} with Solutions`,
+      `${short} ${paper.examType.name} PYQ ${when}${set} with Video Solutions`,
+      `${short} ${paper.examType.name} PYQ ${when}${set} with Solutions`,
       `${short} ${paper.examType.name} PYQ ${date}${set} with Solutions`,
-      `${short} ${paper.examType.name} PYQ ${date}${set} · IITM BS`,
+      `${short} ${paper.examType.name} PYQ ${date}${set} | IITM BS`,
     ])
   },
   paperHeading(paper: PaperEntry): string {
@@ -157,7 +159,7 @@ export const titles = {
   question(stem: string, paper: PaperEntry, number: number): string {
     const month = paper.term ? sittingDate(paper.sessionDate).replace(/^\d+\s+/, '') : ''
     const context = `${shortName(paper.subject)} ${paper.examType.name} ${month}`.replace(/\s+/g, ' ').trim()
-    if (!stem) return `${context} PYQ Q${number} with Video Solution · IITM BS`
+    if (!stem) return `${context} PYQ Q${number} with Video Solution | IITM BS`
     const cut = stem.length > 44 ? `${stem.slice(0, 43).replace(/\s+\S*$/, '')}…` : stem
     return `${cut} | ${context} PYQ Video Solution`
   },
