@@ -5,6 +5,7 @@ import { MusicNotes, Stop, X } from '@/components/ui/icons'
 import { buttonClass } from '@/components/ui/primitives'
 import { SHOW_PLAYER } from '@/lib/music/config'
 import { STATIONS } from '@/lib/music/stations'
+import type { Hit } from '@/lib/music/search'
 import { parseMusicLink, type MusicSource } from '@/lib/music/youtube'
 
 /**
@@ -29,6 +30,7 @@ interface YTPlayer {
   pauseVideo(): void
   nextVideo(): void
   previousVideo(): void
+  loadVideoById(videoId: string): void
   setVolume(volume: number): void
   getPlayerState(): number
   getVideoData(): { title?: string; author?: string; video_id?: string }
@@ -58,10 +60,14 @@ declare global {
 }
 
 const PLAYING = 1
+const ENDED = 0
 const PAUSED = 2
 const BUFFERING = 3
 /** YouTube's refusals: 101 and 150 mean the owner does not allow the video to be played on other sites. */
 const NOT_ALLOWED = new Set([101, 150])
+
+/** One tap to a search: the artists students ask for most. */
+const QUICK = ['Karan Aujla', 'Diljit Dosanjh', 'AP Dhillon', 'Arijit Singh', 'Neha Kakkar', 'Jubin Nautiyal', 'Punjabi', 'Lo-fi']
 
 let apiLoading: Promise<YTNamespace> | null = null
 function loadApi(): Promise<YTNamespace> {
@@ -141,6 +147,11 @@ export function FocusMusic() {
   const [now, setNow] = useState<NowPlaying | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [isList, setIsList] = useState(false)
+  const queue = useRef<string[]>([])
+  const [queueLeft, setQueueLeft] = useState(0)
+  const [query, setQuery] = useState('')
+  const [hits, setHits] = useState<Hit[]>([])
+  const [searched, setSearched] = useState(false)
 
   useEffect(() => {
     volume.current = prefs.volume
@@ -169,6 +180,30 @@ export function FocusMusic() {
     return () => document.removeEventListener('keydown', onKey)
   }, [open])
 
+  // The search box: asks our own server, which answers from its catalogue (no YouTube request), a moment after typing stops.
+  useEffect(() => {
+    if (!open) return
+    const controller = new AbortController()
+    const timer = window.setTimeout(
+      () => {
+        fetch(`/api/music/search?q=${encodeURIComponent(query)}`, { signal: controller.signal })
+          .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
+          .then((body: { results: Hit[]; searched: boolean }) => {
+            setHits(body.results)
+            setSearched(body.searched)
+          })
+          .catch(() => {
+            // Aborted by the next keystroke, or offline: keep what is shown.
+          })
+      },
+      query ? 250 : 0,
+    )
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [open, query])
+
   function remember(next: Partial<Prefs>) {
     const merged = { ...prefs, ...next }
     setPrefs(merged)
@@ -188,10 +223,15 @@ export function FocusMusic() {
     setNow(null)
     setState('idle')
     setIsList(false)
+    queue.current = []
+    setQueueLeft(0)
   }
 
-  async function begin(id: string, source: MusicSource) {
+  async function begin(id: string, source: MusicSource, following: string[] = [], first?: Hit) {
     stop()
+    queue.current = following
+    setQueueLeft(following.length)
+    if (first) setNow({ title: first.title, author: first.channel, videoId: first.id })
     setProblem(null)
     setChoice(id)
     setState('loading')
@@ -239,6 +279,11 @@ export function FocusMusic() {
             setState('playing')
           } else if (event.data === PAUSED) {
             setState('paused')
+          } else if (event.data === ENDED && queue.current.length > 0) {
+            // The song finished: the next one from the results it was picked from.
+            const next = queue.current.shift()
+            setQueueLeft(queue.current.length)
+            if (next) event.target.loadVideoById(next)
           }
         },
         onError: (event) => {
@@ -264,6 +309,22 @@ export function FocusMusic() {
     if (!station) return
     remember({ choice: id })
     void begin(id, station.source)
+  }
+
+  function playHit(list: Hit[], at: number) {
+    const picked = list[at]
+    if (!picked) return
+    void begin(`song:${picked.id}`, { kind: 'video', id: picked.id }, list.slice(at + 1).map((entry) => entry.id), picked)
+  }
+
+  function nextSong() {
+    if (isList) {
+      player.current?.nextVideo()
+      return
+    }
+    const next = queue.current.shift()
+    setQueueLeft(queue.current.length)
+    if (next) player.current?.loadVideoById(next)
   }
 
   function playLink() {
@@ -316,7 +377,7 @@ export function FocusMusic() {
           id={panelId}
           role="dialog"
           aria-label="Study music"
-          className="fixed top-[4.25rem] right-3 z-40 w-[min(22rem,calc(100vw-1.5rem))] rounded-card border border-rule bg-surface p-3"
+          className="fixed top-[4.25rem] right-3 z-40 max-h-[calc(100dvh-5.5rem)] w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto rounded-card border border-rule bg-surface p-3"
         >
           <div className="flex items-center gap-2">
             <p className="flex-1 text-ui font-medium text-ink">Study music</p>
@@ -358,8 +419,8 @@ export function FocusMusic() {
                     {state === 'playing' ? 'Pause' : state === 'tap' ? 'Start' : 'Play'}
                   </button>
                 ) : null}
-                {isList && (state === 'playing' || state === 'paused') ? (
-                  <button type="button" onClick={() => player.current?.nextVideo()} className={buttonClass('outline', 'sm')}>
+                {(isList || queueLeft > 0) && (state === 'playing' || state === 'paused') ? (
+                  <button type="button" onClick={nextSong} className={buttonClass('outline', 'sm')}>
                     Next song
                   </button>
                 ) : null}
@@ -371,7 +432,60 @@ export function FocusMusic() {
             </div>
           ) : null}
 
-          <p className="mt-3 text-micro text-ink-faint">Stations</p>
+          <div className="mt-3">
+            <label htmlFor={`${panelId}-search`} className="text-micro text-ink-faint">
+              Search a song or an artist
+            </label>
+            <input
+              id={`${panelId}-search`}
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="Try: karan aujla"
+              className="mt-1 h-9 w-full rounded-control border border-rule bg-surface px-3 text-meta text-ink placeholder:text-ink-faint"
+            />
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {QUICK.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => setQuery(name)}
+                  className="rounded-full border border-rule px-2.5 py-1 text-micro text-ink-muted hover:border-rule-strong hover:text-ink"
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            <p className="mt-3 text-micro text-ink-faint">{searched ? `${hits.length} found` : 'Popular this year'}</p>
+            {searched && hits.length === 0 ? (
+              <p className="mt-1 text-meta text-ink-muted">Nothing found for that yet. Try the artist&apos;s name, or paste a YouTube link below.</p>
+            ) : (
+              <ul className="mt-1 flex flex-col">
+                {hits.map((hit, at) => (
+                  <li key={hit.id}>
+                    <button
+                      type="button"
+                      onClick={() => playHit(hits, at)}
+                      className={`flex w-full items-center gap-3 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-surface-2 ${now?.videoId === hit.id ? 'bg-surface-2' : ''}`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element -- YouTube's own thumbnail; nothing to optimise */}
+                      <img src={`https://i.ytimg.com/vi/${hit.id}/default.jpg`} alt="" width={48} height={36} loading="lazy" className="h-9 w-12 shrink-0 rounded-[3px] bg-surface-2 object-cover" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-ui text-ink">{hit.title}</span>
+                        <span className="block truncate text-micro text-ink-muted">
+                          {hit.channel} · {Math.floor(hit.seconds / 60)}:{String(hit.seconds % 60).padStart(2, '0')}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <p className="mt-3 text-micro text-ink-faint">Lo-fi radio stations</p>
           <ul className="mt-1 flex flex-col">
             {STATIONS.map((station) => {
               const on = choice === station.id && live
