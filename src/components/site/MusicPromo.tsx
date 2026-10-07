@@ -115,7 +115,7 @@ export function MusicPromo() {
         aria-labelledby={titleId}
         aria-describedby={bodyId}
         tabIndex={-1}
-        className="qs-promo-in relative flex max-h-[94dvh] w-full max-w-[53rem] flex-col overflow-y-auto rounded-t-card border border-rule bg-surface outline-none focus-visible:outline-none sm:flex-row sm:overflow-hidden sm:rounded-card"
+        className="qs-promo-in relative flex max-h-[94dvh] w-full max-w-[53rem] flex-col overflow-hidden rounded-t-card border border-rule bg-surface outline-none focus-visible:outline-none sm:flex-row sm:rounded-card"
       >
         <button
           type="button"
@@ -127,24 +127,27 @@ export function MusicPromo() {
         </button>
 
         {/* The picture sits above the words on a phone and beside them from a tablet up. */}
-        <div className="bg-canvas px-5 pt-8 sm:order-2 sm:flex sm:w-[46%] sm:shrink-0 sm:items-center sm:px-6 sm:py-8">
-          <MusicPromoArt className="mx-auto h-auto w-full max-w-[19rem] sm:max-w-none" />
+        <div className="bg-canvas px-5 pt-6 sm:order-2 sm:flex sm:w-[46%] sm:shrink-0 sm:items-center sm:px-6 sm:py-8 [@media(max-height:480px)]:py-4">
+          <MusicPromoArt className="mx-auto h-auto w-full max-w-[14rem] sm:max-w-none" />
         </div>
 
-        <div className="flex flex-1 flex-col justify-center px-6 pt-6 pb-6 sm:order-1 sm:px-10 sm:py-10">
+        <div className="flex flex-1 flex-col justify-center px-6 pt-5 pb-5 sm:order-1 sm:px-10 sm:py-10 [@media(max-height:480px)]:py-5">
           <p className="inline-flex w-fit items-center gap-2 rounded-full bg-accent-soft px-3 py-1 text-micro font-medium text-accent">
             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />
             New on Quiz Space
           </p>
-          <h2 id={titleId} className="mt-4 text-[1.75rem] leading-[1.15] font-medium text-balance text-ink sm:text-[2.125rem]">
+          <h2 id={titleId} className="mt-3 text-[1.625rem] leading-[1.15] font-medium text-balance text-ink sm:text-[2.125rem] [@media(max-height:480px)]:text-[1.625rem]">
             Practise your PYQs with your music on.
           </h2>
-          <p id={bodyId} className="mt-3 text-body text-ink-muted">
+          <p id={bodyId} className="mt-2 text-body text-ink-muted sm:hidden">
+            Pick a song and practise without leaving the page.
+          </p>
+          <p className="mt-3 hidden text-body text-ink-muted sm:block">
             Put your earphones in, pick a song, and work through the papers without leaving the page. The papers and the playlist, in one
             place, only on Quiz Space.
           </p>
 
-          <ul className="mt-5 flex flex-col gap-2.5">
+          <ul className="mt-5 hidden flex-col gap-2.5 sm:flex [@media(max-height:620px)]:hidden">
             {POINTS.map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-center gap-3 text-ui text-ink">
                 <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-surface-2 text-ink">
@@ -155,7 +158,7 @@ export function MusicPromo() {
             ))}
           </ul>
 
-          <div className="mt-7 flex flex-wrap items-center gap-3">
+          <div className="mt-5 flex flex-wrap items-center gap-3 sm:mt-7">
             <button type="button" onClick={close} className={buttonClass('primary', 'lg')}>
               Start practising
             </button>
