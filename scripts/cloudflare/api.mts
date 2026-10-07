@@ -55,11 +55,11 @@ export async function cloudflare<T = unknown>(method: string, path: string, toke
 export const describeErrors = (reply: ApiReply) => reply.errors.map((e) => `${e.code ?? ''} ${e.message ?? ''}`.trim()).join('; ') || `HTTP ${reply.status}`
 
 /** A read-only look at the live site as an ordinary visitor (a browser-like agent: Cloudflare turns away the default curl one). */
-export async function live(path: string, headers: Record<string, string> = {}): Promise<{ status: number; cacheControl: string }> {
+export async function live(path: string, headers: Record<string, string> = {}): Promise<{ status: number; cacheControl: string; location: string }> {
   const res = await fetch(`${settings.liveBase}${path}`, {
     redirect: 'manual',
     headers: { 'user-agent': 'Mozilla/5.0 (compatible; quizspace-edge-preflight)', ...headers },
   })
   await res.arrayBuffer()
-  return { status: res.status, cacheControl: res.headers.get('cache-control') ?? '' }
+  return { status: res.status, cacheControl: res.headers.get('cache-control') ?? '', location: res.headers.get('location') ?? '' }
 }

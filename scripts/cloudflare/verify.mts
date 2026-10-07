@@ -252,12 +252,35 @@ for (const stage of STAGES) {
       check(second.cf !== 'HIT' || (second.status === 200 && isHtml(second)), `${path.padEnd(52)} ${first.status} ${first.cf}/${second.cf}`, `cache-control "${first.cc}"`)
     }
 
+    group('crawlers are never turned away: an address carrying a hash ends on the real page, 200, the same one everybody gets')
+    const crawlers: Array<[string, string]> = [
+      ['OpenAI search', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.4; +https://openai.com/searchbot'],
+      ['Googlebot', 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'],
+      ['Bing', 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)'],
+      ['an AI assistant', 'Mozilla/5.0 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com)'],
+    ]
+    for (const path of ['/', '/pyq/java', '/pyq/java/end-term', '/pyq/java/end-term/13-sep-2026-1', '/exam/end-term', '/program/data-science/foundation', '/year/2026']) {
+      const normal = await get(path, { 'user-agent': 'Mozilla/5.0 Chrome' })
+      const ended: string[] = []
+      for (const [name, agent] of crawlers) {
+        const hop = await get(`${path}?_rsc=Ec01_6WAz16-H7dK`, { 'user-agent': agent })
+        const landing = await get(String(hop.headers.location ?? ''), { 'user-agent': agent })
+        if (!(hop.status === 308 && !/_rsc/.test(String(hop.headers.location)) && landing.status === 200 && isHtml(landing) && landing.md5 === normal.md5)) ended.push(`${name}: ${hop.status} -> ${landing.status}`)
+      }
+      check(ended.length === 0, `${path.padEnd(40)} ${crawlers.length} crawlers: redirect, then the real page`, ended.join('; '))
+    }
+    // The clean address is what a cache keeps: the redirect itself is never kept, and the page it leads to is.
+    const redirected = await get('/year/2026?_rsc=Ec01_6WAz16-H7dK', { 'user-agent': crawlers[0][1] })
+    const redirected2 = await get('/year/2026?_rsc=Ec01_6WAz16-H7dK', { 'user-agent': crawlers[0][1] })
+    check(redirected.cf !== 'HIT' && redirected2.cf !== 'HIT' && redirected2.status === 308, `the redirect is never kept (${redirected.cf}/${redirected2.cf})`)
+    check((await get('/year/2026')).cf === 'HIT', 'and the clean page it leads to is served from the cache')
+
     group('Next.js navigation requests (?_rsc=): the mix-up attack and its guard')
     const hashTree = await hashFor('/exam/quiz-1', RSC_PREFETCH)
     const hashPage = await hashFor('/pyq/java', RSC_PAGE)
     // 1. An attacker asks for the PAGE at the address real navigation uses, before any visitor does.
     const attack = await get(`/exam/quiz-1?_rsc=${hashTree}`)
-    check(attack.status === 400 && /no-store/.test(attack.cc), `a page request carrying a copied hash is refused: ${attack.status}, "${attack.cc}"`)
+    check(attack.status === 308 && /no-store/.test(attack.cc) && attack.headers.location === '/exam/quiz-1', `a page request carrying a copied hash is sent on to the clean address: ${attack.status} to ${attack.headers.location}, "${attack.cc}"`)
     // 2. A genuine navigation request with the same hash.
     const real1 = await get(`/exam/quiz-1?_rsc=${hashTree}`, RSC_PREFETCH)
     const real2 = await get(`/exam/quiz-1?_rsc=${hashTree}`, RSC_PREFETCH)
@@ -530,7 +553,7 @@ group('\nthe apply and purge tools, against a pretend Cloudflare API (your real 
   // The preflight reads the live site: here the real Caddy chain, then a site with no cache policy.
   zone.rules = null
   r = await run('apply', ['--stage=2'])
-  check(r.code === 0 && /preflight: the live site has the cache policy \(errors are no-store, mismatched navigation hashes are refused\)/.test(r.out), 'stage 2 preflight passes against the production Caddy file', r.out.slice(-300))
+  check(r.code === 0 && /preflight: the live site has the cache policy \(errors are no-store, a navigation hash without its header is redirected to the clean address\)/.test(r.out), 'stage 2 preflight passes against the production Caddy file', r.out.slice(-300))
   r = await run('apply', ['--stage=1', '--apply'], { EDGE_LIVE_BASE: `http://127.0.0.1:${ORIGIN}` })
   check(r.code === 1 && /Preflight failed/.test(r.out) && held() === null, 'against a site without the cache policy it refuses before changing anything', r.out.slice(-250))
   r = await run('apply', ['--stage=2'], { EDGE_LIVE_BASE: `http://127.0.0.1:${ORIGIN}` })

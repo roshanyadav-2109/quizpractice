@@ -57,15 +57,15 @@ if (!remove && stage >= 1 && !flag('force')) {
   }
   if (stage >= 2) {
     const mismatch = await live('/pyq/java?_rsc=edge-preflight')
-    if (mismatch.status !== 400 || !/no-store/i.test(mismatch.cacheControl)) {
+    if (mismatch.status !== 308 || !/no-store/i.test(mismatch.cacheControl) || /_rsc/i.test(mismatch.location) || !mismatch.location.startsWith('/pyq/java')) {
       console.error(
-        `\nPreflight failed: a page request carrying a navigation hash but no RSC header answers ${mismatch.status}, not 400.\n` +
+        `\nPreflight failed: a page request carrying a navigation hash but no RSC header answers ${mismatch.status} (to "${mismatch.location}"), not a permanent redirect to the clean address.\n` +
           'Stage 2 depends on that guard in Caddy; without it a copied hash could replace a navigation payload. Deploy the Caddy policy first.',
       )
       process.exit(1)
     }
   }
-  console.log('preflight: the live site has the cache policy (errors are no-store' + (stage >= 2 ? ', mismatched navigation hashes are refused' : '') + ')')
+  console.log('preflight: the live site has the cache policy (errors are no-store' + (stage >= 2 ? ', a navigation hash without its header is redirected to the clean address' : '') + ')')
 }
 
 // 2. What the zone has now.

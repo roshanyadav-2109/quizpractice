@@ -59,16 +59,21 @@ quizspace.unknowniitians.com {
 
 	# ---- What a cache in front of this site (Cloudflare) may keep: see deploy/cloudflare/README.md ----------------------------
 	# 1. Next.js marks its navigation requests with ?_rsc=<hash> AND the header "RSC: 1"; the page and its navigation payload share
-	#    one address apart from that. A request with the hash but without the header is not a navigation: it is a script or a bot
-	#    (a crawler was found sending these by the thousand, each answered with the whole page). Left alone, a cache could keep that
-	#    page under the key real navigation uses and break link clicks until it expired. It gets a 400 that nothing may keep.
+	#    one address apart from that. A request with the hash but without the header is not a navigation: it is a crawler that found
+	#    such an address and fetches it as a page (OpenAI's search crawler did, 11,000 times in two days, and for some pages that was
+	#    the only address it knew). Left alone, a cache could keep that page under the key real navigation uses and break link
+	#    clicks until it expired. So it is sent on, with a permanent redirect, to the same address without the parameter: the crawler
+	#    reads the real page there (and learns the clean address), the cache sees nothing odd, nobody is turned away.
 	@rscMismatch {
 		query _rsc=*
 		not header Rsc 1
 	}
 	handle @rscMismatch {
 		header Cache-Control "no-store"
-		respond "Not a page address" 400
+		route {
+			uri query -_rsc
+			redir {uri} 308
+		}
 	}
 
 	# 2. An error is never kept. The app gives "not found" pages the same s-maxage as real ones; a cache that kept one would go on

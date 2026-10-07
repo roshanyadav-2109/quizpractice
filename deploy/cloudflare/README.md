@@ -28,10 +28,13 @@ So: worth having before you promote the site; not urgent, and not a speed-up you
 1. **Navigation requests share an address with the page.** Next.js asks for a page's data at the page's own address plus
    `?_rsc=<hash>` and an `RSC: 1` header. Cloudflare ignores the `Vary` header, so a plain request carrying a copied hash would be
    stored under the key real navigation uses, and every link click on that page would then get a whole page instead of data (Next
-   falls back to a full reload) until it expired. **This is not theoretical: in the last 57 hours 11,312 requests, all from bots,
-   carried a hash without the header, each answered with the full 270 KB page.** Stopped by (a) Caddy refusing such a request
-   with `400 no-store` and (b) the rules never storing anything with `rsc` in the query in stages 0 and 1. The tests run the attack
-   and show it works without the guard (`control:` in `npm run edge:verify`).
+   falls back to a full reload) until it expired. It is not an attack that triggers this but an ordinary crawler: in the last 57 hours
+   11,312 requests from **OpenAI's search crawler** (42 addresses, 718 pages, 388 different hashes) fetched such addresses as pages, each
+   answered with the full 270 KB page; for about 170 of those pages that was the only address it had found. Stopped by (a) Caddy
+   **redirecting** such a request (hash, no header) with a permanent 308 to the same address without the parameter, `no-store`: the
+   crawler follows it and reads the real page, byte-identical to the normal one, so no crawler is ever turned away and every page stays
+   rankable (tested for OpenAI, Google, Bing and an AI assistant on seven pages), and (b) the rules never storing anything with `rsc`
+   in the query in stages 0 and 1. The tests run the mix-up and show it works without the guard (`control:` in `npm run edge:verify`).
 2. **"Not found" pages carry the same `s-maxage` as real pages** (1 to 24 hours). A cache that kept one would go on saying "not
    found" after the paper was published. Stopped by Caddy marking every 4xx/5xx `no-store`.
 3. **A deploy changes the file names inside pages.** A page kept before a deploy names script files the new release no longer
@@ -64,9 +67,9 @@ Sizes: 1 / 3 / 4 rules of the 10 the Free plan allows. Expressions use only fiel
 
 ## Rollout, in this order (each step can be undone)
 
-**A. Caddy policy to the server** (`deploy/vps/quizspace.caddy`: the `_rsc` guard, errors `no-store`, the static pool).
-This changes how the site is served even before any Cloudflare rule exists (it also stops the bot requests above and serves script
-files straight from disk), so do it on its own and watch for a day.
+**A. Caddy policy to the server** (`deploy/vps/quizspace.caddy`: the `_rsc` redirect, errors `no-store`, the static pool).
+This changes how the site is served even before any Cloudflare rule exists (it also turns the crawler's `?_rsc=` requests into one cheap
+redirect instead of a full page each, and serves script files straight from disk), so do it on its own and watch for a day.
 ```
 scp -i ~/.ssh/quizspace_vps deploy/vps/quizspace.caddy root@62.72.29.5:/etc/caddy/quizspace.caddy.new
 ssh -i ~/.ssh/quizspace_vps root@62.72.29.5 'set -e
@@ -146,7 +149,7 @@ same with a real browser: two separate visitors, link clicks stay client-side, n
 |---|---|
 | `src/lib/edge/cache-rules.ts` | the rules, their Cloudflare form and a local model of them |
 | `src/lib/edge/plan.ts` | what to send, kept apart from sending it; protects rules somebody else made |
-| `deploy/vps/quizspace.caddy` | the origin side: guard, errors `no-store`, static pool |
+| `deploy/vps/quizspace.caddy` | the origin side: `_rsc` redirect, errors `no-store`, static pool |
 | `deploy/vps/static-pool.sh`, `deploy.sh` | the pool, and the purge after a deploy |
 | `scripts/cloudflare/apply.mts`, `purge.mts`, `api.mts` | the only code that talks to Cloudflare (dry run unless `--apply`) |
 | `scripts/cloudflare/edge-sim.mts`, `caddy-local.mts`, `stack.mts`, `verify.mts`, `browser-check.mjs` | local testing |
