@@ -49,5 +49,5 @@ as $$
   from topper t
 $$;
 
-revoke all on function public.set_topper_stats(uuid) from public;
+revoke all on function public.set_topper_stats(uuid) from public, anon;
 grant execute on function public.set_topper_stats(uuid) to authenticated;
