@@ -32,7 +32,7 @@ papers get in, and what is known to be weak. The scripts' headers say how each o
 |---|---|---|
 | Python | the student's browser | Pyodide 0.26.4 from jsDelivr, in a Web Worker |
 | Python with a database (`python-pg`) | the browser | Pyodide plus PGlite (Postgres in WebAssembly), `psycopg2` is a small bridge (`src/lib/code/pg-bridge.ts`); PGlite is pinned to 0.5.8 in `python-runner.ts` |
-| SQL | the browser | PGlite 0.5.4; answers run through `runSqlAnswer` (`sql-exec.ts`), inside a transaction that is rolled back |
+| SQL | the browser | PGlite 0.5.4; answers run through `runSqlAnswer` (`sql-exec.ts`), each on its own clone of the dataset |
 | C | the browser | Clang compiled to WebAssembly (`@yowasp/clang`) |
 | bash | the browser | just-bash, bundled at `public/runtimes/just-bash-<version>.js` (`node scripts/oppe/build-shell-runtime.mjs`) |
 | Java | **our server** | `/api/code/java` hands the program to the Java runner on the VPS (below) |
@@ -109,9 +109,9 @@ have a good title and address; a paper with neither is titled "Undated".
 tests. An answer may hold several statements. Without a check query, the last statement that returns rows is graded,
 so a plain SELECT question works as before. For a question about changing data ("write an UPDATE that ..."), put a
 **check query** in the question's `harness` (for example `SELECT * FROM orders ORDER BY id`). The answer runs, then
-the check query, and the check query's rows are graded. Its ORDER BY decides whether row order matters. Everything is
-rolled back afterwards. BEGIN, COMMIT, ROLLBACK and other transaction commands are refused, since a COMMIT would keep
-an answer's changes for the next run.
+the check query, and the check query's rows are graded. Its ORDER BY decides whether row order matters. Every run
+works on its own clone of the dataset (built once as a master that never runs anything) and the clone is thrown away
+after, so nothing an answer does, even a COMMIT, reaches the next run. Python-with-a-database runs work the same way.
 
 ## System Commands (bash, sed, awk)
 
