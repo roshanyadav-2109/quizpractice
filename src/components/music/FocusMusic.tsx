@@ -2,36 +2,110 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { MusicNotes, Stop, X } from '@/components/ui/icons'
-import { SOUNDS, startSound, type SoundHandle, type SoundId } from '@/lib/music/engine'
+import { buttonClass } from '@/components/ui/primitives'
+import { SHOW_PLAYER } from '@/lib/music/config'
+import { STATIONS } from '@/lib/music/stations'
+import { parseMusicLink, type MusicSource } from '@/lib/music/youtube'
 
 /**
- * Optional calm background sound for the practice screens: a button in the header opens a small panel.
+ * Optional study music for the practice screens: a button in the header opens a small panel.
  *
- *  - Off until pressed, and silent. Nothing is loaded and nothing plays until the student picks a sound.
- *  - The sound is made in the browser (src/lib/music/engine.ts): no video, no window, no ad, no download, nothing
- *    to license. Nothing on the screen changes while it plays except a small dot on the button.
- *  - Closing the panel keeps the sound going, so it never covers the question; "Stop" ends it, and so does leaving
- *    the practice screen.
- *  - The last sound and the volume are remembered on this device. Whether it is playing is not: it never starts by itself.
+ *  - Off until pressed. Nothing from YouTube loads, and nothing plays, until the student picks a station or pastes a
+ *    link, so a page costs nothing for someone who does not want music.
+ *  - The sound is YouTube's: its own embedded player, controlled through YouTube's IFrame Player API, so the songs,
+ *    their licences and any ads stay YouTube's. The panel always says what is playing and links to it on YouTube.
+ *  - Where the player sits is set in src/lib/music/config.ts (SHOW_PLAYER): out of sight, or shown in the corner.
+ *  - Closing the panel keeps the music going. Stop, or leaving the screen, ends it.
+ *  - The last choice and the volume are remembered on this device. Whether it is playing is not.
  */
 
-const KEY = 'qs-focus-sound'
+const KEY = 'qs-focus-music'
+const CUSTOM = 'custom'
+const IFRAME_API = 'https://www.youtube.com/iframe_api'
+
+// The parts of YouTube's IFrame Player API used here.
+interface YTPlayer {
+  playVideo(): void
+  pauseVideo(): void
+  nextVideo(): void
+  previousVideo(): void
+  setVolume(volume: number): void
+  getPlayerState(): number
+  getVideoData(): { title?: string; author?: string; video_id?: string }
+  destroy(): void
+}
+interface YTEvent {
+  data: number
+  target: YTPlayer
+}
+interface YTNamespace {
+  Player: new (
+    element: HTMLElement,
+    options: {
+      width: number
+      height: number
+      videoId?: string
+      playerVars: Record<string, string | number>
+      events: { onReady: (event: YTEvent) => void; onStateChange: (event: YTEvent) => void; onError: (event: YTEvent) => void }
+    },
+  ) => YTPlayer
+}
+declare global {
+  interface Window {
+    YT?: YTNamespace
+    onYouTubeIframeAPIReady?: () => void
+  }
+}
+
+const PLAYING = 1
+const PAUSED = 2
+const BUFFERING = 3
+/** YouTube's refusals: 101 and 150 mean the owner does not allow the video to be played on other sites. */
+const NOT_ALLOWED = new Set([101, 150])
+
+let apiLoading: Promise<YTNamespace> | null = null
+function loadApi(): Promise<YTNamespace> {
+  if (window.YT?.Player) return Promise.resolve(window.YT)
+  apiLoading ??= new Promise<YTNamespace>((resolve, reject) => {
+    const before = window.onYouTubeIframeAPIReady
+    window.onYouTubeIframeAPIReady = () => {
+      before?.()
+      if (window.YT) resolve(window.YT)
+    }
+    const script = document.createElement('script')
+    script.src = IFRAME_API
+    script.async = true
+    script.onerror = () => {
+      apiLoading = null
+      reject(new Error('YouTube could not be loaded'))
+    }
+    document.head.appendChild(script)
+  })
+  return apiLoading
+}
 
 interface Prefs {
-  sound: SoundId
+  /** A station id, or CUSTOM. */
+  choice: string
+  /** The last link pasted. */
+  link: string
   /** 0 to 100. */
   volume: number
 }
 
-const DEFAULTS: Prefs = { sound: 'rain', volume: 35 }
+const DEFAULTS: Prefs = { choice: STATIONS[0].id, link: '', volume: 40 }
 
 function readPrefs(): Prefs {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Prefs> | null
     if (!saved) return DEFAULTS
-    const known = SOUNDS.some((sound) => sound.id === saved.sound)
+    const known = saved.choice === CUSTOM || STATIONS.some((station) => station.id === saved.choice)
     const volume = typeof saved.volume === 'number' && saved.volume >= 0 && saved.volume <= 100 ? saved.volume : DEFAULTS.volume
-    return { sound: known && saved.sound ? saved.sound : DEFAULTS.sound, volume }
+    return {
+      choice: known && saved.choice ? saved.choice : DEFAULTS.choice,
+      link: typeof saved.link === 'string' ? saved.link.slice(0, 300) : '',
+      volume,
+    }
   } catch {
     return DEFAULTS
   }
@@ -45,18 +119,46 @@ function writePrefs(prefs: Prefs) {
   }
 }
 
+interface NowPlaying {
+  title: string
+  author: string
+  videoId: string
+}
+
 export function FocusMusic() {
   const panelId = useId()
+  const host = useRef<HTMLDivElement>(null)
+  const player = useRef<YTPlayer | null>(null)
+  const startTimer = useRef<number | undefined>(undefined)
+  const volume = useRef(DEFAULTS.volume)
   const [open, setOpen] = useState(false)
   // Read on the client only. Nothing drawn while the panel is closed depends on it, so the server's markup and
   // the first client render still agree.
   const [prefs, setPrefs] = useState<Prefs>(() => (typeof window === 'undefined' ? DEFAULTS : readPrefs()))
-  const [playing, setPlaying] = useState<SoundId | null>(null)
-  const [unsupported, setUnsupported] = useState(false)
-  const handle = useRef<SoundHandle | null>(null)
+  const [draft, setDraft] = useState(() => (typeof window === 'undefined' ? '' : readPrefs().link))
+  const [choice, setChoice] = useState<string | null>(null)
+  const [state, setState] = useState<'idle' | 'loading' | 'playing' | 'paused' | 'tap' | 'blocked' | 'failed'>('idle')
+  const [now, setNow] = useState<NowPlaying | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [isList, setIsList] = useState(false)
 
-  // Leaving the screen ends the sound.
-  useEffect(() => () => handle.current?.stop(), [])
+  useEffect(() => {
+    volume.current = prefs.volume
+  }, [prefs.volume])
+
+  // Leaving the screen ends the music.
+  useEffect(
+    () => () => {
+      window.clearTimeout(startTimer.current)
+      try {
+        player.current?.destroy()
+      } catch {
+        // Already gone.
+      }
+      player.current = null
+    },
+    [],
+  )
 
   useEffect(() => {
     if (!open) return
@@ -73,25 +175,114 @@ export function FocusMusic() {
     writePrefs(merged)
   }
 
-  function play(sound: SoundId) {
-    handle.current?.stop()
-    const started = startSound(sound, prefs.volume / 100)
-    handle.current = started
-    setUnsupported(started === null)
-    setPlaying(started ? sound : null)
-    remember({ sound })
-  }
-
   function stop() {
-    handle.current?.stop()
-    handle.current = null
-    setPlaying(null)
+    window.clearTimeout(startTimer.current)
+    try {
+      player.current?.destroy()
+    } catch {
+      // Already gone.
+    }
+    player.current = null
+    if (host.current) host.current.replaceChildren()
+    setChoice(null)
+    setNow(null)
+    setState('idle')
+    setIsList(false)
   }
 
-  function louder(volume: number) {
-    remember({ volume })
-    handle.current?.setVolume(volume / 100)
+  async function begin(id: string, source: MusicSource) {
+    stop()
+    setProblem(null)
+    setChoice(id)
+    setState('loading')
+    setIsList(source.kind === 'playlist')
+    let yt: YTNamespace
+    try {
+      yt = await loadApi()
+    } catch {
+      setState('failed')
+      setProblem('YouTube could not be reached. Check your connection and try again.')
+      return
+    }
+    if (!host.current) return
+    const mount = document.createElement('div')
+    host.current.appendChild(mount)
+    player.current = new yt.Player(mount, {
+      width: SHOW_PLAYER ? 356 : 200,
+      height: 200,
+      videoId: source.kind === 'video' ? source.id : undefined,
+      playerVars: {
+        autoplay: 1,
+        playsinline: 1,
+        rel: 0,
+        modestbranding: 1,
+        controls: SHOW_PLAYER ? 1 : 0,
+        enablejsapi: 1,
+        origin: window.location.origin,
+        ...(source.kind === 'playlist' ? { listType: 'playlist', list: source.id } : {}),
+      },
+      events: {
+        onReady: (event) => {
+          event.target.setVolume(volume.current)
+          event.target.playVideo()
+          // A browser may refuse to start sound that did not begin with a press; then one press starts it.
+          startTimer.current = window.setTimeout(() => {
+            const current = player.current?.getPlayerState()
+            if (current !== PLAYING && current !== BUFFERING) setState('tap')
+          }, 2500)
+        },
+        onStateChange: (event) => {
+          const data = event.target.getVideoData()
+          if (data?.video_id) setNow({ title: data.title ?? '', author: data.author ?? '', videoId: data.video_id })
+          if (event.data === PLAYING) {
+            window.clearTimeout(startTimer.current)
+            setState('playing')
+          } else if (event.data === PAUSED) {
+            setState('paused')
+          }
+        },
+        onError: (event) => {
+          if (NOT_ALLOWED.has(event.data)) {
+            // Its owner does not let other sites play it: on a playlist, move on to the next song.
+            if (source.kind === 'playlist') {
+              event.target.nextVideo()
+              return
+            }
+            setState('blocked')
+            setProblem('The owner of that video does not allow it to be played here. Pick another.')
+            return
+          }
+          setState('failed')
+          setProblem('That one could not be played. Pick another.')
+        },
+      },
+    })
   }
+
+  function playStation(id: string) {
+    const station = STATIONS.find((entry) => entry.id === id)
+    if (!station) return
+    remember({ choice: id })
+    void begin(id, station.source)
+  }
+
+  function playLink() {
+    const source = parseMusicLink(draft)
+    if (!source) {
+      setProblem('That is not a YouTube video or playlist link. Copy the address from the YouTube page and paste it here.')
+      return
+    }
+    remember({ choice: CUSTOM, link: draft.trim() })
+    void begin(CUSTOM, source)
+  }
+
+  function louder(next: number) {
+    remember({ volume: next })
+    player.current?.setVolume(next)
+  }
+
+  const live = state === 'playing' || state === 'paused' || state === 'loading' || state === 'tap'
+  const link = now?.videoId ? `https://www.youtube.com/watch?v=${now.videoId}` : null
 
   return (
     <>
@@ -100,59 +291,140 @@ export function FocusMusic() {
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-controls={panelId}
-        title="Calm background sound"
+        title="Study music"
         className={`relative flex h-10 shrink-0 items-center justify-center gap-2 rounded-control px-2.5 text-ui text-ink transition-colors hover:bg-surface-2 sm:px-3 ${open ? 'bg-surface-2' : ''}`}
       >
         <MusicNotes size={20} aria-hidden="true" />
         <span className="hidden lg:inline">Music</span>
-        {playing ? <span aria-hidden="true" className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-correct" /> : null}
-        <span className="sr-only">{playing ? 'Calm sound is playing. Open its controls.' : 'Open the calm sound controls.'}</span>
+        {state === 'playing' ? <span aria-hidden="true" className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-correct" /> : null}
+        <span className="sr-only">{state === 'playing' ? 'Music is playing. Open its controls.' : 'Open the study music controls.'}</span>
       </button>
+
+      {/* YouTube's player. Out of sight unless SHOW_PLAYER is on (src/lib/music/config.ts). */}
+      <div
+        ref={host}
+        aria-hidden={!SHOW_PLAYER}
+        className={
+          SHOW_PLAYER
+            ? `fixed right-3 bottom-3 z-30 h-[200px] w-[356px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-card bg-ink ${live ? '' : 'hidden'}`
+            : 'pointer-events-none fixed top-0 left-[-10000px] h-[200px] w-[200px]'
+        }
+      />
 
       {open ? (
         <div
           id={panelId}
           role="dialog"
-          aria-label="Calm background sound"
-          className="fixed top-[4.25rem] right-3 z-40 w-[min(20rem,calc(100vw-1.5rem))] rounded-card border border-rule bg-surface p-3"
+          aria-label="Study music"
+          className="fixed top-[4.25rem] right-3 z-40 w-[min(22rem,calc(100vw-1.5rem))] rounded-card border border-rule bg-surface p-3"
         >
           <div className="flex items-center gap-2">
-            <p className="flex-1 text-ui font-medium text-ink">Calm sound</p>
+            <p className="flex-1 text-ui font-medium text-ink">Study music</p>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              aria-label="Close this panel (the sound keeps playing)"
-              title="Close (the sound keeps playing)"
+              aria-label="Close this panel (the music keeps playing)"
+              title="Close (the music keeps playing)"
               className="flex h-8 w-8 items-center justify-center rounded-control text-ink-muted hover:bg-surface-2 hover:text-ink"
             >
               <X size={18} aria-hidden="true" />
             </button>
           </div>
 
-          <ul className="mt-2 flex flex-col">
-            {SOUNDS.map((sound) => {
-              const on = playing === sound.id
-              const last = !playing && prefs.sound === sound.id
-              return (
-                <li key={sound.id}>
+          {live || state === 'blocked' || state === 'failed' ? (
+            <div className="mt-2 rounded-control bg-surface-2 px-3 py-2">
+              <p className="text-micro text-ink-faint">
+                {state === 'loading' ? 'Starting…' : state === 'paused' ? 'Paused' : state === 'tap' ? 'Press to start' : state === 'playing' ? 'Now playing' : ''}
+              </p>
+              {now?.title ? (
+                <p className="mt-0.5 text-ui text-ink">
+                  {link ? (
+                    <a href={link} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                      {now.title}
+                    </a>
+                  ) : (
+                    now.title
+                  )}
+                </p>
+              ) : null}
+              {now?.author ? <p className="text-micro text-ink-muted">{now.author}, on YouTube</p> : null}
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {state === 'playing' || state === 'paused' || state === 'tap' ? (
                   <button
                     type="button"
-                    onClick={() => (on ? stop() : play(sound.id))}
-                    aria-pressed={on}
-                    className={`flex w-full items-center gap-3 rounded-control px-2.5 py-2 text-left transition-colors hover:bg-surface-2 ${on ? 'bg-surface-2' : ''}`}
+                    onClick={() => (state === 'playing' ? player.current?.pauseVideo() : player.current?.playVideo())}
+                    className={buttonClass('primary', 'sm')}
                   >
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-ui text-ink">{sound.name}</span>
-                      <span className="block text-micro text-ink-muted">{sound.note}</span>
-                    </span>
-                    <span className="text-micro text-ink-faint">{on ? 'Playing' : last ? 'Last used' : ''}</span>
+                    {state === 'playing' ? 'Pause' : state === 'tap' ? 'Start' : 'Play'}
+                  </button>
+                ) : null}
+                {isList && (state === 'playing' || state === 'paused') ? (
+                  <button type="button" onClick={() => player.current?.nextVideo()} className={buttonClass('outline', 'sm')}>
+                    Next song
+                  </button>
+                ) : null}
+                <button type="button" onClick={stop} className={buttonClass('ghost', 'sm')}>
+                  <Stop size={14} aria-hidden="true" />
+                  Stop
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          <p className="mt-3 text-micro text-ink-faint">Stations</p>
+          <ul className="mt-1 flex flex-col">
+            {STATIONS.map((station) => {
+              const on = choice === station.id && live
+              return (
+                <li key={station.id}>
+                  <button
+                    type="button"
+                    onClick={() => playStation(station.id)}
+                    aria-pressed={on}
+                    className={`flex w-full flex-col rounded-control px-2.5 py-1.5 text-left transition-colors hover:bg-surface-2 ${on ? 'bg-surface-2' : ''}`}
+                  >
+                    <span className="text-ui text-ink">{station.name}</span>
+                    <span className="text-micro text-ink-muted">{station.note}</span>
                   </button>
                 </li>
               )
             })}
           </ul>
 
-          <div className="mt-2 border-t border-rule pt-3">
+          <form
+            className="mt-3 border-t border-rule pt-3"
+            onSubmit={(event) => {
+              event.preventDefault()
+              playLink()
+            }}
+          >
+            <label htmlFor={`${panelId}-link`} className="text-micro text-ink-faint">
+              Or your own song: paste its YouTube link
+            </label>
+            <div className="mt-1 flex gap-2">
+              <input
+                id={`${panelId}-link`}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                inputMode="url"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="https://www.youtube.com/…"
+                className="h-9 min-w-0 flex-1 rounded-control border border-rule bg-surface px-3 text-meta text-ink placeholder:text-ink-faint"
+              />
+              <button type="submit" className={buttonClass('outline', 'sm')}>
+                Play
+              </button>
+            </div>
+          </form>
+
+          {problem ? (
+            <p role="alert" className="mt-2 text-micro text-incorrect">
+              {problem}
+            </p>
+          ) : null}
+
+          <div className="mt-3 border-t border-rule pt-3">
             <label htmlFor={`${panelId}-volume`} className="flex items-center justify-between text-micro text-ink-faint">
               <span>Volume</span>
               <span className="tabular-nums">{prefs.volume}%</span>
@@ -169,25 +441,10 @@ export function FocusMusic() {
             />
           </div>
 
-          {unsupported ? (
-            <p role="alert" className="mt-2 text-micro text-incorrect">
-              This browser cannot play sound from the page. Try a current Chrome, Safari or Firefox.
-            </p>
-          ) : null}
-
-          <div className="mt-2 flex items-center gap-2">
-            {playing ? (
-              <button
-                type="button"
-                onClick={stop}
-                className="inline-flex h-8 items-center gap-2 rounded-control border border-rule px-3 text-meta text-ink hover:border-rule-strong"
-              >
-                <Stop size={14} aria-hidden="true" />
-                Stop
-              </button>
-            ) : null}
-            <p className="flex-1 text-micro text-ink-faint">Made in your browser: no video, no ads. It stops when you leave the paper.</p>
-          </div>
+          <p className="mt-3 text-micro text-ink-faint">
+            Music from YouTube: the songs and any ads are theirs, and it stops when you leave the paper. If you hear an ad, wait for it to
+            finish.
+          </p>
         </div>
       ) : null}
     </>
