@@ -24,7 +24,7 @@ export function contentVersion(now = Date.now()): string {
   if (now - checkedAt < CHECK_EVERY_MS) return current
   checkedAt = now
   try {
-    current = readFileSync(file(), 'utf8')
+    current = readFileSync(/* turbopackIgnore: true */ file(), 'utf8')
   } catch {
     current = ''
   }
@@ -35,11 +35,11 @@ export function contentVersion(now = Date.now()): string {
 export function bumpContentVersion(): void {
   try {
     const target = file()
-    mkdirSync(dirname(target), { recursive: true })
+    mkdirSync(/* turbopackIgnore: true */ dirname(target), { recursive: true })
     const value = `${Date.now()}-${process.pid}-${Math.random().toString(36).slice(2, 8)}`
     const temporary = `${target}.${process.pid}.tmp`
-    writeFileSync(temporary, value)
-    renameSync(temporary, target) // appears whole or not at all
+    writeFileSync(/* turbopackIgnore: true */ temporary, value)
+    renameSync(/* turbopackIgnore: true */ temporary, /* turbopackIgnore: true */ target) // appears whole or not at all
     current = value
     checkedAt = Date.now()
   } catch {
