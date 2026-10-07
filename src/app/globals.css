@@ -523,3 +523,71 @@ mark {
   outline: none;
   border-radius: revert-layer;
 }
+
+/* Study-music player: the record that turns while a song plays, and the seek bar under it. */
+@keyframes qs-disc-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.qs-disc {
+  animation: qs-disc-turn 4.5s linear infinite;
+  background:
+    radial-gradient(circle at 50% 50%, #0a0a0a 0 22%, transparent 22.5%),
+    conic-gradient(from 20deg, rgba(255, 255, 255, 0) 0deg, rgba(255, 255, 255, 0.22) 28deg, rgba(255, 255, 255, 0) 70deg, rgba(255, 255, 255, 0) 180deg, rgba(255, 255, 255, 0.18) 208deg, rgba(255, 255, 255, 0) 250deg),
+    repeating-radial-gradient(circle at 50% 50%, #151515 0 1.5px, #0b0b0b 1.5px 3px);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 10px 24px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 5px #050505;
+}
+.qs-disc-label {
+  box-shadow: 0 0 0 3px #1c1c1c;
+}
+.qs-seek {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+.qs-seek::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #fff var(--seek, 0%), rgba(255, 255, 255, 0.22) var(--seek, 0%));
+}
+.qs-seek::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+}
+.qs-seek::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: #fff;
+}
+.qs-seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+.qs-seek::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+.qs-seek:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+@media (prefers-reduced-motion: reduce) {
+  .qs-disc {
+    animation: none;
+  }
+}

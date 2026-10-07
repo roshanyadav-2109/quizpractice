@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
-import { MusicNotes, Stop, X } from '@/components/ui/icons'
+import { MusicNotes, Pause, Play, SkipForward, Stop, X } from '@/components/ui/icons'
 import { buttonClass } from '@/components/ui/primitives'
 import { SHOW_PLAYER } from '@/lib/music/config'
 import { STATIONS } from '@/lib/music/stations'
@@ -32,6 +32,9 @@ interface YTPlayer {
   previousVideo(): void
   loadVideoById(videoId: string): void
   setVolume(volume: number): void
+  seekTo(seconds: number, allowSeekAhead: boolean): void
+  getCurrentTime(): number
+  getDuration(): number
   getPlayerState(): number
   getVideoData(): { title?: string; author?: string; video_id?: string }
   destroy(): void
@@ -131,6 +134,11 @@ interface NowPlaying {
   videoId: string
 }
 
+function clockText(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds))
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
+}
+
 export function FocusMusic() {
   const panelId = useId()
   const host = useRef<HTMLDivElement>(null)
@@ -152,10 +160,27 @@ export function FocusMusic() {
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<Hit[]>([])
   const [searched, setSearched] = useState(false)
+  const [clock, setClock] = useState({ at: 0, total: 0 })
+  // While the thumb is being dragged the bar follows the finger, not the song.
+  const [scrub, setScrub] = useState<number | null>(null)
 
   useEffect(() => {
     volume.current = prefs.volume
   }, [prefs.volume])
+
+  // The song's position, read twice a second while it plays.
+  useEffect(() => {
+    if (state !== 'playing' && state !== 'paused') return
+    const read = () => {
+      const current = player.current
+      if (!current) return
+      setClock({ at: current.getCurrentTime() || 0, total: current.getDuration() || 0 })
+    }
+    read()
+    if (state !== 'playing') return
+    const timer = window.setInterval(read, 500)
+    return () => window.clearInterval(timer)
+  }, [state, now?.videoId])
 
   // Leaving the screen ends the music.
   useEffect(
@@ -222,6 +247,8 @@ export function FocusMusic() {
     setChoice(null)
     setNow(null)
     setState('idle')
+    setClock({ at: 0, total: 0 })
+    setScrub(null)
     setIsList(false)
     queue.current = []
     setQueueLeft(0)
@@ -393,12 +420,31 @@ export function FocusMusic() {
           </div>
 
           {live || state === 'blocked' || state === 'failed' ? (
-            <div className="mt-2 rounded-control bg-surface-2 px-3 py-2">
-              <p className="text-micro text-ink-faint">
+            <div className="mt-2 overflow-hidden rounded-card bg-ink px-4 pt-5 pb-4 text-surface">
+              <div className="flex justify-center">
+                <div className="relative h-36 w-36">
+                  {/* The record: grooves, a sheen that turns with it, the song's picture as its label. It turns while the song plays and rests when it is paused. */}
+                  <div
+                    aria-hidden="true"
+                    className="qs-disc absolute inset-0 rounded-full"
+                    style={{ animationPlayState: state === 'playing' ? 'running' : 'paused' }}
+                  >
+                    <span className="qs-disc-label absolute top-1/2 left-1/2 h-[2.6rem] w-[2.6rem] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full">
+                      {now?.videoId ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- YouTube's own thumbnail; nothing to optimise
+                        <img src={`https://i.ytimg.com/vi/${now.videoId}/mqdefault.jpg`} alt="" className="h-full w-full object-cover" />
+                      ) : null}
+                    </span>
+                    <span className="absolute top-1/2 left-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink" />
+                  </div>
+                </div>
+              </div>
+
+              <p className="mt-4 text-micro text-surface/55">
                 {state === 'loading' ? 'Starting…' : state === 'paused' ? 'Paused' : state === 'tap' ? 'Press to start' : state === 'playing' ? 'Now playing' : ''}
               </p>
               {now?.title ? (
-                <p className="mt-0.5 text-ui text-ink">
+                <p className="mt-0.5 line-clamp-2 text-ui font-medium text-surface">
                   {link ? (
                     <a href={link} target="_blank" rel="noopener noreferrer" className="hover:underline">
                       {now.title}
@@ -408,25 +454,71 @@ export function FocusMusic() {
                   )}
                 </p>
               ) : null}
-              {now?.author ? <p className="text-micro text-ink-muted">{now.author}, on YouTube</p> : null}
-              <div className="mt-2 flex flex-wrap items-center gap-2">
+              {now?.author ? <p className="truncate text-micro text-surface/60">{now.author}</p> : null}
+
+              {state === 'playing' || state === 'paused' ? (
+                <div className="mt-3">
+                  <input
+                    type="range"
+                    aria-label="Song position"
+                    aria-valuetext={`${clockText(scrub ?? clock.at)} of ${clockText(clock.total)}`}
+                    min={0}
+                    max={Math.max(1, Math.floor(clock.total))}
+                    step={1}
+                    disabled={clock.total <= 0}
+                    value={Math.min(scrub ?? clock.at, Math.max(1, clock.total))}
+                    onChange={(event) => setScrub(Number(event.target.value))}
+                    onPointerUp={() => {
+                      if (scrub !== null) player.current?.seekTo(scrub, true)
+                      setClock((c) => ({ ...c, at: scrub ?? c.at }))
+                      setScrub(null)
+                    }}
+                    onKeyUp={() => {
+                      if (scrub !== null) player.current?.seekTo(scrub, true)
+                      setClock((c) => ({ ...c, at: scrub ?? c.at }))
+                      setScrub(null)
+                    }}
+                    onBlur={() => setScrub(null)}
+                    className="qs-seek w-full"
+                    style={{ ['--seek' as string]: `${clock.total > 0 ? Math.min(100, ((scrub ?? clock.at) / clock.total) * 100) : 0}%` }}
+                  />
+                  <div className="mt-1 flex justify-between text-micro tabular-nums text-surface/55">
+                    <span>{clockText(scrub ?? clock.at)}</span>
+                    <span>{clockText(clock.total)}</span>
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="mt-3 flex items-center justify-center gap-3">
                 {state === 'playing' || state === 'paused' || state === 'tap' ? (
                   <button
                     type="button"
                     onClick={() => (state === 'playing' ? player.current?.pauseVideo() : player.current?.playVideo())}
-                    className={buttonClass('primary', 'sm')}
+                    aria-label={state === 'playing' ? 'Pause' : 'Play'}
+                    className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink transition-transform hover:scale-105"
                   >
-                    {state === 'playing' ? 'Pause' : state === 'tap' ? 'Start' : 'Play'}
+                    {state === 'playing' ? <Pause size={20} weight="fill" aria-hidden="true" /> : <Play size={20} weight="fill" aria-hidden="true" />}
                   </button>
                 ) : null}
                 {(isList || queueLeft > 0) && (state === 'playing' || state === 'paused') ? (
-                  <button type="button" onClick={nextSong} className={buttonClass('outline', 'sm')}>
-                    Next song
+                  <button
+                    type="button"
+                    onClick={nextSong}
+                    aria-label="Next song"
+                    title="Next song"
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-surface/80 hover:bg-surface/10 hover:text-surface"
+                  >
+                    <SkipForward size={20} weight="fill" aria-hidden="true" />
                   </button>
                 ) : null}
-                <button type="button" onClick={stop} className={buttonClass('ghost', 'sm')}>
-                  <Stop size={14} aria-hidden="true" />
-                  Stop
+                <button
+                  type="button"
+                  onClick={stop}
+                  aria-label="Stop"
+                  title="Stop"
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-surface/80 hover:bg-surface/10 hover:text-surface"
+                >
+                  <Stop size={16} weight="fill" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -555,10 +647,6 @@ export function FocusMusic() {
             />
           </div>
 
-          <p className="mt-3 text-micro text-ink-faint">
-            Music from YouTube: the songs and any ads are theirs, and it stops when you leave the paper. If you hear an ad, wait for it to
-            finish.
-          </p>
         </div>
       ) : null}
     </>
