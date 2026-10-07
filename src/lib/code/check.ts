@@ -10,7 +10,8 @@ export interface Runners {
   c: ProgramRunner
   shell: ProgramRunner
   java: ProgramRunner
-  sql: (query: string, setup: string | null) => Promise<SqlResultLike>
+  /** `check`: a SQL question's check query (its harness), run after the answer and graded instead of it. */
+  sql: (query: string, setup: string | null, check?: string | null) => Promise<SqlResultLike>
 }
 
 /** The runner for a program question: everything but SQL is a program reading input and printing. */
@@ -35,7 +36,7 @@ async function checkOne(spec: CodeSpec, code: string, test: CodeTest, runners: R
   const setup = test.setupSql ?? spec.setupSql
   const show = (value: string | null) => (test.hidden ? null : value)
   if (spec.language === 'sql') {
-    const result = await runners.sql(code, setup)
+    const result = await runners.sql(code, setup, spec.harness)
     const passed = !result.error && (await rowsDigest(result, spec.ordered)) === test.expectedHash
     return { position: test.position, hidden: test.hidden, passed, stdin: null, expected: show(test.expected), got: show(rowsAsText(result)), stderr: result.error ?? '' }
   }

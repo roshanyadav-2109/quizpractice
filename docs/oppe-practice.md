@@ -32,7 +32,7 @@ papers get in, and what is known to be weak. The scripts' headers say how each o
 |---|---|---|
 | Python | the student's browser | Pyodide 0.26.4 from jsDelivr, in a Web Worker |
 | Python with a database (`python-pg`) | the browser | Pyodide plus PGlite (Postgres in WebAssembly), `psycopg2` is a small bridge (`src/lib/code/pg-bridge.ts`); PGlite is pinned to 0.5.8 in `python-runner.ts` |
-| SQL | the browser | PGlite 0.5.4; every query runs in a transaction that is rolled back |
+| SQL | the browser | PGlite 0.5.4; answers run through `runSqlAnswer` (`sql-exec.ts`), inside a transaction that is rolled back |
 | C | the browser | Clang compiled to WebAssembly (`@yowasp/clang`) |
 | bash | the browser | just-bash, bundled at `public/runtimes/just-bash-<version>.js` (`node scripts/oppe/build-shell-runtime.mjs`) |
 | Java | **our server** | `/api/code/java` hands the program to the Java runner on the VPS (below) |
@@ -102,6 +102,16 @@ Java is the one language that runs on our server, since a JVM does not fit in a 
 
 A paper's exam (OPPE 1 or OPPE 2) can be changed on its admin page. A paper needs a term or a sitting date to
 have a good title and address; a paper with neither is titled "Undated".
+
+## SQL questions that change data
+
+`runSqlAnswer` in `src/lib/code/sql-exec.ts` is the one way an answer runs, in the browser and when the importer builds
+tests. An answer may hold several statements. Without a check query, the last statement that returns rows is graded,
+so a plain SELECT question works as before. For a question about changing data ("write an UPDATE that ..."), put a
+**check query** in the question's `harness` (for example `SELECT * FROM orders ORDER BY id`). The answer runs, then
+the check query, and the check query's rows are graded. Its ORDER BY decides whether row order matters. Everything is
+rolled back afterwards. BEGIN, COMMIT, ROLLBACK and other transaction commands are refused, since a COMMIT would keep
+an answer's changes for the next run.
 
 ## System Commands (bash, sed, awk)
 

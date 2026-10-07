@@ -2,11 +2,10 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 import type { SqlResultLike } from '@/lib/code/grading'
+import { runSqlAnswer, type SqlDb } from '@/lib/code/sql-exec'
 
 /** The part of PGlite this file uses; the module itself loads from the CDN when first needed. */
-interface PGliteDb {
-  exec(sql: string): Promise<unknown>
-  query(sql: string, params: unknown[], options: { rowMode: 'array' }): Promise<{ fields?: { name: string }[]; rows?: unknown[][] }>
+interface PGliteDb extends SqlDb {
   close(): Promise<void>
 }
 
@@ -15,8 +14,9 @@ const PGLITE_CDN = 'https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.5.4/dist
 
 /**
  * Postgres in the browser for SQL questions. One database per dataset, built once and kept while
- * the question is open; every query runs inside a transaction that is rolled back, so a query that
- * writes leaves nothing behind for the next check.
+ * the question is open. Answers run as runSqlAnswer (sql-exec.ts) runs them: several statements
+ * allowed, a question's check query graded when it has one, and everything rolled back after, so a
+ * query that writes leaves nothing behind for the next check.
  */
 export function useSqlRunner() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -47,23 +47,15 @@ export function useSqlRunner() {
   }, [])
 
   const run = useCallback(
-    async (sql: string, setup: string | null): Promise<SqlResultLike> => {
+    async (sql: string, setup: string | null, check: string | null = null): Promise<SqlResultLike> => {
       let db: PGliteDb
       try {
         db = await databaseFor(setup ?? '')
       } catch (err) {
         return { columns: [], rows: [], error: `Could not start the database. ${err instanceof Error ? err.message : ''}`.trim() }
       }
-      try {
-        await db.exec('BEGIN')
-        // Rows as arrays: two columns with the same name (t.name, m.name) must both survive.
-        const res = await db.query(sql, [], { rowMode: 'array' })
-        return { columns: (res.fields ?? []).map((f) => f.name), rows: (res.rows ?? []) as unknown[][] }
-      } catch (err) {
-        return { columns: [], rows: [], error: err instanceof Error ? err.message : String(err) }
-      } finally {
-        await db.exec('ROLLBACK').catch(() => {})
-      }
+      // Rows as arrays inside runSqlAnswer: two columns with the same name (t.name, m.name) both survive.
+      return runSqlAnswer(db, sql, check)
     },
     [databaseFor],
   )

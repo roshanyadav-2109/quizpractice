@@ -23,6 +23,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { normalizeOutput, outputDigest, rowsDigest, isOrderSensitive, type SqlResultLike } from '../../src/lib/code/grading'
+import { runSqlAnswer, type SqlDb } from '../../src/lib/code/sql-exec'
 import { tidyBody } from './tidy-body.mjs'
 
 const [file, ...flags] = process.argv.slice(2)
@@ -138,7 +139,8 @@ const papers: Paper[] = src.sets.map((set) => {
           db: q.db,
           setup,
           reference: q.kind === 'sql' ? referenceSql(q.solution_md) : null,
-          ordered: q.kind === 'sql' ? isOrderSensitive(referenceSql(q.solution_md)) : false,
+          // A SQL question with a harness is graded on that check query's rows, so its ORDER BY decides.
+          ordered: q.kind === 'sql' ? isOrderSensitive(q.harness || referenceSql(q.solution_md)) : false,
           tests: q.tests ?? [],
         }
       }),
@@ -158,17 +160,9 @@ async function db(setup: string) {
   }
   return instance
 }
-async function query(sql: string, setup: string): Promise<SqlResultLike> {
-  const instance = await db(setup)
-  try {
-    await instance.exec('BEGIN')
-    const r = await instance.query(sql, [], { rowMode: 'array' })
-    return { columns: r.fields.map((f) => f.name), rows: r.rows as unknown[][] }
-  } catch (e) {
-    return { columns: [], rows: [], error: String(e) }
-  } finally {
-    await instance.exec('ROLLBACK').catch(() => {})
-  }
+/** The reference answer, run exactly as the browser runs a student's (sql-exec.ts). */
+async function query(sql: string, setup: string, check: string | null = null): Promise<SqlResultLike> {
+  return runSqlAnswer((await db(setup)) as unknown as SqlDb, sql, check)
 }
 const asText = (r: SqlResultLike) =>
   r.columns.length
@@ -210,7 +204,7 @@ async function buildTests(q: Question, where: string): Promise<OutTest[]> {
       problems.push(`${where}: no database or reference query`)
       return []
     }
-    const r = await query(q.reference, q.setup)
+    const r = await query(q.reference, q.setup, q.harness)
     if (r.error) {
       problems.push(`${where}: reference query failed: ${r.error}`)
       return []
