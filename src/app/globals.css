@@ -390,3 +390,136 @@ mark {
     animation: none !important;
   }
 }
+
+/* The music announcement's picture (src/components/site/MusicPromoArt.tsx) and its entrance. All of it stops for
+   people who have asked for less motion (rule below). */
+.qs-bob {
+  transform-origin: 124px 206px;
+  animation: qs-bob 2.6s ease-in-out infinite;
+}
+.qs-type {
+  transform-origin: 148px 240px;
+  animation: qs-type 1.3s ease-in-out infinite;
+}
+.qs-note {
+  animation: qs-note 4s ease-in infinite;
+}
+.qs-wave {
+  animation: qs-wave 1.7s ease-in-out infinite;
+}
+.qs-twinkle {
+  animation: qs-twinkle 3.2s ease-in-out infinite;
+}
+.qs-bar {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: qs-bar 0.95s ease-in-out infinite;
+}
+.qs-d1 {
+  animation-delay: 0.18s;
+}
+.qs-d2 {
+  animation-delay: 0.9s;
+}
+.qs-d3 {
+  animation-delay: 1.8s;
+}
+.qs-bar.qs-d1 {
+  animation-delay: 0.3s;
+}
+.qs-bar.qs-d2 {
+  animation-delay: 0.55s;
+}
+@keyframes qs-bob {
+  0%,
+  100% {
+    transform: rotate(-1.4deg);
+  }
+  50% {
+    transform: rotate(2deg) translateY(1px);
+  }
+}
+@keyframes qs-type {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+@keyframes qs-note {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  18% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+}
+@keyframes qs-wave {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes qs-twinkle {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+@keyframes qs-bar {
+  0%,
+  100% {
+    transform: scaleY(0.4);
+  }
+  50% {
+    transform: scaleY(1.7);
+  }
+}
+@keyframes qs-promo-in {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.qs-promo-in {
+  animation: qs-promo-in 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .qs-bob,
+  .qs-type,
+  .qs-note,
+  .qs-wave,
+  .qs-twinkle,
+  .qs-bar,
+  .qs-promo-in {
+    animation: none;
+  }
+}
+
+/* The announcement takes focus when it opens so the keyboard works inside it; it needs no ring of its own. */
+.qs-promo-in:focus-visible {
+  outline: none;
+  border-radius: revert-layer;
+}

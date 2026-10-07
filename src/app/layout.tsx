@@ -10,6 +10,7 @@ import { RouteProgress } from '@/components/site/RouteProgress'
 import { GoogleAnalytics } from '@/components/site/GoogleAnalytics'
 import { ViewerProvider } from '@/components/site/Viewer'
 import { DeviceBeacon } from '@/components/site/DeviceBeacon'
+import { MusicPromo } from '@/components/site/MusicPromo'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { ORIGIN, SITE } from '@/lib/seo/site'
 import { siteGraph } from '@/lib/seo/jsonld'
@@ -113,6 +114,8 @@ export default function RootLayout({
           </ViewerProvider>
         </AuthProvider>
         <OfflineBanner />
+        {/* A one-time announcement of the study music, on public pages only. */}
+        <MusicPromo />
         {/* Google Analytics 4, on production only. */}
         <GoogleAnalytics />
       </body>
