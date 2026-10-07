@@ -1,23 +1,26 @@
 /**
- * The picture on the music announcement (MusicPromo.tsx): a small film that loops. A student opens a paper on
- * Quiz Space, presses Music, the panel slides in with its black player, and they put their headphones on and carry on
- * practising while the record turns. Drawn in the site's own illustration style (one even charcoal line, flat colour,
- * a faceless figure) and moved with CSS only; every motion is on one 12-second clock (globals.css, `qs-pa-*`) so the
- * steps stay in order. The still drawing underneath is the last frame, which is what anyone who has asked their
- * device for less motion sees.
+ * The picture on the music announcement (MusicPromo.tsx): a small film that loops. A student scrolls the Quiz Space
+ * home page, opens a paper, presses "Practise with answers", then presses Music on the practice screen; the music
+ * panel slides in, the student puts their headphones on and carries on while the record turns.
+ *
+ * The laptop shows the real site: the screens are captures of the pages themselves (public/promo/), taken by running
+ * the site, so they are the same layout, type and colours. Only the pointer, the headphones, the student and the
+ * record are drawn on top. Everything moves on one 15-second clock (globals.css, `qs-pa-*`). With no animation the
+ * drawing is the last frame, which is what anyone who has asked their device for less motion sees.
+ *
+ * To refresh the screens after a redesign, capture the pages again at 1024 x 749 and replace the files in
+ * public/promo/ (home.jpg is the whole top of the home page, 1500 tall; panel.jpg is the music panel on its own;
+ * disc.png is its record on a see-through ground).
  */
 
-/** A rounded line or block in the screen's tiny interface: filled, no outline. */
-function Bit({ x, y, w, h = 4, fill = '#d6d3d1', r }: { x: number; y: number; w: number; h?: number; fill?: string; r?: number }) {
-  return <rect x={x} y={y} width={w} height={h} rx={r ?? h / 2} fill={fill} stroke="none" />
-}
+/** The laptop's screen is 260 x 190 at (180, 68); a page captured at 1024 x 749 is scaled into it. */
+const S = 260 / 1024
+const sx = (x: number) => 180 + x * S
+const sy = (y: number) => 68 + y * S
 
-const PAPERS = [
-  { x: 192, y: 130, icon: '#EE6C4D' },
-  { x: 316, y: 130, icon: '#F4B942' },
-  { x: 192, y: 192, icon: '#9CCB8F' },
-  { x: 316, y: 192, icon: '#C9B3E6' },
-]
+// Where things are on the captured pages (css pixels at 1024 wide), found when the captures were made.
+const PANEL = { x: 718, y: 57.6, w: 306, h: 691.4 }
+const DISC = { x: 806.7, y: 126, w: 129.6 }
 
 function Note({ x, y, scale, fill, stroke = 4.5 }: { x: number; y: number; scale: number; fill: string; stroke?: number }) {
   return (
@@ -95,102 +98,26 @@ export function MusicPromoArt({ className = '' }: { className?: string }) {
       <rect x="180" y="68" width="260" height="190" rx="5" fill="#ffffff" stroke="none" />
 
       <g clipPath="url(#qs-pa-screen)">
-        {/* 1. The papers */}
+        {/* 1. The home page, scrolled to the latest papers */}
         <g className="qs-pa-s1">
-          <rect x="180" y="68" width="260" height="24" fill="#ffffff" stroke="none" />
-          <rect x="180" y="91" width="260" height="1.5" fill="#e7e5e4" stroke="none" />
-          <circle cx="194" cy="80" r="5" fill="#0c0a09" stroke="none" />
-          <Bit x={204} y={78} w={40} h={4} fill="#292524" />
-          <Bit x={268} y={78} w={22} h={4} />
-          <Bit x={296} y={78} w={22} h={4} />
-          <Bit x={324} y={78} w={22} h={4} />
-          <circle cx="424" cy="80" r="6" fill="#e7e5e4" stroke="none" />
-          <Bit x={192} y={104} w={78} h={7} fill="#0c0a09" />
-          <Bit x={192} y={117} w={120} h={4} />
-          {PAPERS.map((paper, at) => (
-            <g key={at}>
-              <rect x={paper.x} y={paper.y} width="116" height="54" rx="7" fill="#fafaf9" stroke="#e7e5e4" strokeWidth="2" />
-              <rect x={paper.x + 9} y={paper.y + 10} width="20" height="20" rx="6" fill={paper.icon} stroke="none" />
-              <Bit x={paper.x + 36} y={paper.y + 13} w={54} h={4} fill="#292524" />
-              <Bit x={paper.x + 36} y={paper.y + 24} w={38} h={3.5} />
-              <Bit x={paper.x + 9} y={paper.y + 40} w={30} h={5} fill="#eceae8" />
-            </g>
-          ))}
-          <g className="qs-pa-hl">
-            <rect x="316" y="130" width="116" height="54" rx="7" fill="#eef3ff" stroke="#2563eb" strokeWidth="2.5" />
-            <rect x="325" y="140" width="20" height="20" rx="6" fill="#F4B942" stroke="none" />
-            <Bit x={352} y={143} w={54} h={4} fill="#0c0a09" />
-            <Bit x={352} y={154} w={38} h={3.5} fill="#a8b8e0" />
-            <Bit x={325} y={170} w={30} h={5} fill="#cdd9f5" />
+          <g className="qs-pa-scroll">
+            <image href="/promo/home.jpg" x="180" y="68" width="260" height={1500 * S} preserveAspectRatio="none" />
           </g>
         </g>
 
-        {/* 2. The paper open, with Music pressed and its panel in */}
+        {/* 2. The paper */}
         <g className="qs-pa-s2">
-          <rect x="180" y="68" width="260" height="24" fill="#ffffff" stroke="none" />
-          <rect x="180" y="91" width="260" height="1.5" fill="#e7e5e4" stroke="none" />
-          <path d="M197 80H189M192 76L188 80L192 84" stroke="#292524" strokeWidth="1.8" />
-          <Bit x={206} y={78} w={52} h={4} fill="#292524" />
-          <rect x="372" y="72" width="58" height="16" rx="8" fill="#ffffff" stroke="#1c1917" strokeWidth="1.8" />
-          <circle cx="384" cy="82" r="2.4" fill="#1c1917" stroke="none" />
-          <rect x="385.9" y="75.5" width="1.3" height="7" fill="#1c1917" stroke="none" />
-          <Bit x={393} y={79} w={26} h={4} fill="#292524" />
+          <image href="/promo/paper.jpg" x="180" y="68" width="260" height="190" preserveAspectRatio="none" />
+        </g>
 
-          <Bit x={192} y={102} w={30} h={9} fill="#eef3ff" r={4.5} />
-          <Bit x={192} y={120} w={124} h={5} fill="#292524" />
-          <Bit x={192} y={131} w={92} h={5} fill="#292524" />
-          {[148, 166, 184, 202].map((y, at) => (
-            <g key={y}>
-              <rect
-                x="192"
-                y={y}
-                width="124"
-                height="13"
-                rx="6.5"
-                fill={at === 1 ? '#eef3ff' : '#fafaf9'}
-                stroke={at === 1 ? '#2563eb' : '#e7e5e4'}
-                strokeWidth={at === 1 ? 2 : 1.6}
-              />
-              <circle cx="201" cy={y + 6.5} r="3" fill={at === 1 ? '#2563eb' : '#e7e5e4'} stroke="none" />
-              <Bit x={209} y={y + 4.8} w={60 + (at % 2) * 20} h={3.4} fill={at === 1 ? '#8aa3e0' : '#d6d3d1'} />
-            </g>
-          ))}
-
-          {/* The music panel, from the right like the discussion tab */}
+        {/* 3. The practice screen, then the music panel from the right with the record turning */}
+        <g className="qs-pa-s3">
+          <image href="/promo/practice.jpg" x="180" y="68" width="260" height="190" preserveAspectRatio="none" />
           <g className="qs-pa-panel">
-            <rect x="326" y="92" width="120" height="170" fill="#ffffff" stroke="none" />
-            <rect x="326" y="92" width="1.6" height="170" fill="#e7e5e4" stroke="none" />
-            <Bit x={336} y={99} w={42} h={4} fill="#292524" />
-            <path d="M424 98L430 104M430 98L424 104" stroke="#78716c" strokeWidth="1.6" />
-            <rect x="336" y="110" width="96" height="94" rx="8" fill="#0c0a09" stroke="none" />
+            <image href="/promo/panel.jpg" x={sx(PANEL.x)} y={sy(PANEL.y)} width={PANEL.w * S} height={PANEL.h * S} preserveAspectRatio="none" />
             <g className="qs-pa-disc">
-              <circle cx="384" cy="141" r="28" fill="#161616" stroke="#2a2a2a" strokeWidth="1.2" />
-              <circle cx="384" cy="141" r="23" stroke="#262626" strokeWidth="1" />
-              <circle cx="384" cy="141" r="18.5" stroke="#262626" strokeWidth="1" />
-              <path d="M384 141L404 124A26 26 0 0 1 410 134Z" fill="#ffffff" opacity=".14" stroke="none" />
-              <path d="M384 141L364 158A26 26 0 0 1 358 148Z" fill="#ffffff" opacity=".1" stroke="none" />
-              <circle cx="384" cy="141" r="9.5" fill="#EE6C4D" stroke="none" />
-              <circle cx="384" cy="141" r="9.5" stroke="#0c0a09" strokeWidth="1.2" />
-              <circle cx="384" cy="141" r="2" fill="#0c0a09" stroke="none" />
+              <image href="/promo/disc.png" x={sx(DISC.x)} y={sy(DISC.y)} width={DISC.w * S} height={DISC.w * S} />
             </g>
-            <rect x="412" y="118" width="2.6" height="6" rx="1.3" fill="#ffffff" stroke="none" className="qs-bar" />
-            <rect x="417" y="118" width="2.6" height="6" rx="1.3" fill="#ffffff" stroke="none" className="qs-bar qs-d1" />
-            <rect x="422" y="118" width="2.6" height="6" rx="1.3" fill="#ffffff" stroke="none" className="qs-bar qs-d2" />
-            <Bit x={346} y={177} w={52} h={3.4} fill="#ffffff" />
-            <Bit x={346} y={183} w={30} h={2.6} fill="#78716c" />
-            <rect x="346" y="192" width="76" height="2" rx="1" fill="#3f3f46" stroke="none" />
-            <rect x="346" y="192" width="38" height="2" rx="1" fill="#ffffff" stroke="none" />
-            <circle cx="384" cy="193" r="2.8" fill="#ffffff" stroke="none" />
-
-            {/* Volume, under the player */}
-            <path d="M338 214H341L345 211V219L341 216H338Z" fill="#292524" stroke="none" />
-            <rect x="351" y="214" width="76" height="2.6" rx="1.3" fill="#e7e5e4" stroke="none" />
-            <rect x="351" y="214" width="34" height="2.6" rx="1.3" fill="#0c0a09" stroke="none" />
-            <circle cx="385" cy="215.3" r="3" fill="#0c0a09" stroke="none" />
-
-            <rect x="336" y="226" width="96" height="13" rx="6.5" fill="#ffffff" stroke="#d6d3d1" strokeWidth="1.6" />
-            <Bit x={346} y={231.6} w={30} h={3} fill="#d6d3d1" />
-            <Bit x={336} y={247} w={64} h={4} fill="#e7e5e4" />
           </g>
         </g>
       </g>
@@ -199,9 +126,10 @@ export function MusicPromoArt({ className = '' }: { className?: string }) {
       <rect x="146" y="270" width="328" height="20" rx="9" fill="#d6d3d1" />
       <rect x="276" y="270" width="68" height="7" rx="3.5" fill="#a8a29e" stroke="none" />
 
-      {/* The pointer and its two presses */}
-      <circle cx="372" cy="146" r="12" fill="#2563eb" stroke="none" className="qs-pa-ripple qs-pa-ripple-a" />
-      <circle cx="401" cy="82" r="12" fill="#2563eb" stroke="none" className="qs-pa-ripple qs-pa-ripple-b" />
+      {/* The pointer and its three presses */}
+      <circle cx="403" cy="184" r="10" fill="#2563eb" stroke="none" className="qs-pa-ripple qs-pa-ripple-a" />
+      <circle cx="398" cy="150" r="10" fill="#2563eb" stroke="none" className="qs-pa-ripple qs-pa-ripple-b" />
+      <circle cx="424.5" cy="75" r="10" fill="#2563eb" stroke="none" className="qs-pa-ripple qs-pa-ripple-c" />
       <g className="qs-pa-cursor">
         <path d="M0 0V18L4.8 13.8L8 21L11 19.7L7.9 12.6H13.6Z" fill="#0c0a09" stroke="#ffffff" strokeWidth="1.6" />
       </g>
