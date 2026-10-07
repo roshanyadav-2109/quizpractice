@@ -430,7 +430,7 @@ export function FocusMusic() {
         id={panelId}
         aria-label="Study music"
         inert={!open}
-        className={`fixed top-16 right-0 bottom-0 z-40 flex w-full flex-col overflow-y-auto border-l border-rule bg-surface p-4 font-sans transition-transform duration-200 ease-out sm:w-[26.25rem] lg:w-[21.25rem] ${
+        className={`fixed top-16 right-0 bottom-0 z-40 w-full overflow-y-auto border-l border-rule bg-surface p-4 font-sans transition-transform duration-200 ease-out sm:w-[26.25rem] lg:w-[21.25rem] ${
           open ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -447,7 +447,7 @@ export function FocusMusic() {
           </button>
         </div>
 
-        {live || state === 'blocked' || state === 'failed' ? (
+        {
           <div className="mt-2 overflow-hidden rounded-card bg-ink px-4 pt-5 pb-4 text-surface">
             <div className="flex justify-center">
               <div className="relative h-36 w-36">
@@ -479,8 +479,9 @@ export function FocusMusic() {
                     ? 'Press to start'
                     : state === 'playing'
                       ? 'Now playing'
-                      : ''}
+                      : 'Nothing playing'}
             </p>
+            {!now?.title && state === 'idle' ? <p className="mt-0.5 text-ui font-medium text-surface">Pick a song below</p> : null}
             {now?.title ? (
               <p className="mt-0.5 line-clamp-2 text-ui font-medium text-surface">
                 {link ? (
@@ -566,7 +567,7 @@ export function FocusMusic() {
               </button>
             </div>
           </div>
-        ) : null}
+        }
 
         <div className="mt-3">
           <label htmlFor={`${panelId}-volume`} className="flex items-center justify-between text-micro text-ink-faint">
