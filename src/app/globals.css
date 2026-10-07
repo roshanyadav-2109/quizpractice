@@ -391,21 +391,13 @@ mark {
   }
 }
 
-/* The music announcement's picture (src/components/site/MusicPromoArt.tsx) and its entrance. All of it stops for
-   people who have asked for less motion (rule below). */
-.qs-bob {
-  transform-origin: 124px 206px;
-  animation: qs-bob 2.6s ease-in-out infinite;
-}
+/* The music announcement's picture (src/components/site/MusicPromoArt.tsx) is one 12-second film: the papers, a press
+   on one, the paper, a press on Music, the panel in, the headphones on, then music. Every `qs-pa-*` rule below runs on that
+   one clock. The drawing without any animation is the last frame, which people who have asked for less motion see (rule
+   at the end). */
 .qs-type {
   transform-origin: 148px 240px;
   animation: qs-type 1.3s ease-in-out infinite;
-}
-.qs-note {
-  animation: qs-note 4s ease-in infinite;
-}
-.qs-wave {
-  animation: qs-wave 1.7s ease-in-out infinite;
 }
 .qs-twinkle {
   animation: qs-twinkle 3.2s ease-in-out infinite;
@@ -430,15 +422,6 @@ mark {
 .qs-bar.qs-d2 {
   animation-delay: 0.55s;
 }
-@keyframes qs-bob {
-  0%,
-  100% {
-    transform: rotate(-1.4deg);
-  }
-  50% {
-    transform: rotate(2deg) translateY(1px);
-  }
-}
 @keyframes qs-type {
   0%,
   100% {
@@ -446,31 +429,6 @@ mark {
   }
   50% {
     transform: translateY(-2.5px);
-  }
-}
-@keyframes qs-note {
-  0% {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  18% {
-    opacity: 1;
-  }
-  80% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-20px);
-  }
-}
-@keyframes qs-wave {
-  0%,
-  100% {
-    opacity: 0.25;
-  }
-  50% {
-    opacity: 1;
   }
 }
 @keyframes qs-twinkle {
@@ -493,6 +451,328 @@ mark {
     transform: scaleY(1.7);
   }
 }
+
+.qs-pa-s1,
+.qs-pa-s2,
+.qs-pa-panel,
+.qs-pa-cursor,
+.qs-pa-ripple,
+.qs-pa-hl,
+.qs-pa-hp,
+.qs-pa-bob,
+.qs-pa-wave,
+.qs-pa-note,
+.qs-pa-disc {
+  animation-duration: 12s;
+  animation-iteration-count: infinite;
+  animation-timing-function: ease-in-out;
+}
+.qs-pa-s1 {
+  opacity: 0;
+  animation-name: qs-pa-s1;
+}
+.qs-pa-s2 {
+  animation-name: qs-pa-s2;
+}
+.qs-pa-panel {
+  animation-name: qs-pa-panel;
+}
+.qs-pa-hl {
+  opacity: 0;
+  animation-name: qs-pa-hl;
+}
+.qs-pa-cursor {
+  opacity: 0;
+  animation-name: qs-pa-cursor;
+}
+.qs-pa-ripple {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.qs-pa-ripple-a {
+  animation-name: qs-pa-ripple-a;
+}
+.qs-pa-ripple-b {
+  animation-name: qs-pa-ripple-b;
+}
+.qs-pa-bob,
+.qs-pa-hp {
+  transform-origin: 124px 206px;
+}
+.qs-pa-bob {
+  animation-name: qs-pa-bob;
+}
+.qs-pa-hp {
+  animation-name: qs-pa-hp;
+}
+.qs-pa-wave {
+  animation-name: qs-pa-wave;
+}
+.qs-pa-wave-b {
+  animation-delay: 0.25s;
+}
+.qs-pa-note-a {
+  animation-name: qs-pa-note-a;
+}
+.qs-pa-note-b {
+  animation-name: qs-pa-note-b;
+}
+.qs-pa-note-c {
+  animation-name: qs-pa-note-c;
+}
+.qs-pa-disc {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: qs-disc-turn 3.6s linear infinite;
+}
+@keyframes qs-pa-s1 {
+  0%,
+  20% {
+    opacity: 1;
+  }
+  23%,
+  95% {
+    opacity: 0;
+  }
+  98%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes qs-pa-s2 {
+  0%,
+  20% {
+    opacity: 0;
+  }
+  24%,
+  94% {
+    opacity: 1;
+  }
+  97%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes qs-pa-panel {
+  0%,
+  41% {
+    transform: translateX(120px);
+  }
+  50%,
+  100% {
+    transform: translateX(0);
+  }
+}
+@keyframes qs-pa-hl {
+  0%,
+  12% {
+    opacity: 0;
+  }
+  16%,
+  22% {
+    opacity: 1;
+  }
+  24%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes qs-pa-cursor {
+  0% {
+    opacity: 0;
+    transform: translate(452px, 268px);
+  }
+  4% {
+    opacity: 1;
+    transform: translate(452px, 268px);
+  }
+  17% {
+    transform: translate(372px, 146px) scale(1);
+  }
+  19.5% {
+    transform: translate(372px, 146px) scale(1);
+  }
+  20.5% {
+    transform: translate(372px, 146px) scale(0.8);
+  }
+  22.5% {
+    transform: translate(372px, 146px) scale(1);
+  }
+  27% {
+    transform: translate(372px, 146px) scale(1);
+  }
+  38% {
+    transform: translate(401px, 83px) scale(1);
+  }
+  40.5% {
+    transform: translate(401px, 83px) scale(1);
+  }
+  41.5% {
+    transform: translate(401px, 83px) scale(0.8);
+  }
+  43.5% {
+    transform: translate(401px, 83px) scale(1);
+  }
+  54% {
+    opacity: 1;
+    transform: translate(300px, 222px) scale(1);
+  }
+  58%,
+  100% {
+    opacity: 0;
+    transform: translate(292px, 230px) scale(1);
+  }
+}
+@keyframes qs-pa-ripple-a {
+  0%,
+  20% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  21% {
+    opacity: 0.35;
+    transform: scale(0.5);
+  }
+  28%,
+  100% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+@keyframes qs-pa-ripple-b {
+  0%,
+  41% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  42% {
+    opacity: 0.35;
+    transform: scale(0.5);
+  }
+  49%,
+  100% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+/* The head and the headphones nod together once the music is on. */
+@keyframes qs-pa-bob {
+  0%,
+  60% {
+    transform: rotate(0);
+  }
+  65% {
+    transform: rotate(-1.4deg);
+  }
+  71% {
+    transform: rotate(2deg) translateY(1px);
+  }
+  77% {
+    transform: rotate(-1.4deg);
+  }
+  83% {
+    transform: rotate(2deg) translateY(1px);
+  }
+  89% {
+    transform: rotate(-1.4deg);
+  }
+  95%,
+  100% {
+    transform: rotate(0);
+  }
+}
+@keyframes qs-pa-hp {
+  0%,
+  44% {
+    transform: translate(6px, 103px) scale(0.45);
+  }
+  52% {
+    transform: translate(-16px, -50px) rotate(-8deg) scale(0.92);
+  }
+  57% {
+    transform: translate(0, 3px) scale(1);
+  }
+  60%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+}
+@keyframes qs-pa-wave {
+  0%,
+  60% {
+    opacity: 0;
+  }
+  64%,
+  72%,
+  80%,
+  88% {
+    opacity: 1;
+  }
+  68%,
+  76%,
+  84% {
+    opacity: 0.25;
+  }
+  95%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes qs-pa-note-a {
+  0%,
+  60% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  65% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  88%,
+  100% {
+    opacity: 0;
+    transform: translateY(-22px);
+  }
+}
+@keyframes qs-pa-note-b {
+  0%,
+  66% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  71% {
+    opacity: 1;
+  }
+  86% {
+    opacity: 1;
+  }
+  94%,
+  100% {
+    opacity: 0;
+    transform: translateY(-22px);
+  }
+}
+@keyframes qs-pa-note-c {
+  0%,
+  72% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  77% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  97%,
+  100% {
+    opacity: 0;
+    transform: translateY(-22px);
+  }
+}
 @keyframes qs-promo-in {
   from {
     opacity: 0;
@@ -507,14 +787,27 @@ mark {
   animation: qs-promo-in 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 @media (prefers-reduced-motion: reduce) {
-  .qs-bob,
   .qs-type,
-  .qs-note,
-  .qs-wave,
   .qs-twinkle,
   .qs-bar,
-  .qs-promo-in {
+  .qs-promo-in,
+  .qs-pa-s1,
+  .qs-pa-s2,
+  .qs-pa-panel,
+  .qs-pa-cursor,
+  .qs-pa-ripple,
+  .qs-pa-hl,
+  .qs-pa-hp,
+  .qs-pa-bob,
+  .qs-pa-wave,
+  .qs-pa-note,
+  .qs-pa-disc {
     animation: none;
+  }
+  /* The still frame: the paper open, the music panel in, the headphones on, a few notes in the air. */
+  .qs-pa-wave,
+  .qs-pa-note {
+    opacity: 1;
   }
 }
 
