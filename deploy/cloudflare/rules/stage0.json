@@ -1,0 +1,23 @@
+{
+  "rules": [
+    {
+      "ref": "qs-cache-canary",
+      "description": "Stage 0 only: keep one public page (/about) at the edge, to prove HTML caching works before anything wider. [managed by scripts/cloudflare, do not edit by hand]",
+      "expression": "((http.host eq \"quizspace.unknowniitians.com\") and (http.request.uri.path eq \"/about\") and (not (lower(http.request.uri.query) contains \"rsc\")))",
+      "action": "set_cache_settings",
+      "action_parameters": {
+        "cache": true,
+        "edge_ttl": {
+          "mode": "bypass_by_default"
+        },
+        "browser_ttl": {
+          "mode": "respect_origin"
+        },
+        "cache_key": {
+          "cache_deception_armor": true
+        }
+      },
+      "enabled": true
+    }
+  ]
+}

@@ -22,7 +22,9 @@
     "icons:cut": "tsx scripts/cut-icons.ts",
     "cache:refresh": "node scripts/refresh-cache.mjs",
     "seo:indexnow": "node scripts/indexnow.mjs",
-    "group:sync": "tsx scripts/group-signup.ts"
+    "group:sync": "tsx scripts/group-signup.ts",
+    "edge:rules": "tsx scripts/cloudflare/write-rules.mts",
+    "edge:verify": "tsx scripts/cloudflare/verify.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.123.0",
