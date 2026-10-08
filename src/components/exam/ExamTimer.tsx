@@ -74,8 +74,10 @@ export function ExamTimer({
   const low = total !== null && left !== null && left <= Math.max(300, total * 0.1)
 
   return (
-    <div className="flex items-center gap-2">
-      <div className="text-right">
+    // On a phone the clock leaves the navbar and sits at the right of the strip under it (the header is
+    // positioned, and the strip is the row just below), so one clock serves both places.
+    <div className="flex items-center gap-2 max-md:absolute max-md:top-full max-md:right-3 max-md:h-12 max-md:gap-3">
+      <div className="text-right max-md:flex max-md:items-baseline max-md:gap-2">
         <p className={`label ${low ? '!text-time-low' : ''}`}>
           {total === null ? 'Elapsed' : overrun ? 'Over time' : 'Time left'}
         </p>
@@ -96,7 +98,7 @@ export function ExamTimer({
         disabled={frozen}
         aria-label={paused ? 'Resume the clock' : 'Pause the clock'}
         title={paused ? 'Resume the clock' : 'Pause the clock'}
-        className="flex h-10 w-10 items-center justify-center rounded-control border border-rule bg-surface text-ink transition-colors hover:border-rule-strong disabled:opacity-40"
+        className="flex h-10 w-10 items-center justify-center rounded-control border border-rule bg-surface text-ink transition-colors hover:border-rule-strong disabled:opacity-40 max-md:h-8 max-md:w-8"
       >
         {paused ? <Play size={15} weight="fill" /> : <Pause size={15} weight="fill" />}
       </button>

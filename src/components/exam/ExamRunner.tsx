@@ -9,6 +9,8 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  Suspense,
+  use,
 } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -18,7 +20,7 @@ import type { CodeSection, CodeSpec } from '@/lib/code/types'
 import { CodeQuestion } from '@/components/code/CodeQuestion'
 import { ExamTimer } from './ExamTimer'
 import { FocusMusic } from '@/components/music/FocusMusic'
-import { LazySolutionPanel } from '@/components/question/LazySolutionPanel'
+import { LazySolutionPanel, loadSolutions } from '@/components/question/LazySolutionPanel'
 import { SolutionVideoDock } from '@/components/question/SolutionVideoDock'
 import { BackLink } from '@/components/site/BackLink'
 import { BrandLogo } from '@/components/site/Brand'
@@ -125,6 +127,20 @@ const TYPE_LABEL: Record<QuestionWithOptions['type'], string> = {
   numerical: 'Numerical answer',
   subjective: 'Written answer',
   programming: 'Programming',
+}
+
+/** The date the video solutions are due, shown on a phone where a question has none yet. */
+const SOLUTIONS_DUE = '20th Oct 2026'
+
+/** At the left of the phone strip: says when the video solution will be there, if this question has none. */
+function SolutionDateNotice({ questionId }: { questionId: string }) {
+  const solutions = use(loadSolutions(questionId))
+  if (!solutions || solutions.some((solution) => solution.video_url)) return null
+  return (
+    <p className="max-w-[55%] text-meta font-medium leading-tight text-ink">
+      Solution will be available by {SOLUTIONS_DUE}
+    </p>
+  )
 }
 
 /**
@@ -615,7 +631,7 @@ export function ExamRunner(props: ExamRunnerProps) {
         <button
           type="button"
           onClick={() => instructionsDialog.current?.showModal()}
-          className="ml-auto inline-flex items-center gap-1.5 text-meta text-ink-muted hover:text-ink"
+          className="ml-auto hidden items-center gap-1.5 text-meta text-ink-muted hover:text-ink md:inline-flex"
         >
           <Info size={16} aria-hidden="true" />
           Instructions
@@ -632,7 +648,7 @@ export function ExamRunner(props: ExamRunnerProps) {
     <div className="fixed inset-0 flex flex-col bg-surface">
       {/* Header: the paper, the logo, the mode, and the clock. On a wide screen it is three columns, so the logo sits
           in the very middle and a long paper name is cut short before it, never under it. */}
-      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-rule px-3 sm:px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+      <header className="relative flex h-16 shrink-0 items-center gap-3 border-b border-rule px-3 sm:px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <BackLink
             href={review?.backHref ?? `/paper/${setId}`}
@@ -684,12 +700,25 @@ export function ExamRunner(props: ExamRunnerProps) {
           <FocusMusic hint={learning} />
 
           {learning ? (
-            <span className={`rounded-control bg-surface-2 px-3 py-2 text-meta text-ink-muted ${attempt ? '' : 'md:hidden'}`}>
+            // On a phone this label, like the clock, sits at the right of the strip under the navbar.
+            <span
+              className={`rounded-control bg-surface-2 px-3 py-2 text-meta text-ink-muted max-md:absolute max-md:top-full max-md:right-3 max-md:mt-2.5 max-md:py-1 ${attempt ? '' : 'md:hidden'}`}
+            >
               {attempt ? 'Your answers' : 'Learning mode'}
             </span>
           ) : (
             <ExamTimer countdownFrom={meta.durationMinutes} frozen={graded !== null} elapsedRef={elapsedRef} />
           )}
+
+          <button
+            type="button"
+            onClick={() => instructionsDialog.current?.showModal()}
+            aria-label="Instructions"
+            title="Instructions"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-ink transition-colors hover:bg-surface-2 md:hidden"
+          >
+            <Info size={22} />
+          </button>
 
           <button
             type="button"
@@ -701,6 +730,16 @@ export function ExamRunner(props: ExamRunnerProps) {
           </button>
         </div>
       </header>
+
+      {/* Phone only: the strip under the navbar. The clock sits at its right (see ExamTimer); at its left corner,
+          where the question has no video solution, a notice says when it will. */}
+      <div className="flex h-12 shrink-0 items-center border-b border-rule bg-surface-2 px-3 md:hidden">
+        {revealed && learning ? (
+          <Suspense fallback={null}>
+            <SolutionDateNotice key={question.id} questionId={question.id} />
+          </Suspense>
+        ) : null}
+      </div>
 
       <div className="flex min-h-0 flex-1">
         {oppeList ? <aside className="hidden w-[18.75rem] shrink-0 border-r border-rule lg:block">{palettePane}</aside> : null}
@@ -894,7 +933,16 @@ export function ExamRunner(props: ExamRunnerProps) {
                   disabled={last && (graded !== null || learning) && lockedNumbers.length === 0}
                   className={buttonClass('primary', 'md')}
                 >
-                  {graded || learning ? 'Next' : last ? 'Save & Submit' : 'Save & Next'}
+                  {graded || learning ? (
+                    'Next'
+                  ) : last ? (
+                    'Save & Submit'
+                  ) : (
+                    <>
+                      <span className="sm:hidden">Next</span>
+                      <span className="hidden sm:inline">Save &amp; Next</span>
+                    </>
+                  )}
                   <ArrowRight size={16} aria-hidden="true" />
                 </button>
               </div>
