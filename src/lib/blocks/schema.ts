@@ -72,10 +72,26 @@ const withFallback = { fallback_image: cloudinaryRefSchema.optional() }
 // Blocks
 // ---------------------------------------------------------------------------
 
+/**
+ * A small picture that belongs inside the prose of a text block: a formula the paper drew as a picture.
+ * The prose itself is left exactly as stored (titles, links, search and the watermark all read it unchanged);
+ * the picture is placed into it only when it is drawn (src/lib/blocks/inline-figures.ts).
+ */
+export const inlineFigureSchema = z.object({
+  /** Where the picture goes: before this character of `md` (a JavaScript string index). */
+  at: z.number().int().nonnegative(),
+  image: cloudinaryRefSchema,
+  alt: z.string().min(1),
+  /** The characters just before and after `at`, so the picture is never drawn in the wrong place if the prose changes. */
+  before: z.string().max(40).optional(),
+  after: z.string().max(40).optional(),
+})
+
 export const textBlockSchema = z.object({
   type: z.literal('text'),
   /** Markdown. Inline maths in $...$ renders through KaTeX. */
   md: z.string(),
+  inline_figures: z.array(inlineFigureSchema).max(64).optional(),
 })
 
 export const mathBlockSchema = z.object({
@@ -344,6 +360,7 @@ export type ErBlock = z.infer<typeof erBlockSchema>
 export type GraphBlock = z.infer<typeof graphBlockSchema>
 export type ChartBlock = z.infer<typeof chartBlockSchema>
 export type ImageBlock = z.infer<typeof imageBlockSchema>
+export type InlineFigure = z.infer<typeof inlineFigureSchema>
 export type SketchBlock = z.infer<typeof sketchBlockSchema>
 export type SketchStroke = z.infer<typeof sketchStrokeSchema>
 export type ExplanationBlock = z.infer<typeof explanationBlocksSchema>[number]

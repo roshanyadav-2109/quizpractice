@@ -1,10 +1,39 @@
-import ReactMarkdown from 'react-markdown'
+import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
-import type { TextBlock } from '@/lib/blocks/schema'
+import type { InlineFigure, TextBlock } from '@/lib/blocks/schema'
 import { remarkUnderline } from '@/lib/blocks/remark-underline'
+import { FIGURE_SCHEME, figureNumber, placeInlineFigures } from '@/lib/blocks/inline-figures'
+import { cloudinaryOriginUrl, cloudinaryUrl } from '@/lib/cloudinary'
+import { publicEnv } from '@/lib/env'
+import { FigureImg } from './FigureImage'
 import type { BlockContext } from './BlockRenderer'
+
+/** A picture's own address is kept as written; every other URL goes through react-markdown's usual check. */
+const keepFigureUrls = (url: string) => (url.startsWith(FIGURE_SCHEME) ? url : defaultUrlTransform(url))
+
+/**
+ * A formula the paper drew as a picture, inside the sentence it belongs to: as tall as the line allows
+ * (1.5 times the text, as the paper showed it), never wider than the column, on white so it reads in dark mode.
+ */
+function InlineFigureView({ figure }: { figure: InlineFigure }) {
+  const ref = { ...figure.image, delivery: 'original' as const }
+  const src = cloudinaryUrl(ref)
+  if (!src) return null
+  const origin = cloudinaryOriginUrl(ref)
+  return (
+    <FigureImg
+      src={src}
+      fallback={publicEnv.imageFallback && origin && origin !== src ? origin : undefined}
+      alt={figure.alt}
+      width={figure.image.width}
+      height={figure.image.height}
+      className="inline rounded-[3px] bg-white align-middle"
+      style={{ maxHeight: '1.5em', width: 'auto', maxWidth: '100%' }}
+    />
+  )
+}
 
 /**
  * Question prose, set in the serif.
@@ -22,6 +51,8 @@ export function TextBlockView({
   context?: BlockContext
 }) {
   const size = context === 'question' ? 'paper' : 'paper-sm'
+  // Pictures that belong inside the prose are written into it here, and only here (see inline-figures.ts).
+  const { md, placed } = placeInlineFigures(block.md, block.inline_figures)
 
   // Prose is held to a readable measure. Tables, diagrams and charts are not —
   // they keep the full column, because a relation with six attributes needs it.
@@ -30,7 +61,18 @@ export function TextBlockView({
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath, remarkUnderline]}
         rehypePlugins={[rehypeKatex]}
+        urlTransform={keepFigureUrls}
         components={{
+          img: ({ node, ...props }) => {
+            void node
+            const n = figureNumber(typeof props.src === 'string' ? props.src : undefined)
+            if (n !== null && placed.includes(n) && block.inline_figures?.[n]) {
+              return <InlineFigureView figure={block.inline_figures[n]} />
+            }
+            // Any other image is drawn exactly as react-markdown draws it by default.
+            // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+            return <img {...props} />
+          },
           p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
           h1: ({ children }) => <h3 className="mt-6 mb-2 font-semibold text-ink first:mt-0">{children}</h3>,
           h2: ({ children }) => <h3 className="mt-6 mb-2 font-semibold text-ink first:mt-0">{children}</h3>,
@@ -87,7 +129,7 @@ export function TextBlockView({
           ),
         }}
       >
-        {block.md}
+        {md}
       </ReactMarkdown>
     </div>
   )
