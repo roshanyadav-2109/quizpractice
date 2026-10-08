@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react'
 import type { ImageBlock } from '@/lib/blocks/schema'
-import { cloudinaryUrl, cloudinarySrcSet } from '@/lib/cloudinary'
+import { cloudinaryUrl, cloudinaryOriginUrl, cloudinarySrcSet } from '@/lib/cloudinary'
+import { publicEnv } from '@/lib/env'
+import { FigureImg, FigureSvgImage } from './FigureImage'
 import { FigureCaption, type BlockContext } from './BlockRenderer'
 import { ZoomableFigure } from './ZoomableFigure'
 import { MagnifyingGlassPlus } from '@/components/ui/icons'
@@ -25,6 +27,9 @@ const MIN_SCALE = 0.75
 export function ImageBlockView({ block, context = 'question' }: { block: ImageBlock; context?: BlockContext }) {
   const src = cloudinaryUrl(block.image, { width: 1024 })
   const srcSet = cloudinarySrcSet(block.image)
+  // When the figure is shown from its copy in R2, Cloudinary is the fallback if the copy ever fails to load.
+  const origin = cloudinaryOriginUrl(block.image, { width: 1024 })
+  const fallback = publicEnv.imageFallback && src && origin && origin !== src ? origin : undefined
 
   if (!src) {
     return (
@@ -57,14 +62,14 @@ export function ImageBlockView({ block, context = 'question' }: { block: ImageBl
         style={style}
         className={`block ${className}`}
       >
-        <image href={src} width={region.sheet_width} height={region.sheet_height} />
+        <FigureSvgImage src={src} fallback={fallback} width={region.sheet_width} height={region.sheet_height} />
       </svg>
     ) : (
       // Cloudinary already handles format negotiation, resizing and CDN
       // delivery; next/image would add a second optimiser in front of it.
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
+      <FigureImg
         src={src}
+        fallback={fallback}
         srcSet={srcSet}
         sizes={srcSet ? '(max-width: 768px) 100vw, 720px' : undefined}
         alt={block.alt}

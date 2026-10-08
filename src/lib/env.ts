@@ -21,6 +21,10 @@ export const publicEnv = {
   cloudinaryCloudName: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME ?? '',
   /** "on" lets Cloudinary resize and re-encode images; off, they are served as uploaded. */
   cloudinaryTransforms: process.env.NEXT_PUBLIC_CLOUDINARY_TRANSFORMS === 'on',
+  /** Where the copies of the figures in R2 are served from (no trailing slash). Empty: every figure comes from Cloudinary. */
+  imageHost: (process.env.NEXT_PUBLIC_IMAGE_HOST ?? '').replace(/\/+$/, ''),
+  /** "off" stops a figure that fails to load from R2 being tried at Cloudinary. On by default, so a student never sees a broken figure. */
+  imageFallback: process.env.NEXT_PUBLIC_IMAGE_FALLBACK !== 'off',
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000',
   /** Where visitors write about privacy and the terms. Empty until the owner sets it. */
   contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? '',

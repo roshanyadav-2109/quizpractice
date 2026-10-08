@@ -9,7 +9,43 @@ import { publicEnv } from '@/lib/env'
 
 const DEFAULT_TRANSFORMS = ['f_auto', 'q_auto', 'dpr_auto']
 
+/**
+ * The clouds whose figures have been copied, byte for byte, into the R2 bucket (scripts: r2-move/). A figure from any other
+ * cloud, including everything uploaded from now on, still comes from Cloudinary until it has been copied too.
+ */
+export const MIRRORED_CLOUDS: ReadonlySet<string> = new Set(['e1khw0hs', 'f98fwprh'])
+
+/**
+ * Where a figure's copy lives in R2: the same path Cloudinary serves it from, under the image host. Only for a figure that
+ * is served exactly as uploaded (an original, or transformations off), from a copied cloud, with its version and format
+ * known (they are part of the stored path). Anything else is null and stays on Cloudinary.
+ */
+export function mirroredUrl(
+  ref: CloudinaryRef,
+  host: string,
+  defaultCloud: string,
+  transformsOn: boolean,
+): string | null {
+  const cloud = ref.cloud ?? defaultCloud
+  if (!host || !cloud || !MIRRORED_CLOUDS.has(cloud)) return null
+  if (!ref.version || !ref.format) return null
+  if (ref.delivery !== 'original' && transformsOn) return null
+  return `${host}/${cloud}/v${ref.version}/${ref.public_id}.${ref.format}`
+}
+
+/** The address a figure is shown at: its copy in R2 when there is one, otherwise Cloudinary. */
 export function cloudinaryUrl(
+  ref: CloudinaryRef,
+  options: { width?: number; height?: number; crop?: string } = {},
+): string {
+  return (
+    mirroredUrl(ref, publicEnv.imageHost, publicEnv.cloudinaryCloudName, publicEnv.cloudinaryTransforms) ??
+    cloudinaryOriginUrl(ref, options)
+  )
+}
+
+/** The Cloudinary address of a figure, whether or not it has a copy in R2 (the fallback if the copy ever fails to load). */
+export function cloudinaryOriginUrl(
   ref: CloudinaryRef,
   options: { width?: number; height?: number; crop?: string } = {},
 ): string {

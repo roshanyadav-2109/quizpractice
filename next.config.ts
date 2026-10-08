@@ -48,7 +48,10 @@ const nextConfig: NextConfig = {
     root: __dirname,
   },
   images: {
-    remotePatterns: [{ protocol: 'https', hostname: 'res.cloudinary.com' }],
+    remotePatterns: [
+      { protocol: 'https', hostname: 'res.cloudinary.com' },
+      { protocol: 'https', hostname: 'img.unknowniitians.com' },
+    ],
   },
   experimental: {
     // Keep a visited page in the client cache for 30 s, so going back to it —
