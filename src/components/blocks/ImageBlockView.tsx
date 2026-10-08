@@ -122,3 +122,29 @@ export function ImageBlockView({ block, context = 'question' }: { block: ImageBl
     </figure>
   )
 }
+
+/**
+ * A small picture set inside a line of text (see placeInlineImages): the variable or formula the sentence
+ * is about, at its own size, on the same white as every other cut from the paper.
+ */
+export function InlineImage({ block }: { block: ImageBlock }) {
+  const src = cloudinaryUrl(block.image, { width: 1024 })
+  if (!src) return <span className="text-ink-faint">[{block.alt}]</span>
+  const { region, width, height } = block.image
+  const frame = 'mx-px inline-block rounded-[3px] bg-white align-middle'
+  return region ? (
+    <svg
+      role="img"
+      aria-label={block.alt}
+      viewBox={`${region.x} ${region.y} ${region.width} ${region.height}`}
+      width={width}
+      height={height}
+      className={frame}
+    >
+      <image href={src} width={region.sheet_width} height={region.sheet_height} />
+    </svg>
+  ) : (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt={block.alt} width={width} height={height} className={frame} />
+  )
+}

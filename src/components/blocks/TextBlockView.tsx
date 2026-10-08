@@ -2,7 +2,7 @@ import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
-import type { InlineFigure, TextBlock } from '@/lib/blocks/schema'
+import type { ImageBlock, InlineFigure, TextBlock } from '@/lib/blocks/schema'
 import { remarkUnderline } from '@/lib/blocks/remark-underline'
 import { remarkGlueSuperscripts } from '@/lib/blocks/superscript'
 import { FIGURE_SCHEME, figureNumber, placeInlineFigures } from '@/lib/blocks/inline-figures'
@@ -10,6 +10,8 @@ import { cloudinaryOriginUrl, cloudinaryUrl } from '@/lib/cloudinary'
 import { publicEnv } from '@/lib/env'
 import { FigureImg } from './FigureImage'
 import { joinBrokenRows } from '@/lib/blocks/join-rows'
+import { INLINE_PICTURE } from '@/lib/blocks/place-inline'
+import { InlineImage } from './ImageBlockView'
 import type { BlockContext } from './BlockRenderer'
 
 /** A picture's own address is kept as written; every other URL goes through react-markdown's usual check. */
@@ -56,9 +58,12 @@ function InlineFigureView({ figure }: { figure: InlineFigure }) {
 export function TextBlockView({
   block,
   context = 'question',
+  images = [],
 }: {
   block: TextBlock
   context?: BlockContext
+  /** Small pictures the text refers to by number (placeInlineImages), drawn in the line. */
+  images?: ImageBlock[]
 }) {
   const size = context === 'question' ? 'paper' : 'paper-sm'
   // Pictures that belong inside the prose are written into it here, and only here (see inline-figures.ts).
@@ -72,10 +77,15 @@ export function TextBlockView({
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath, remarkUnderline, remarkGlueSuperscripts]}
         rehypePlugins={[rehypeKatex]}
-        urlTransform={keepFigureUrls}
+        urlTransform={(url) => (url.startsWith(INLINE_PICTURE) ? url : keepFigureUrls(url))}
         components={{
           img: ({ node, ...props }) => {
             void node
+            // A small picture of the paper put back in its sentence (placeInlineImages), for text without stored places.
+            if (typeof props.src === 'string' && props.src.startsWith(INLINE_PICTURE)) {
+              const picture = images[Number(props.src.slice(INLINE_PICTURE.length))]
+              return picture ? <InlineImage block={picture} /> : null
+            }
             const n = figureNumber(typeof props.src === 'string' ? props.src : undefined)
             if (n !== null && placed.includes(n) && block.inline_figures?.[n]) {
               return <InlineFigureView figure={block.inline_figures[n]} />
