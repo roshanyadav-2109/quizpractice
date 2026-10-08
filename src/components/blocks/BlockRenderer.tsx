@@ -28,8 +28,19 @@ export function BlockRenderer({
 }) {
   if (!blocks.length) return null
 
+  // An option whose words carry small pictures of formulas (marked inline) reads as one line, not as a stack.
+  const inlineRow = context === 'option' && blocks.some((block) => block.type === 'image' && block.inline)
+
   return (
-    <div className={context === 'option' ? 'flex flex-col gap-1.5' : 'flex flex-col gap-3'}>
+    <div
+      className={
+        inlineRow
+          ? 'flex flex-row flex-wrap items-center gap-x-1.5 gap-y-1'
+          : context === 'option'
+            ? 'flex flex-col gap-1.5'
+            : 'flex flex-col gap-3'
+      }
+    >
       {blocks.map((block, index) => (
         <BlockView key={index} block={block} context={context} />
       ))}

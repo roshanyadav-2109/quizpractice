@@ -203,6 +203,11 @@ export const imageBlockSchema = z.object({
   /** Required: keeps image questions searchable and accessible. */
   alt: z.string().min(1),
   caption: z.string().optional(),
+  /**
+   * A small picture that belongs inside a sentence of an option (a formula or an identifier the paper drew as a picture).
+   * In an option it is drawn in line with the words around it, without the figure card. Anywhere else it is an ordinary figure.
+   */
+  inline: z.boolean().optional(),
 })
 
 // ---------------------------------------------------------------------------

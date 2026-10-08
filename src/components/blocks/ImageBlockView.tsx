@@ -31,6 +31,20 @@ export function ImageBlockView({ block, context = 'question' }: { block: ImageBl
   const origin = cloudinaryOriginUrl(block.image, { width: 1024 })
   const fallback = publicEnv.imageFallback && src && origin && origin !== src ? origin : undefined
 
+  // A picture inside a sentence of an option: drawn in line, on white so a transparent formula stays readable in dark mode.
+  if (src && block.inline && context === 'option') {
+    return (
+      <FigureImg
+        src={src}
+        fallback={fallback}
+        alt={block.alt}
+        width={block.image.width}
+        height={block.image.height}
+        className="inline-block h-auto max-w-full rounded-[3px] bg-white align-middle"
+      />
+    )
+  }
+
   if (!src) {
     return (
       <div className="rounded-control border border-dashed border-rule bg-surface-2 px-4 py-4 text-meta text-ink-muted">
