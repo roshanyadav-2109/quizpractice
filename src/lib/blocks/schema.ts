@@ -85,6 +85,12 @@ export const inlineFigureSchema = z.object({
   /** The characters just before and after `at`, so the picture is never drawn in the wrong place if the prose changes. */
   before: z.string().max(40).optional(),
   after: z.string().max(40).optional(),
+  /**
+   * The paper had a space between the picture and the words before (or after) it that the stored prose lost when its
+   * ends were trimmed: at the very end (or start) of the prose, the space is drawn back with the picture.
+   */
+  space_before: z.boolean().optional(),
+  space_after: z.boolean().optional(),
 })
 
 export const textBlockSchema = z.object({

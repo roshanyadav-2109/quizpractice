@@ -77,7 +77,11 @@ export function placeInlineFigures(
   let from = 0
   for (const { at, n } of places) {
     const raw = rawIndex[at]
-    out += md.slice(from, raw) + `![${n}](${FIGURE_SCHEME}${n})`
+    out += md.slice(from, raw)
+    const figure = figures[n]
+    if (figure.space_before && out !== '' && !/\s$/.test(out)) out += ' '
+    out += `![${n}](${FIGURE_SCHEME}${n})`
+    if (figure.space_after && raw < md.length && !/^\s/.test(md.slice(raw))) out += ' '
     from = raw
   }
   out += md.slice(from)

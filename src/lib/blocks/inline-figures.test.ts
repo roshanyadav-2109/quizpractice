@@ -27,6 +27,18 @@ test('a picture at the very start or end of the prose', () => {
   assert.equal(placeInlineFigures('the value of', [fig(12, ' of', '')]).md, 'the value of![0](qsfig:0)')
 })
 
+test('a space the stored prose lost at its ends is drawn back with the picture, and only there', () => {
+  const end = { ...fig(12, ' of', ''), space_before: true }
+  assert.equal(placeInlineFigures('the value of', [end]).md, 'the value of ![0](qsfig:0)')
+  const start = { ...fig(0, '', 'is'), space_after: true }
+  assert.equal(placeInlineFigures('is prime.', [start]).md, '![0](qsfig:0) is prime.')
+  const two = [{ ...fig(14, 'and', ''), space_before: true }, { ...fig(14, 'and', ''), space_before: true }]
+  assert.equal(placeInlineFigures('relations  and', two).md, 'relations  and ![0](qsfig:0) ![1](qsfig:1)')
+  // where the prose already has the space, none is added
+  const inner = { ...fig(4, 'Let ', ' be'), space_before: true, space_after: true }
+  assert.equal(placeInlineFigures('Let  be', [inner]).md, 'Let ![0](qsfig:0) be')
+})
+
 test('no pictures: the prose is returned exactly as it was', () => {
   const md = 'Plain *prose* with $x^2$.'
   assert.equal(placeInlineFigures(md, undefined).md, md)
