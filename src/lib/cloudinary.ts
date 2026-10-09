@@ -44,6 +44,18 @@ export function cloudinaryUrl(
   )
 }
 
+/**
+ * The address to load a figure from when its pixels are read back: drawn into a canvas that is recorded or captured (the
+ * board, the question card on a video, the card's painter). The image host sends Access-Control-Allow-Origin only when a
+ * request names its origin, so the copy the browser keeps from the page's own <img> has none, and a cross-origin load of the
+ * same address served from that copy is refused. A marker in the query gives these loads a copy of their own, fetched with
+ * the origin named; the image host ignores the query. Cloudinary always sends the header, so its addresses stay as they are.
+ */
+export function corsImageUrl(url: string, host: string = publicEnv.imageHost): string {
+  if (!host || !url.startsWith(`${host}/`)) return url
+  return `${url}${url.includes('?') ? '&' : '?'}cors=1`
+}
+
 /** The Cloudinary address of a figure, whether or not it has a copy in R2 (the fallback if the copy ever fails to load). */
 export function cloudinaryOriginUrl(
   ref: CloudinaryRef,

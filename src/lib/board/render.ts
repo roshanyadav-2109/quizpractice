@@ -9,6 +9,7 @@
  * its own resolution — the recording is never an upscaled screen.
  */
 import type { CloudinaryRef } from '@/lib/blocks/schema'
+import { corsImageUrl } from '@/lib/cloudinary'
 import { figureImageUrl, strokePaint, type SketchPath } from './sketch'
 import {
   BOARD_H,
@@ -194,7 +195,8 @@ export class FigureImages {
     const created: ImageEntry = { img, state: 'loading', promise }
     entry = created
     this.entries.set(url, entry)
-    img.src = url
+    // Drawn into the board's canvas, which is recorded: loaded with CORS, from a copy of its own (see corsImageUrl).
+    img.src = corsImageUrl(url)
     return entry
   }
 

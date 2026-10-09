@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mirroredUrl } from './cloudinary'
+import { corsImageUrl, mirroredUrl } from './cloudinary'
 import type { CloudinaryRef } from '@/lib/blocks/schema'
 
 const HOST = 'https://img.unknowniitians.com'
@@ -43,4 +43,18 @@ test('a figure without a version or a format is never guessed at', () => {
 test('when Cloudinary is resizing, only originals are served from the copy (the copy holds the file as uploaded)', () => {
   assert.equal(mirroredUrl(oldSite, HOST, 'eh7rsp8a', true), null)
   assert.notEqual(mirroredUrl(sheet, HOST, 'eh7rsp8a', true), null)
+})
+
+test('a figure read back into a canvas is loaded from the image host under its own address, so a cached copy without CORS is not reused', () => {
+  const r2 = `${HOST}/f98fwprh/v1789400878/praxis/question_images/abc.png`
+  assert.equal(corsImageUrl(r2, HOST), `${r2}?cors=1`)
+  assert.equal(corsImageUrl(`${r2}?x=1`, HOST), `${r2}?x=1&cors=1`)
+})
+
+test('Cloudinary addresses (which always carry the CORS header) and the switch-off case are left alone', () => {
+  const cld = 'https://res.cloudinary.com/e1khw0hs/image/upload/v1790261810/qp/ds/sheet-1.png'
+  assert.equal(corsImageUrl(cld, HOST), cld)
+  assert.equal(corsImageUrl(`${HOST}/e1khw0hs/v1/x.png`, ''), `${HOST}/e1khw0hs/v1/x.png`)
+  // a host that merely starts with the same letters is not the image host
+  assert.equal(corsImageUrl(`${HOST}.evil.example/x.png`, HOST), `${HOST}.evil.example/x.png`)
 })

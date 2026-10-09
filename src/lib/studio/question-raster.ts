@@ -1,5 +1,6 @@
 import { blocksToText, type Block, type CloudinaryRef } from '@/lib/blocks/schema'
 import { figureImageUrl } from '@/lib/board/sketch'
+import { corsImageUrl } from '@/lib/cloudinary'
 import type { CardImage, CardImages } from './compositor'
 import type { QuestionOptionRow, QuestionWithOptions } from '@/types/db'
 
@@ -86,7 +87,9 @@ async function capture(domToCanvas: DomToCanvas, node: HTMLElement): Promise<Car
     width,
     backgroundColor: '#ffffff',
     timeout: IMAGE_TIMEOUT_MS,
-    fetch: { requestInit: { mode: 'cors', cache: 'force-cache' } },
+    // Not from the browser's cache: the copy kept from the page's own <img> carries no CORS header from the image host, and
+    // a figure that cannot be fetched is drawn as a broken picture (see corsImageUrl).
+    fetch: { requestInit: { mode: 'cors', cache: 'reload' } },
     // The enlarge dialogs of figures are page furniture, not the question.
     filter: (el) => el.nodeName !== 'DIALOG',
   })
@@ -345,7 +348,7 @@ function loadImage(url: string): Promise<HTMLImageElement | null> {
       clearTimeout(timer)
       resolve(null)
     }
-    img.src = url
+    img.src = corsImageUrl(url)
   })
 }
 
