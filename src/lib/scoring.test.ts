@@ -113,6 +113,45 @@ test('numerical: tolerance boundary is inclusive', () => {
   assert.equal(gradeQuestion(question, { value: '10.5' }).isCorrect, true)
 })
 
+test('numerical: both ends of an official range count, whatever floating point makes of them', () => {
+  // "0.371 to 0.379" is stored as 0.375 ± 0.004; in floating point 0.375 − 0.371 is 0.0040000000000000036
+  const narrow = mcq({ type: 'numerical', options: [], correct_answer: '0.375', answer_tolerance: 0.004 })
+  for (const value of ['0.371', '0.379', '0.375', ' 0.371 ', '+0.379', '.371', '0.3710', '3.71e-1']) {
+    assert.equal(gradeQuestion(narrow, { value }).isCorrect, true, value)
+  }
+  for (const value of ['0.3709', '0.3791', '0.37', '0.38']) {
+    assert.equal(gradeQuestion(narrow, { value }).isCorrect, false, value)
+  }
+  // "8.95 to 9.05": 9 ± 0.05
+  const wide = mcq({ type: 'numerical', options: [], correct_answer: '9', answer_tolerance: 0.05 })
+  assert.equal(gradeQuestion(wide, { value: '8.95' }).isCorrect, true)
+  assert.equal(gradeQuestion(wide, { value: '9.05' }).isCorrect, true)
+  assert.equal(gradeQuestion(wide, { value: '8.949' }).isCorrect, false)
+  assert.equal(gradeQuestion(wide, { value: '9.0501' }).isCorrect, false)
+  // negative answers, and a tolerance that arrives as text
+  const negative = mcq({ type: 'numerical', options: [], correct_answer: '-0.665', answer_tolerance: '0.015' as unknown as number })
+  assert.equal(gradeQuestion(negative, { value: '-0.65' }).isCorrect, true)
+  assert.equal(gradeQuestion(negative, { value: '-0.68' }).isCorrect, true)
+  assert.equal(gradeQuestion(negative, { value: '-0.6801' }).isCorrect, false)
+  assert.equal(gradeQuestion(negative, { value: '0.665' }).isCorrect, false)
+})
+
+test('numerical: an exact answer (no range) is the same number however it is written', () => {
+  const question = mcq({ type: 'numerical', options: [], correct_answer: '-0.25', answer_tolerance: 0 })
+  for (const value of ['-0.25', '-.25', '-0.250', '-2.5e-1']) assert.equal(gradeQuestion(question, { value }).isCorrect, true, value)
+  for (const value of ['-0.251', '0.25', '-0.2']) assert.equal(gradeQuestion(question, { value }).isCorrect, false, value)
+  const noTolerance = mcq({ type: 'numerical', options: [], correct_answer: '101', answer_tolerance: null })
+  assert.equal(gradeQuestion(noTolerance, { value: '101' }).isCorrect, true)
+  assert.equal(gradeQuestion(noTolerance, { value: '101.0001' }).isCorrect, false)
+})
+
+test('numerical: a wrong answer at a range end still takes the penalty, a right one the marks', () => {
+  const question = mcq({ type: 'numerical', options: [], correct_answer: '0.16', answer_tolerance: 0.02, marks: 3, negative_marks: 1 })
+  assert.equal(gradeQuestion(question, { value: '0.14' }).marksAwarded, 3)
+  assert.equal(gradeQuestion(question, { value: '0.18' }).marksAwarded, 3)
+  assert.equal(gradeQuestion(question, { value: '0.1399' }).marksAwarded, -1)
+})
+
 test('numerical: non-numeric input is wrong, not a crash', () => {
   const question = mcq({ type: 'numerical', options: [], correct_answer: '10' })
   assert.equal(gradeQuestion(question, { value: 'ten' }).isCorrect, false)

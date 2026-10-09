@@ -70,6 +70,43 @@ export function isAnswered(response: AnswerResponse | null | undefined): boolean
   return false
 }
 
+/** Digits and exponents beyond these are not an answer someone typed; such input is compared in floating point, as before. */
+const MAX_DIGITS = 40
+const MAX_EXPONENT = 40
+
+/**
+ * A plain decimal number as typed or stored ("0.375", "-4", ".5", "5.", "+2", "1.5e-3"), exactly: an integer and a power of
+ * ten. Null for anything else.
+ */
+function exactDecimal(text: string): { digits: bigint; exponent: number } | null {
+  const match = /^\s*([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?\s*$/.exec(text)
+  if (!match) return null
+  const whole = match[2] ?? ''
+  const fraction = match[3] ?? ''
+  if (!whole && !fraction) return null
+  if (whole.length + fraction.length > MAX_DIGITS) return null
+  const written = match[4] ? Number(match[4]) : 0
+  if (Math.abs(written) > MAX_EXPONENT) return null
+  const digits = BigInt(whole + fraction)
+  return { digits: match[1] === '-' ? -digits : digits, exponent: written - fraction.length }
+}
+
+/**
+ * Is |answer − expected| ≤ tolerance, compared exactly in decimal? A range end must count as inside the range: in floating
+ * point 0.375 − 0.371 comes out as 0.0040000000000000036, so "0.371 to 0.379" (stored as 0.375 ± 0.004) would refuse 0.371.
+ * Null when one of the three is not a plain decimal number; the caller then compares in floating point.
+ */
+export function withinExactly(answer: string, expected: string, tolerance: string): boolean | null {
+  const a = exactDecimal(answer)
+  const e = exactDecimal(expected)
+  const t = exactDecimal(tolerance)
+  if (!a || !e || !t) return null
+  const unit = Math.min(a.exponent, e.exponent, t.exponent)
+  const scaled = (value: { digits: bigint; exponent: number }) => value.digits * BigInt(10) ** BigInt(value.exponent - unit)
+  const gap = scaled(a) - scaled(e)
+  return (gap < BigInt(0) ? -gap : gap) <= scaled(t)
+}
+
 export function gradeQuestion(
   question: QuestionWithOptions,
   response: AnswerResponse | null | undefined,
@@ -149,7 +186,8 @@ export function gradeQuestion(
   }
 
   const tolerance = Number(question.answer_tolerance ?? 0)
-  const matches = Math.abs(submitted - expected) <= tolerance
+  const exact = withinExactly(raw ?? '', String(question.correct_answer), String(question.answer_tolerance ?? 0))
+  const matches = exact ?? Math.abs(submitted - expected) <= tolerance
 
   base.isCorrect = matches
   base.marksAwarded = matches ? Number(question.marks) : penalty(question)
