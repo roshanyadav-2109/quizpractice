@@ -1,6 +1,7 @@
 import { blocksToText, type Block, type CloudinaryRef } from '@/lib/blocks/schema'
 import { figureImageUrl } from '@/lib/board/sketch'
 import { corsImageUrl } from '@/lib/cloudinary'
+import { superscriptsAsText } from '@/lib/blocks/superscript'
 import type { CardImage, CardImages } from './compositor'
 import type { QuestionOptionRow, QuestionWithOptions } from '@/types/db'
 
@@ -359,7 +360,7 @@ const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
  * entities dropped (imported papers carry "&lt;/w&gt;"); $maths$ kept as written.
  */
 export function plainMarkdown(md: string): string {
-  return md
+  return superscriptsAsText(md)
     .replace(/&(amp|lt|gt|quot|apos|nbsp|#39);/g, (_, name: string) => ENTITIES[name] ?? '')
     .replace(/\r/g, '')
     .replace(/```[a-z]*\n?/gi, '')

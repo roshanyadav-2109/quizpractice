@@ -1,4 +1,5 @@
 import { blocksToText } from '@/lib/blocks/schema'
+import { superscriptsAsText } from '@/lib/blocks/superscript'
 import type { QuestionWithOptions } from '@/types/db'
 import type { QuizQuestion } from './jsonld'
 import { questionSlug } from './paths'
@@ -32,7 +33,7 @@ export const TYPE_NAME: Record<QuestionWithOptions['type'], string> = {
  * but its dollar signs go.
  */
 export function plain(text: string, max = 5000): string {
-  const flat = text
+  const flat = superscriptsAsText(text)
     // Markdown escapes ("Delivery\_Fee") read as the character itself.
     .replace(/\\([\\`*_{}[\]()#+\-.!|~>])/g, '$1')
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')

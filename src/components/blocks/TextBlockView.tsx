@@ -4,6 +4,7 @@ import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import type { InlineFigure, TextBlock } from '@/lib/blocks/schema'
 import { remarkUnderline } from '@/lib/blocks/remark-underline'
+import { remarkGlueSuperscripts } from '@/lib/blocks/superscript'
 import { FIGURE_SCHEME, figureNumber, placeInlineFigures } from '@/lib/blocks/inline-figures'
 import { cloudinaryOriginUrl, cloudinaryUrl } from '@/lib/cloudinary'
 import { publicEnv } from '@/lib/env'
@@ -67,7 +68,7 @@ export function TextBlockView({
   return (
     <div className={`${size} max-w-[68ch] text-ink`}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkMath, remarkUnderline]}
+        remarkPlugins={[remarkGfm, remarkMath, remarkUnderline, remarkGlueSuperscripts]}
         rehypePlugins={[rehypeKatex]}
         urlTransform={keepFigureUrls}
         components={{

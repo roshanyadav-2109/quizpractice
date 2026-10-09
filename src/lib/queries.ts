@@ -9,6 +9,7 @@ import { TAG, personal, shared } from '@/lib/cache'
 /** Anything that depends on other students' answers refreshes on its own this often. */
 const HALF_HOUR = 30 * 60
 import { blocksToText, parseBlocks } from '@/lib/blocks/schema'
+import { superscriptsAsText } from '@/lib/blocks/superscript'
 import { classifyAttempt, type AttemptQuality } from '@/lib/analysis'
 import { isAutoMarkable } from '@/lib/scoring'
 import { paperDate, withTermDate } from '@/lib/terms'
@@ -1624,7 +1625,7 @@ export async function getMistakeBank(): Promise<MistakeItem[]> {
         const state = states.get(q.id)
         if (!paper?.subjects || !state) continue
         // A one-line preview: the question's words without Markdown or LaTeX marks.
-        const text = blocksToText(parseBlocks(q.body))
+        const text = superscriptsAsText(blocksToText(parseBlocks(q.body)))
           .replace(/\|[\s:|-]*-[\s:|-]*\|/g, ' ')
           .replace(/[|*_`$#>]+|\\(?=\s)/g, ' ')
           .replace(/\s+/g, ' ')

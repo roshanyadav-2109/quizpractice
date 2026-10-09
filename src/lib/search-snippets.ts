@@ -1,4 +1,5 @@
 import { blocksToText, type Block } from '@/lib/blocks/schema'
+import { superscriptsAsText } from '@/lib/blocks/superscript'
 
 export type MatchIn = 'question' | 'options' | 'code' | 'table' | 'details'
 
@@ -19,7 +20,7 @@ export interface Snippet {
 
 /** Markdown and LaTeX punctuation that reads as noise in a one-line snippet. */
 function plain(text: string): string {
-  return text
+  return superscriptsAsText(text)
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/[*_`#>|\\$]/g, '')
     .replace(/\s+/g, ' ')
