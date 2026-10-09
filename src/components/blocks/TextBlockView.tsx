@@ -13,9 +13,13 @@ import type { BlockContext } from './BlockRenderer'
 /** A picture's own address is kept as written; every other URL goes through react-markdown's usual check. */
 const keepFigureUrls = (url: string) => (url.startsWith(FIGURE_SCHEME) ? url : defaultUrlTransform(url))
 
+/** Taller than this (in CSS pixels, at its own size) a formula spans more than one line of text: a matrix, a fraction, an integral. */
+const TALL_INLINE_FIGURE = 40
+
 /**
  * A formula the paper drew as a picture, inside the sentence it belongs to: as tall as the line allows
  * (1.5 times the text, as the paper showed it), never wider than the column, on white so it reads in dark mode.
+ * A taller one (a matrix, an integral) keeps its own size, as it stood in the paper's line; capped at the line height it would be unreadable.
  */
 function InlineFigureView({ figure }: { figure: InlineFigure }) {
   const ref = { ...figure.image, delivery: 'original' as const }
@@ -30,7 +34,11 @@ function InlineFigureView({ figure }: { figure: InlineFigure }) {
       width={figure.image.width}
       height={figure.image.height}
       className="inline rounded-[3px] bg-white align-middle"
-      style={{ maxHeight: '1.5em', width: 'auto', maxWidth: '100%' }}
+      style={
+        (figure.image.height ?? 0) > TALL_INLINE_FIGURE
+          ? { width: figure.image.width, height: 'auto', maxWidth: '100%' }
+          : { maxHeight: '1.5em', width: 'auto', maxWidth: '100%' }
+      }
     />
   )
 }
