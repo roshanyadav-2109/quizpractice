@@ -17,7 +17,7 @@ const db = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_
 
 const { data: subjects, error: subjectError } = await db
   .from('subjects')
-  .select('id, slug, name, code, aliases, level:levels(slug, name, program:programs(slug))')
+  .select('id, slug, name, code, aliases, level:levels!subjects_level_id_fkey(slug, name, program:programs(slug))')
 if (subjectError) throw subjectError
 writeFileSync('subjects.json', JSON.stringify(subjects, null, 1))
 

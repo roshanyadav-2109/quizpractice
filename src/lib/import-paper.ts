@@ -626,9 +626,11 @@ async function resolveSubject(
 ): Promise<ResolvedSubject> {
   const term = identifier.trim()
 
+  // The home level (and so the branch) is named in each embed: a shared course is also listed at other levels through
+  // subject_levels (0056), and an unnamed embed is refused as ambiguous.
   const bySlug = await supabase
     .from('subjects')
-    .select('id, name, slug, levels(programs(slug))')
+    .select('id, name, slug, levels!subjects_level_id_fkey(programs(slug))')
     .eq('slug', term.toLowerCase())
     .maybeSingle()
 
@@ -636,7 +638,7 @@ async function resolveSubject(
     ? null
     : await supabase
         .from('subjects')
-        .select('id, name, slug, levels(programs(slug))')
+        .select('id, name, slug, levels!subjects_level_id_fkey(programs(slug))')
         .ilike('code', term)
         .maybeSingle()
 
@@ -645,7 +647,7 @@ async function resolveSubject(
       ? null
       : await supabase
           .from('subjects')
-          .select('id, name, slug, levels(programs(slug))')
+          .select('id, name, slug, levels!subjects_level_id_fkey(programs(slug))')
           .contains('aliases', [term])
           .maybeSingle()
 
@@ -654,7 +656,7 @@ async function resolveSubject(
       ? null
       : await supabase
           .from('subjects')
-          .select('id, name, slug, levels(programs(slug))')
+          .select('id, name, slug, levels!subjects_level_id_fkey(programs(slug))')
           .ilike('name', term)
           .maybeSingle()
 
@@ -667,6 +669,10 @@ async function resolveSubject(
       }
     | null
     | undefined
+
+  // A lookup that failed is not a subject that is missing: say why, rather than send someone to add it.
+  const failed = [bySlug, byCode, byAlias, byName].find((result) => result?.error)?.error
+  if (!row && failed) throw new ImportError(`The subject "${identifier}" could not be looked up: ${failed.message}`)
 
   if (!row) {
     throw new ImportError(
@@ -695,6 +701,8 @@ async function resolveExamType(
 ): Promise<ResolvedExamType> {
   const term = identifier.trim()
 
+  // The home level (and so the branch) is named in each embed: a shared course is also listed at other levels through
+  // subject_levels (0056), and an unnamed embed is refused as ambiguous.
   const bySlug = await supabase
     .from('exam_types')
     .select('id, name, slug, default_duration_minutes')

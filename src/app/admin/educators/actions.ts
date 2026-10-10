@@ -105,9 +105,11 @@ export async function addAssignment(teacherId: string, programId: string, subjec
   if (!UUID.test(subjectId ?? '')) return fail('Choose a subject.')
 
   const supabase = await createClient()
+  // The subject's home level, named: a shared course is also listed at other levels through subject_levels (0056), which is a
+  // second way from subjects to levels, and an unnamed embed is refused as ambiguous.
   const { data: subject, error: subjectError } = await supabase
     .from('subjects')
-    .select('id, levels!inner(program_id)')
+    .select('id, levels!subjects_level_id_fkey!inner(program_id)')
     .eq('id', subjectId)
     .maybeSingle<{ id: string; levels: { program_id: string } | null }>()
   if (subjectError) return fail(explain(subjectError, 'The subject could not be checked.'))
