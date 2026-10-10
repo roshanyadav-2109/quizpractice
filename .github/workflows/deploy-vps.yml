@@ -31,7 +31,9 @@ jobs:
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           printf '%s' "$VPS_SSH_KEY_B64" | base64 -d > ~/.ssh/quizspace_vps
           chmod 600 ~/.ssh/quizspace_vps
-          ssh-keyscan -t ed25519,ecdsa,rsa 62.72.29.5 >> ~/.ssh/known_hosts 2>/dev/null
+          # The server's host key, pinned (checked against the key the deploy laptop has trusted since the move to the VPS):
+          # a scan at run time would trust whatever answers on that address.
+          echo '62.72.29.5 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK2QdvX4ae7qLfU6MpDOF5AxpuiM9PybkhHMkMn2Lmn3' >> ~/.ssh/known_hosts
 
       - name: Deploy
         run: deploy/vps/deploy.sh

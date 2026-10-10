@@ -701,8 +701,6 @@ async function resolveExamType(
 ): Promise<ResolvedExamType> {
   const term = identifier.trim()
 
-  // The home level (and so the branch) is named in each embed: a shared course is also listed at other levels through
-  // subject_levels (0056), and an unnamed embed is refused as ambiguous.
   const bySlug = await supabase
     .from('exam_types')
     .select('id, name, slug, default_duration_minutes')
