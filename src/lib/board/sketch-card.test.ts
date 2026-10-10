@@ -44,3 +44,31 @@ test('without a question to draw, the drawing is the ink alone, as before', () =
   assert.doesNotMatch(html, /foreignObject/)
   assert.match(html, /<path/)
 })
+
+test("the teacher's explanation editor draws the question under a board page's ink too, as students will see it", async () => {
+  const { ExplanationEditor } = await import('@/components/studio/ExplanationEditor')
+  const html = renderToStaticMarkup(
+    createElement(ExplanationEditor, {
+      items: [{ key: 'k1', block: sketch }],
+      onItemsChange: () => {},
+      state: 'review',
+      reviewNote: null,
+      editingName: null,
+      dirty: false,
+      saving: null,
+      error: null,
+      notice: null,
+      onSave: () => {},
+      trusted: false,
+      locked: null,
+      blocked: null,
+      orderVaries: false,
+      boardRef: { current: null },
+      questionNumber: 12,
+      question,
+      onActivity: () => {},
+    }),
+  )
+  assert.match(html, /<foreignObject[^>]*x="40"[^>]*y="40"/)
+  assert.match(html, /Which relational algebra expression/)
+})

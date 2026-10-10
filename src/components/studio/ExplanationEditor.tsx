@@ -11,6 +11,8 @@ import {
 } from 'react'
 import { BlockRenderer } from '@/components/blocks/BlockRenderer'
 import { SketchBlockView } from '@/components/blocks/SketchBlockView'
+import { SketchQuestionProvider } from '@/components/blocks/SketchQuestionCard'
+import type { QuestionWithAnswerData } from '@/components/question/QuestionWithAnswer'
 import type { WhiteboardHandle } from '@/components/board/Whiteboard'
 import {
   BLOCK_LABELS,
@@ -97,6 +99,7 @@ export function ExplanationEditor({
   orderVaries,
   boardRef,
   questionNumber,
+  question,
   onActivity,
 }: {
   items: EditorItem[]
@@ -119,6 +122,8 @@ export function ExplanationEditor({
   orderVaries: boolean
   boardRef: RefObject<WhiteboardHandle | null>
   questionNumber: number
+  /** The question explained: a board page that had the question card behind its ink draws the question there. */
+  question: QuestionWithAnswerData
   onActivity: () => void
 }) {
   const blocks = items.map((item) => item.block)
@@ -153,6 +158,7 @@ export function ExplanationEditor({
         : 'Submit for review'
 
   return (
+    <SketchQuestionProvider question={question}>
     <section aria-labelledby="explanation-heading" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-center gap-2.5">
@@ -289,6 +295,7 @@ export function ExplanationEditor({
         </div>
       </div>
     </section>
+    </SketchQuestionProvider>
   )
 }
 
@@ -853,7 +860,7 @@ export function InsertBoardPage({
             The drawing is kept as lines, not a picture, so it stays sharp and costs no image upload. Very busy pages are
             simplified slightly to fit.
             {hasQuestion
-              ? ' A question placed on the board is not saved with the page, only your writing on it; students see the question just above the explanation.'
+              ? ' A question placed on the board is drawn under your writing, where it sat on the board; it is not kept as a picture.'
               : ''}
           </p>
           {error ? (

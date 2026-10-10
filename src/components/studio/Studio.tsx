@@ -822,6 +822,7 @@ export function Studio({
                   orderVaries={orderVaries}
                   boardRef={boardRef}
                   questionNumber={question.number}
+                  question={question}
                   onActivity={touch}
                 />
               </section>
