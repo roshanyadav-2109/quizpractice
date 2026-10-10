@@ -664,7 +664,10 @@ function SketchEditor({ block, disabled, onChange }: { block: SketchBlock; disab
   const altId = useId()
   return (
     <div className="flex flex-col gap-2">
-      <SketchBlockView block={block} context="compact" />
+      {/* A thumbnail: the drawing at full size, the question under its ink, is in "How students see it". */}
+      <div className="w-full max-w-xs">
+        <SketchBlockView block={block} context="compact" />
+      </div>
       <label htmlFor={altId} className="text-meta text-ink-muted">
         What the drawing shows (read aloud to students who cannot see it)
       </label>
