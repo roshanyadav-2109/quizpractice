@@ -1,0 +1,41 @@
+# Deploys main to the VPS with deploy/vps/deploy.sh, from GitHub instead of a laptop.
+# Started by hand only (Actions > Deploy to VPS > Run workflow, or the API): a push to main does not deploy by itself.
+# Needs the repository secret VPS_SSH_KEY_B64: a key the server accepts for root, as one line of base64.
+name: Deploy to VPS
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the deploy key
+        env:
+          VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
+        run: |
+          if [ -z "$VPS_SSH_KEY_B64" ]; then
+            echo "::error::The repository secret VPS_SSH_KEY_B64 is missing (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s' "$VPS_SSH_KEY_B64" | base64 -d > ~/.ssh/quizspace_vps
+          chmod 600 ~/.ssh/quizspace_vps
+          ssh-keyscan -t ed25519,ecdsa,rsa 62.72.29.5 >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Deploy
+        run: deploy/vps/deploy.sh
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/quizspace_vps
