@@ -78,6 +78,7 @@ const QUICK = [
   'Karan Aujla',
   'Diljit Dosanjh',
   'AP Dhillon',
+  'Honey Singh',
   'Talwiinder',
   'Arijit Singh',
   'Neha Kakkar',

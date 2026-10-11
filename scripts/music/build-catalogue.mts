@@ -4,16 +4,20 @@
  *   npx tsx scripts/music/build-catalogue.mts
  *
  * Reads YOUTUBE_API_KEY from .env.local. It spends YouTube's quota only on the cheap requests (1 point per page of
- * up to 50 videos: a channel's uploads, the most-popular music chart, video details), never on live search (100
- * points each), so a full build is about 300 of the 10,000 points a day.
+ * up to 50 videos: a channel's uploads, its most-watched uploads, the most-popular music charts, video details), never
+ * on live search (100 points each), so a full build is about 4,100 of the 10,000 points a day.
  *
- * What goes in: official music uploads that their owner lets other sites embed, from the channels listed below and
- * from India's most-popular music chart. What is kept: title, channel, video id, length, publish date, views and
- * the first words of the description (so a singer named only in the description can still be found). Nothing else.
- * YouTube's rules ask that stored data be refreshed within 30 days: `builtAt` says when this was fetched, and the
- * file is rebuilt by running this script again.
+ * What goes in: official music uploads that their owner lets other sites embed, from the channels listed below (each
+ * one's newest uploads without its Shorts, and its 200 most-watched uploads of all time, where the old hits are) and
+ * from the most-popular music charts of India and a few other countries. What is kept: title, channel, video id,
+ * length, publish date, views and the first words of the description (so a singer named only in the description can
+ * still be found). Nothing else. YouTube's rules ask that stored data be refreshed within 30 days: `builtAt` says when
+ * this was fetched, and the file is rebuilt by running this script again.
+ *
+ * A source that fails (quota out, channel gone) keeps the songs the catalogue already had for it, so a build that runs
+ * out of quota half way never leaves the catalogue smaller than it was.
  */
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const OUT = fileURLToPath(new URL('../../src/lib/music/catalogue.json', import.meta.url))
@@ -30,11 +34,14 @@ interface Source {
   /** Shown as the tag of its tracks. */
   tag: string
   channel: string
-  /** How many pages of 50 uploads to read, newest first. */
+  /** How many pages of 50 uploads to read, newest first. 0 reads only its most-watched uploads. */
   pages: number
   /** Lo-fi and study channels: long mixes are welcome. */
   long?: boolean
 }
+
+/** The countries whose most-popular music chart is read: India first, then where many students' tastes also come from. */
+const CHARTS = ['IN', 'US', 'GB', 'PK', 'AE', 'CA', 'AU', 'KR', 'BD', 'NP']
 
 // The channels are in scripts/music/channels.json (found with scripts/music/find-channels.mts, checked by name and audience).
 const SOURCES: Source[] = JSON.parse(readFileSync(fileURLToPath(new URL('./channels.json', import.meta.url)), 'utf8'))
@@ -104,14 +111,20 @@ const found = new Map<string, Track>()
 // --only=Shubh,Badshah: fetch just those sources and keep everything else already in the catalogue (a few points,
 // not a full rebuild).
 const ONLY = process.argv.find((arg) => arg.startsWith('--only='))?.slice('--only='.length).split(',').map((tag) => tag.trim())
-const existing = ONLY ? (JSON.parse(readFileSync(OUT, 'utf8')) as { tracks: Track[] }).tracks : []
+const existing = existsSync(OUT) ? (JSON.parse(readFileSync(OUT, 'utf8')) as { tracks: Track[] }).tracks : []
 if (ONLY) for (const track of existing) if (!ONLY.includes(track.g)) found.set(track.i, track)
+/** Tags whose every source was read in full this time; the others keep the songs they had (see the end). */
+const read = new Set<string>()
+const done = new Set<Source>()
+let chartFailed = false
+let outOfQuota = false
 function keep(video: Video, tag: string, long: boolean) {
   const length = seconds(video.contentDetails.duration)
   const { snippet } = video
   if (!video.status.embeddable || video.status.privacyStatus !== 'public') return
   if (snippet.liveBroadcastContent && snippet.liveBroadcastContent !== 'none') return
-  if (NOT_A_SONG.test(snippet.title)) return
+  // "BTS" is "behind the scenes" in most titles, but it is also the band, whose songs carry its Korean name as well.
+  if (NOT_A_SONG.test(snippet.title.includes('방탄소년단') ? snippet.title.replace(/\bBTS\b/g, '') : snippet.title)) return
   if (!['10', '24'].includes(snippet.categoryId)) return
   if (long ? length < 600 || length > 4 * 3600 : length < 100 || length > 660) return
   const track: Track = {
@@ -128,49 +141,85 @@ function keep(video: Video, tag: string, long: boolean) {
   if (!before || before.g === 'Chart') found.set(video.id, track)
 }
 
-// 1. India's most-popular music right now.
-let token: string | undefined
-for (let page = 0; page < (ONLY ? 0 : 4); page++) {
-  const chart = await api<{ items: Video[]; nextPageToken?: string }>('videos', {
-    part: 'snippet,contentDetails,statistics,status',
-    chart: 'mostPopular',
-    videoCategoryId: '10',
-    regionCode: 'IN',
-    maxResults: '50',
-    ...(token ? { pageToken: token } : {}),
-  })
-  chart.items.forEach((video) => keep(video, 'Chart', false))
-  token = chart.nextPageToken
-  if (!token) break
-}
-console.log('chart:', found.size, 'songs so far')
-
-// 2. Each channel's newest uploads.
-for (const source of SOURCES.filter((entry) => !ONLY || ONLY.includes(entry.tag))) {
-  const ids: string[] = []
-  const before = found.size
+// 1. The most-popular music right now, in India and a few other countries.
+for (const region of ONLY ? [] : CHARTS) {
   try {
-    let next: string | undefined
-    for (let page = 0; page < source.pages; page++) {
-      const list = await api<{ items: { contentDetails: { videoId: string } }[]; nextPageToken?: string }>('playlistItems', {
-        part: 'contentDetails',
-        playlistId: 'UU' + source.channel.slice(2),
+    let token: string | undefined
+    for (let page = 0; page < 4; page++) {
+      const chart = await api<{ items: Video[]; nextPageToken?: string }>('videos', {
+        part: 'snippet,contentDetails,statistics,status',
+        chart: 'mostPopular',
+        videoCategoryId: '10',
+        regionCode: region,
         maxResults: '50',
-        ...(next ? { pageToken: next } : {}),
+        ...(token ? { pageToken: token } : {}),
       })
-      ids.push(...list.items.map((item) => item.contentDetails.videoId))
-      next = list.nextPageToken
-      if (!next) break
+      chart.items.forEach((video) => keep(video, 'Chart', false))
+      token = chart.nextPageToken
+      if (!token) break
     }
-    for (const video of await videosOf(ids)) keep(video, source.tag, Boolean(source.long))
-    console.log(source.tag.padEnd(20), 'read', String(ids.length).padStart(4), 'uploads, kept', found.size - before)
   } catch (error) {
-    // A failed source (quota out, channel gone) keeps what the catalogue already had for it.
-    for (const track of existing) if (track.g === source.tag && !found.has(track.i)) found.set(track.i, track)
-    console.log(source.tag.padEnd(20), 'FAILED, kept the old songs:', String(error).slice(0, 90))
-    if (String(error).includes('quota')) break
+    // A country without a music chart answers 404 or 400; the others still count.
+    console.log('chart', region, 'FAILED:', String(error).slice(0, 90))
+    if (String(error).includes('quota')) {
+      outOfQuota = true
+      chartFailed = true
+      break
+    }
   }
 }
+if (!ONLY && !chartFailed) read.add('Chart')
+console.log('charts:', found.size, 'songs so far')
+
+/** The video ids in one of a channel's lists, up to `pages` pages of 50; null when the channel has no such list. */
+async function listOf(playlistId: string, pages: number): Promise<string[] | null> {
+  const ids: string[] = []
+  let next: string | undefined
+  for (let page = 0; page < pages; page++) {
+    let list: { items: { contentDetails: { videoId: string } }[]; nextPageToken?: string }
+    try {
+      list = await api('playlistItems', { part: 'contentDetails', playlistId, maxResults: '50', ...(next ? { pageToken: next } : {}) })
+    } catch (error) {
+      if (page === 0 && String(error).includes('failed: 404')) return null
+      throw error
+    }
+    ids.push(...list.items.map((item) => item.contentDetails.videoId))
+    next = list.nextPageToken
+    if (!next) break
+  }
+  return ids
+}
+
+// 2. Each channel's newest uploads (its long-form list, so Shorts do not use up the pages; the full list where a
+//    channel has no long-form one) and its 200 most-watched uploads.
+for (const source of SOURCES.filter((entry) => !ONLY || ONLY.includes(entry.tag))) {
+  if (outOfQuota) break
+  const before = found.size
+  const suffix = source.channel.slice(2)
+  try {
+    const newest = source.pages > 0 ? ((await listOf('UULF' + suffix, source.pages)) ?? (await listOf('UU' + suffix, source.pages)) ?? []) : []
+    const popular = (await listOf('UULP' + suffix, 4)) ?? []
+    const ids = [...new Set([...newest, ...popular])]
+    for (const video of await videosOf(ids)) keep(video, source.tag, Boolean(source.long))
+    done.add(source)
+    console.log(source.tag.padEnd(24), 'read', String(newest.length).padStart(4), 'new +', String(popular.length).padStart(3), 'most watched, kept', found.size - before)
+  } catch (error) {
+    console.log(source.tag.padEnd(24), 'FAILED, keeps its old songs:', String(error).slice(0, 90))
+    if (String(error).includes('quota')) outOfQuota = true
+  }
+}
+for (const source of SOURCES) if (SOURCES.every((other) => other.tag !== source.tag || done.has(other))) read.add(source.tag)
+
+// 3. A source that failed, or was not reached before the quota ran out, keeps the songs it had.
+const known = new Set([...SOURCES.map((source) => source.tag), 'Chart'])
+let kept = 0
+for (const track of existing) {
+  if (found.has(track.i) || read.has(track.g) || !known.has(track.g)) continue
+  found.set(track.i, track)
+  kept++
+}
+if (kept) console.log(`kept ${kept} songs from the last build for sources not read in full this time`)
+if (outOfQuota) console.log('YouTube quota ran out: run again after it resets (midnight Pacific time) to finish.')
 
 const tracks = [...found.values()].sort((a, b) => b.v - a.v)
 const byTag: Record<string, number> = {}

@@ -32,15 +32,22 @@ export interface Hit {
   published: string
 }
 
-/** Lower case, accents and punctuation gone, one space between words: "Béyoncé — Halo!" becomes "beyonce halo". */
+/**
+ * Lower case, accents and punctuation gone, one space between words: "Béyoncé — Halo!" becomes "beyonce halo". An
+ * apostrophe joins its word instead of splitting it, so "God's Plan" and "gods plan" are the same words.
+ */
 export function normalise(text: string): string {
   return text
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
+    .replace(/['‘’`]/g, '')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 }
+
+/** Another take on a song (just the voice, just the music, sung along to): shown below the song itself unless asked for. */
+const VERSION = /\b(vocals? only|acapella|a cappella|instrumental|karaoke|8d|slowed|reverb|sped up|nightcore)\b/
 
 const hit = (track: Track): Hit => ({ id: track.i, title: track.t, channel: track.a, seconds: track.d, published: track.p })
 
@@ -73,6 +80,7 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
     title: normalise(track.t),
     channel: normalise(`${track.a} ${track.g}`),
     more: normalise(track.x),
+    version: VERSION.test(normalise(track.t)),
     weight: Math.log10(track.v + 10),
     fresh: track.p >= `${year}-01-01` ? 1.5 : track.p >= `${year - 1}-01-01` ? 0.6 : 0,
   })
@@ -101,12 +109,18 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
       let best = word
       let bestDistance = allowed + 1
       let bestCount = 0
+      let bestFirst = false
       for (const [candidate, count] of vocab) {
         const distance = editDistance(word, candidate, allowed)
-        if (distance <= allowed && (distance < bestDistance || (distance === bestDistance && count > bestCount))) {
+        if (distance > allowed) continue
+        // Between equally close words, one with the same first letter wins (people rarely mistype the first letter:
+        // "hony" is "honey", not "sony"), then the commoner one.
+        const first = candidate[0] === word[0]
+        if (distance < bestDistance || (distance === bestDistance && (first && !bestFirst || (first === bestFirst && count > bestCount)))) {
           best = candidate
           bestDistance = distance
           bestCount = count
+          bestFirst = first
         }
       }
       if (best !== word) changed = true
@@ -119,6 +133,7 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
     const wanted = normalise(query).split(' ').filter(Boolean)
     if (wanted.length === 0 || wanted.length > 8) return []
     const phrase = wanted.join(' ')
+    const wantsVersion = VERSION.test(phrase)
     const scored: { track: Track; score: number }[] = []
     for (const row of rows) {
       let score = 0
@@ -135,7 +150,7 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
       if (!all) continue
       if (row.title.includes(phrase)) score += 2
       if (row.channel.includes(phrase)) score += 1.5
-      scored.push({ track: row.track, score: score + row.weight * 0.45 + row.fresh })
+      scored.push({ track: row.track, score: score + row.weight * 0.45 + row.fresh - (row.version && !wantsVersion ? 4 : 0) })
     }
     return scored
       .sort((a, b) => b.score - a.score)

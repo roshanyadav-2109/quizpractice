@@ -18,6 +18,37 @@ test('words are compared without case, accents or punctuation', () => {
   assert.equal(normalise('  '), '')
 })
 
+test('an apostrophe joins its word, so "gods plan" finds "God\'s Plan"', () => {
+  assert.equal(normalise("Drake - God's Plan"), 'drake gods plan')
+  assert.equal(normalise('Don’t Stop'), 'dont stop')
+  const songs = makeIndex([song('cccccccccc1', "Drake - God's Plan", 'Drake', '2018-01-01', 1000)], 2026)
+  assert.deepEqual(songs.search('gods plan').map((h) => h.id), ['cccccccccc1'])
+  assert.deepEqual(songs.search("god's plan").map((h) => h.id), ['cccccccccc1'])
+})
+
+test('a vocals-only, instrumental or karaoke take comes after the songs, unless that is what was asked for', () => {
+  const songs = makeIndex(
+    [
+      song('dddddddddd1', 'Yeh Fitoor Mera - Arijit Singh Vocals Only', 'Some Label', '2026-02-01', 2_000_000),
+      song('dddddddddd2', 'Tum Hi Ho', 'Arijit Singh - Topic', '2015-06-23', 200_000_000, 'Arijit Singh'),
+    ],
+    2026,
+  )
+  assert.deepEqual(songs.search('arijit singh').map((h) => h.id), ['dddddddddd2', 'dddddddddd1'])
+  assert.deepEqual(songs.search('arijit singh vocals only').map((h) => h.id), ['dddddddddd1'])
+})
+
+test('between equally close corrections, the one with the same first letter wins', () => {
+  const songs = makeIndex(
+    [
+      song('eeeeeeeeee1', 'Blue Eyes', 'Yo Yo Honey Singh', '2013-11-01', 400_000_000, 'Yo Yo Honey Singh'),
+      ...['1', '2', '3'].map((n) => song(`eeeeeeeeef${n}`, `Song ${n}`, 'Sony Music India', '2026-01-01', 1000, 'Sony Music India', 'Singer: Arijit Singh')),
+    ],
+    2026,
+  )
+  assert.equal(songs.searchSmart('hony singh').corrected, 'honey singh')
+})
+
 test('an artist search finds the artist, newest-and-biggest first', () => {
   const ids = index.search('karan aujla').map((h) => h.id)
   assert.deepEqual(ids.slice(0, 2).sort(), ['aaaaaaaaaa1', 'aaaaaaaaaa2'])
