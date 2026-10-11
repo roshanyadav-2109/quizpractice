@@ -1,11 +1,11 @@
 /**
- * Adds singers' and bands' own YouTube channels to scripts/music/channels.json, found by handle (1 quota point a try;
- * YouTube's 100-point search only for a group marked `search`). A channel is accepted when its name matches and it has
- * a real audience (200,000 or more subscribers).
+ * Adds singers', bands' and labels' YouTube channels to scripts/music/channels.json, found by handle (1 quota point a
+ * try; YouTube's 100-point search only for a group marked `search`). A channel is accepted when its name matches and it
+ * has a real audience (200,000 or more subscribers). Then the TOPICS below: channels found by what they play.
  *
  *   npx tsx scripts/music/add-channels.mts
  *
- * Then fetch their songs with: npx tsx scripts/music/build-catalogue.mts --only=<tag>,<tag>
+ * Then fetch their songs with: npx tsx scripts/music/build-catalogue.mts (it reads new channels first)
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -20,63 +20,29 @@ const KEY = env.YOUTUBE_API_KEY
 if (!KEY) throw new Error('YOUTUBE_API_KEY is not in .env.local')
 
 // [name, extra handles to try]; pages of 50 uploads to read for each group (0: only the channel's 200 most-watched
-// uploads, for channels that post much besides songs). Names already in channels.json are skipped without a lookup,
-// so a list can keep growing. `search: true` lets a group fall back to YouTube's search (100 points a name) when no
-// handle matches; use it only for names that matter.
-const GROUPS: { pages: number; search?: boolean; names: (string | [string, ...string[]])[] }[] = [
-  {
-    // The big names no handle matched on the first try.
-    pages: 4,
-    search: true,
-    names: ['Arijit Singh', 'Pritam', ['Coke Studio Pakistan', 'cokestudio', 'CokeStudioPk'], 'Kaka', 'Ritviz', 'Bad Bunny', 'Coke Studio Bharat'],
-  },
-  {
-    pages: 3,
-    names: [
-      'Sachet Tandon', 'Parampara Tandon', 'Harnoor', 'Parmish Verma', 'Tegi Pannu', 'Himmat Sandhu', 'Arjan Dhillon', 'Garry Sandhu',
-      'Jass Manak', 'Gurnazar', 'Amrit Maan', 'Nirvair Pannu', 'Cheema Y', 'Gur Sidhu', 'Sukha', 'Prem Dhillon', 'Jassa Dhillon', 'Afsana Khan',
-      'Baani Sandhu', 'Maanu', 'Afusic', 'Kushagra', ['Sanam', 'SanamBand', 'SanamPuri'], 'Faheem Abdullah', 'Kaifi Khalil', 'Abdul Hannan',
-      'Talha Anjum', 'Talhah Yunus', 'Young Stunners', 'Bayaan', 'Sajjad Ali', 'Rahat Fateh Ali Khan', 'Nusrat Fateh Ali Khan', 'Shae Gill',
-      'Zack Knight', 'Bilal Saeed', 'Asim Azhar', 'Aima Baig', 'Momina Mustehsan', ['KR$NA', 'KRSNAOfficial', 'KRSNA', 'krsnamusic'], 'Paradox',
-      'Prabh Deep', 'Naezy', 'Vilen', 'Rap Demon', 'Encore ABJ', 'Bella', 'Masoom Sharma', 'Khesari Lal Yadav', 'Pawan Singh', 'Kailash Kher',
-      'Shankar Mahadevan', 'Salim Sulaiman', 'Amaal Mallik', 'Mithoon', 'Javed Ali', 'Kumar Sanu', 'Udit Narayan', 'Alka Yagnik',
-      'Anirudh Ravichander', 'Thaman S', 'Sai Abhyankkar', 'Harris Jayaraj', 'G V Prakash', 'Hiphop Tamizha', 'Santhosh Narayanan',
-      ['Ilaiyaraaja', 'ilaiyaraajaofficial'], 'Sanju Rathod', 'Ajay-Atul', 'Sez on the Beat', 'Panther', 'Kaam Bhaari', 'Sajjan Adeeb',
-    ],
-  },
-  {
-    // Indian labels and film channels.
-    pages: 5,
-    names: [
-      ['T-Series Telugu', 'TSeriesTelugu'], ['T-Series Tamil', 'TSeriesTamil'], ['T-Series Apna Punjab', 'TSeriesApnaPunjab'], 'Saregama Tamil',
-      'Saregama Telugu', 'Saregama Malayalam', 'Saregama Bengali', 'Eros Now Music', 'Times Music', 'Desi Music Factory', 'White Hill Music',
-      ['Geet MP3', 'GeetMP3'], 'Humble Music', 'Rehaan Records', ['VYRL Originals', 'VYRLOriginals', 'VYRL'], 'Junglee Music', 'Mango Music',
-      'SVF Music', 'Sony Music Punjabi', 'Sony Music Tamil', 'Sony Music Telugu', 'Zee Music South', 'Saregama Bhojpuri', 'Sonotek',
-    ],
-  },
-  {
-    // Channels that post much besides songs: only their most-watched uploads, which are mostly songs.
-    pages: 0,
-    names: ['Sun TV', 'Wunderbar Films', 'Venus', 'Ultra Bollywood', 'Goldmines Gaane Sune Ansune', 'Wave Music', 'Zee Music Classic'],
-  },
-  {
-    pages: 2,
-    names: [
-      'Luis Fonsi', ['PSY', 'officialpsy'], 'Alec Benjamin', 'Daddy Yankee', 'Maluma', 'Karol G', 'Peso Pluma', 'Rauw Alejandro', 'Feid', 'Sia',
-      'Beyonce', 'Michael Jackson', ['Queen', 'QueenOfficial'], 'Nirvana', 'Bon Jovi', 'Guns N Roses', 'Metallica', 'ABBA', 'The Beatles',
-      'Pitbull', 'Black Eyed Peas', 'Lil Nas X', 'Juice WRLD', 'XXXTENTACION', 'The Kid LAROI', 'Glass Animals', 'Hozier', 'Tones and I',
-      'Lukas Graham', 'Passenger', 'James Arthur', 'Ellie Goulding', 'Clean Bandit', 'Major Lazer', 'DJ Snake', 'Zedd', 'Ava Max', 'Bebe Rexha',
-      'Jason Derulo', 'Nicki Minaj', 'Cardi B', 'Megan Thee Stallion', 'Doechii', ['ROSE', 'roses_are_rosie', 'rose'], 'NewJeans', 'TWICE',
-      'aespa', 'Metro Boomin', 'Lil Baby', 'Tyler The Creator', 'Frank Ocean', 'Mac Miller', 'J Cole', 'Childish Gambino', 'Steve Lacy',
-      'Jack Harlow', 'Lizzo', 'Mitski', 'Laufey', 'Conan Gray', 'Djo', 'Noah Kahan', 'Zach Bryan', 'Morgan Wallen', 'Shaboozey', 'Alex Warren',
-      'sombr', 'Tyla', 'KATSEYE', 'PinkPantheress', 'Myles Smith', 'Rema', 'Burna Boy', 'Wizkid', 'CKay', 'Rauf Faik', 'Green Day',
-      'Red Hot Chili Peppers', 'Gorillaz', 'The Neighbourhood', 'Cigarettes After Sex', 'Joji', 'Keshi', 'NIKI', 'beabadoobee', 'The 1975',
-      'Fall Out Boy', 'Panic At The Disco', 'Paramore', 'My Chemical Romance', 'Evanescence', 'Avril Lavigne', 'Britney Spears',
-      'Backstreet Boys', 'Westlife', 'Enrique Iglesias', 'Jennifer Lopez', 'Christina Aguilera', 'P!nk', 'Kesha', 'Demi Lovato',
-      'Jonas Brothers', 'Meghan Trainor', 'Sean Paul', 'Akon', 'Usher', 'Chris Brown', 'Ne-Yo', 'Snoop Dogg', '50 Cent', 'Wiz Khalifa',
-      'Lil Wayne', 'Kanye West',
-    ],
-  },
+// uploads, for channels that post much besides songs). Names already in channels.json are skipped without a lookup.
+// The list holds only the next batch to try: a name that matched no handle costs up to 5 points every time it is tried,
+// so a batch is emptied once it has run (what it found is in channels.json). `search: true` lets a group fall back to
+// YouTube's search (100 points a name) when no handle matches; use it only for names that matter. `long: true` takes
+// long mixes as well as single tracks (lo-fi, study music).
+const GROUPS: { pages: number; search?: boolean; long?: boolean; names: (string | [string, ...string[]])[] }[] = [
+  // Add the next names here, e.g. { pages: 3, names: ['Singer One', ['Band Two', 'bandtwoofficial']] }.
+]
+
+// Channels found by topic rather than by name: YouTube's search (100 points for up to 50 results) for channels by name
+// (`by: 'channel'`) or for videos, taking the channels that posted them (`by: 'video'`: better for slowed + reverb and
+// lo-fi, whose channels are called anything), keeping only those with a big audience. Their names are not checked
+// against anything, so read the log and take out any that are not music before building. Already searched by channel
+// name (found little; not worth repeating): hindi lofi slowed reverb, slowed and reverb songs, punjabi slowed reverb,
+// lofi hip hop beats, phonk music, bollywood mashup, study music piano instrumental.
+const TOPICS: { query: string; by: 'channel' | 'video'; pages: number; long?: boolean; minSubs: number }[] = [
+  { query: 'slowed reverb hindi songs', by: 'video', pages: 4, long: true, minSubs: 200_000 },
+  { query: 'lofi slowed reverb bollywood', by: 'video', pages: 4, long: true, minSubs: 200_000 },
+  { query: 'punjabi slowed reverb songs', by: 'video', pages: 4, long: true, minSubs: 200_000 },
+  { query: 'slowed reverb english songs', by: 'video', pages: 4, long: true, minSubs: 200_000 },
+  { query: 'tamil lofi slowed reverb', by: 'video', pages: 4, long: true, minSubs: 200_000 },
+  { query: 'telugu lofi songs', by: 'video', pages: 4, long: true, minSubs: 200_000 },
+  { query: 'lofi mashup hindi', by: 'video', pages: 4, long: true, minSubs: 200_000 },
 ]
 
 interface Channel { id: string; snippet: { title: string }; statistics: { subscriberCount?: string; videoCount?: string } }
@@ -100,7 +66,7 @@ async function channelsBySearch(name: string): Promise<Channel[]> {
 const norm = (text: string) => text.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
 
 const file = fileURLToPath(new URL('./channels.json', import.meta.url))
-const channels = JSON.parse(readFileSync(file, 'utf8')) as { tag: string; channel: string; pages: number }[]
+const channels = JSON.parse(readFileSync(file, 'utf8')) as { tag: string; channel: string; pages: number; long?: boolean }[]
 const have = new Set(channels.map((entry) => entry.channel))
 const added: string[] = []
 const missing: string[] = []
@@ -137,11 +103,33 @@ for (const group of GROUPS) {
     }
     have.add(hit.id)
     tags.add(name)
-    channels.push({ tag: name, channel: hit.id, pages: group.pages })
+    channels.push({ tag: name, channel: hit.id, pages: group.pages, ...(group.long ? { long: true } : {}) })
     added.push(name)
     console.log(name.padEnd(22), '->', hit.snippet.title.slice(0, 28).padEnd(28), Math.round(Number(hit.statistics.subscriberCount) / 1000) + 'k subs')
   }
 }
+for (const topic of TOPICS) {
+  const found = await api<{ items?: { id: { channelId?: string }; snippet: { channelId: string } }[] }>('search', {
+    part: 'snippet',
+    type: topic.by,
+    q: topic.query,
+    maxResults: '50',
+    ...(topic.by === 'video' ? { regionCode: 'IN' } : {}),
+  })
+  const ids = [...new Set((found.items ?? []).map((item) => item.id.channelId ?? item.snippet.channelId))].filter((id) => !have.has(id)).slice(0, 50)
+  const details = ids.length ? ((await api<{ items?: Channel[] }>('channels', { part: 'snippet,statistics', id: ids.join(',') })).items ?? []) : []
+  for (const channel of details) {
+    if (Number(channel.statistics.subscriberCount ?? 0) < topic.minSubs || Number(channel.statistics.videoCount ?? 0) < 20) continue
+    const tag = channel.snippet.title.trim().slice(0, 40)
+    if (have.has(channel.id) || tags.has(tag)) continue
+    have.add(channel.id)
+    tags.add(tag)
+    channels.push({ tag, channel: channel.id, pages: topic.pages, ...(topic.long ? { long: true } : {}) })
+    added.push(tag)
+    console.log(`[${topic.query}]`.padEnd(34), tag.slice(0, 34).padEnd(34), Math.round(Number(channel.statistics.subscriberCount) / 1000) + 'k subs', channel.statistics.videoCount, 'videos')
+  }
+}
+
 writeFileSync(file, JSON.stringify(channels, null, 1) + '\n')
 console.log(`\nadded ${added.length}; no match: ${missing.join(', ')}`)
 console.log('quota spent:', points, 'points')

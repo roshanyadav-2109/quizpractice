@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { NextResponse, type NextRequest } from 'next/server'
-import { makeIndex, type Track } from '@/lib/music/search'
+import { makeIndex, normalise, type Hit, type Track } from '@/lib/music/search'
 
 /**
  * Song search for the focus-music player, answered from the catalogue held in memory: no YouTube request, no
@@ -26,8 +26,28 @@ function songs() {
   return index
 }
 
+/**
+ * The answers to the last searches, newest last, so the searches many students make (the quick-search names, a new
+ * hit everyone is after) cost a lookup instead of a pass over every song.
+ */
+const recent = new Map<string, Hit[]>()
+const RECENT_MAX = 2000
+
+function answer(q: string): Hit[] {
+  const key = q.trim() ? `?${normalise(q)}` : ''
+  const kept = recent.get(key)
+  if (kept) {
+    recent.delete(key)
+    recent.set(key, kept)
+    return kept
+  }
+  const hits = q.trim() ? songs().searchSmart(q, 30).hits : songs().popular(10)
+  recent.set(key, hits)
+  if (recent.size > RECENT_MAX) recent.delete(recent.keys().next().value!)
+  return hits
+}
+
 export function GET(request: NextRequest) {
   const q = (request.nextUrl.searchParams.get('q') ?? '').slice(0, 80)
-  const results = q.trim() ? songs().searchSmart(q, 30).hits : songs().popular(10)
-  return NextResponse.json({ results, searched: Boolean(q.trim()) }, { headers: { 'Cache-Control': 'public, max-age=300' } })
+  return NextResponse.json({ results: answer(q), searched: Boolean(q.trim()) }, { headers: { 'Cache-Control': 'public, max-age=300' } })
 }

@@ -1,18 +1,27 @@
 /**
  * Builds the song catalogue the focus-music search runs on (src/lib/music/catalogue.json).
  *
- *   npx tsx scripts/music/build-catalogue.mts
+ *   npx tsx scripts/music/build-catalogue.mts                 read what needs reading, within the budget
+ *   npx tsx scripts/music/build-catalogue.mts --budget=3000   spend at most about 3,000 points
+ *   npx tsx scripts/music/build-catalogue.mts --only=Shubh    just these sources (by tag), whatever their state
+ *   npx tsx scripts/music/build-catalogue.mts --all           every source again
  *
  * Reads YOUTUBE_API_KEY from .env.local. It spends YouTube's quota only on the cheap requests (1 point per page of
  * up to 50 videos: a channel's uploads, its most-watched uploads, the most-popular music charts, video details), never
- * on live search (100 points each), so a full build is about 4,100 of the 10,000 points a day.
+ * on live search (100 points each): about 2 points per 50 songs. The key is the site's too (it checks teachers' video
+ * links), so a run stops at its budget (8,000 points unless told) and leaves the rest of the day's 10,000.
  *
- * What goes in: official music uploads that their owner lets other sites embed, from the channels listed below (each
- * one's newest uploads without its Shorts, and its 200 most-watched uploads of all time, where the old hits are) and
- * from the most-popular music charts of India and a few other countries. What is kept: title, channel, video id,
- * length, publish date, views and the first words of the description (so a singer named only in the description can
- * still be found). Nothing else. YouTube's rules ask that stored data be refreshed within 30 days: `builtAt` says when
- * this was fetched, and the file is rebuilt by running this script again.
+ * A source needs reading when it has never been read, when channels.json now asks for more pages than were read, or
+ * when it was last read more than 25 days ago (YouTube's rules ask that stored data be refreshed within 30 days;
+ * --stale=<days> changes this). Those are read first-things-first (never read, then short of pages, then oldest) until
+ * the budget is spent; every other source keeps the songs it has. So a catalogue bigger than one day's quota is built,
+ * and kept fresh, by running this once a day. `read` in the file says when each channel was last read, and how deep.
+ *
+ * What goes in: music uploads that their owner lets other sites embed, from the channels in channels.json (each one's
+ * newest uploads without its Shorts, and its 200 most-watched uploads of all time, where the old hits are) and from the
+ * most-popular music charts of India and a few other countries. What is kept: title, channel, video id, length,
+ * publish date, views and the first words of the description (so a singer named only in the description can still be
+ * found). Nothing else.
  *
  * A source that fails (quota out, channel gone) keeps the songs the catalogue already had for it, so a build that runs
  * out of quota half way never leaves the catalogue smaller than it was.
@@ -36,9 +45,23 @@ interface Source {
   channel: string
   /** How many pages of 50 uploads to read, newest first. 0 reads only its most-watched uploads. */
   pages: number
-  /** Lo-fi and study channels: long mixes are welcome. */
+  /** Lo-fi and study channels: long mixes (up to 4 hours) are welcome as well as single tracks. */
   long?: boolean
 }
+
+interface Catalogue {
+  builtAt: string
+  count: number
+  tags: Record<string, number>
+  /** Each channel's last full read: when, and how many pages of newest uploads. */
+  read?: Record<string, { at: string; pages: number }>
+  tracks: Track[]
+}
+
+const arg = (name: string) => process.argv.find((entry) => entry.startsWith(`--${name}=`))?.slice(name.length + 3)
+const BUDGET = Number(arg('budget') ?? 8000)
+const STALE_DAYS = Number(arg('stale') ?? 25)
+const ALL = process.argv.includes('--all')
 
 /** The countries whose most-popular music chart is read: India first, then where many students' tastes also come from. */
 const CHARTS = ['IN', 'US', 'GB', 'PK', 'AE', 'CA', 'AU', 'KR', 'BD', 'NP']
@@ -108,16 +131,39 @@ interface Track {
 
 const found = new Map<string, Track>()
 
-// --only=Shubh,Badshah: fetch just those sources and keep everything else already in the catalogue (a few points,
-// not a full rebuild).
-const ONLY = process.argv.find((arg) => arg.startsWith('--only='))?.slice('--only='.length).split(',').map((tag) => tag.trim())
-const existing = existsSync(OUT) ? (JSON.parse(readFileSync(OUT, 'utf8')) as { tracks: Track[] }).tracks : []
-if (ONLY) for (const track of existing) if (!ONLY.includes(track.g)) found.set(track.i, track)
+// --only=Shubh,Badshah: fetch just those sources and keep everything else already in the catalogue.
+const ONLY = arg('only')?.split(',').map((tag) => tag.trim())
+const previous: Catalogue | null = existsSync(OUT) ? (JSON.parse(readFileSync(OUT, 'utf8')) as Catalogue) : null
+const existing = previous?.tracks ?? []
+// A catalogue from before `read` was kept: every channel then in it counts as read when it was built, as deep as asked now.
+const lastRead: Record<string, { at: string; pages: number }> =
+  previous?.read ??
+  Object.fromEntries(SOURCES.filter((source) => previous?.tags[source.tag]).map((source) => [source.channel, { at: previous!.builtAt, pages: source.pages }]))
+
+const now = Date.now()
+const staleBefore = new Date(now - STALE_DAYS * 86_400_000).toISOString()
+const needs = (source: Source) => {
+  const last = lastRead[source.channel]
+  return !last || last.pages < source.pages || last.at < staleBefore
+}
+const selected = SOURCES.filter((source) => (ONLY ? ONLY.includes(source.tag) : ALL || needs(source)))
+const rank = (source: Source) => {
+  const last = lastRead[source.channel]
+  return !last ? '0' : last.pages < source.pages ? `1${last.at}` : `2${last.at}`
+}
+selected.sort((a, b) => rank(a).localeCompare(rank(b)))
+
+// A tag none of whose sources is read this time keeps its songs as they are.
+const readTags = new Set(SOURCES.filter((source) => selected.includes(source)).map((source) => source.tag))
+for (const track of existing) if (track.g !== 'Chart' && !readTags.has(track.g)) found.set(track.i, track)
+
 /** Tags whose every source was read in full this time; the others keep the songs they had (see the end). */
 const read = new Set<string>()
 const done = new Set<Source>()
 let chartFailed = false
 let outOfQuota = false
+let overBudget = false
+console.log(`${selected.length} of ${SOURCES.length} sources to read, budget ${BUDGET} points`)
 function keep(video: Video, tag: string, long: boolean) {
   const length = seconds(video.contentDetails.duration)
   const { snippet } = video
@@ -126,7 +172,7 @@ function keep(video: Video, tag: string, long: boolean) {
   // "BTS" is "behind the scenes" in most titles, but it is also the band, whose songs carry its Korean name as well.
   if (NOT_A_SONG.test(snippet.title.includes('방탄소년단') ? snippet.title.replace(/\bBTS\b/g, '') : snippet.title)) return
   if (!['10', '24'].includes(snippet.categoryId)) return
-  if (long ? length < 600 || length > 4 * 3600 : length < 100 || length > 660) return
+  if (length < 100 || length > (long ? 4 * 3600 : 660)) return
   const track: Track = {
     i: video.id,
     t: clean(snippet.title, 140),
@@ -142,7 +188,7 @@ function keep(video: Video, tag: string, long: boolean) {
 }
 
 // 1. The most-popular music right now, in India and a few other countries.
-for (const region of ONLY ? [] : CHARTS) {
+for (const region of ONLY || BUDGET < 100 ? [] : CHARTS) {
   try {
     let token: string | undefined
     for (let page = 0; page < 4; page++) {
@@ -168,7 +214,8 @@ for (const region of ONLY ? [] : CHARTS) {
     }
   }
 }
-if (!ONLY && !chartFailed) read.add('Chart')
+if (!ONLY && BUDGET >= 100 && !chartFailed) read.add('Chart')
+if (ONLY || BUDGET < 100) for (const track of existing) if (track.g === 'Chart' && !found.has(track.i)) found.set(track.i, track)
 console.log('charts:', found.size, 'songs so far')
 
 /** The video ids in one of a channel's lists, up to `pages` pages of 50; null when the channel has no such list. */
@@ -192,8 +239,13 @@ async function listOf(playlistId: string, pages: number): Promise<string[] | nul
 
 // 2. Each channel's newest uploads (its long-form list, so Shorts do not use up the pages; the full list where a
 //    channel has no long-form one) and its 200 most-watched uploads.
-for (const source of SOURCES.filter((entry) => !ONLY || ONLY.includes(entry.tag))) {
+for (const source of selected) {
   if (outOfQuota) break
+  // A source costs about one point per page it lists and one per 50 videos it looks up.
+  if (points + 2 * (source.pages + 4) > BUDGET) {
+    overBudget = true
+    break
+  }
   const before = found.size
   const suffix = source.channel.slice(2)
   try {
@@ -202,13 +254,14 @@ for (const source of SOURCES.filter((entry) => !ONLY || ONLY.includes(entry.tag)
     const ids = [...new Set([...newest, ...popular])]
     for (const video of await videosOf(ids)) keep(video, source.tag, Boolean(source.long))
     done.add(source)
+    lastRead[source.channel] = { at: new Date().toISOString(), pages: source.pages }
     console.log(source.tag.padEnd(24), 'read', String(newest.length).padStart(4), 'new +', String(popular.length).padStart(3), 'most watched, kept', found.size - before)
   } catch (error) {
     console.log(source.tag.padEnd(24), 'FAILED, keeps its old songs:', String(error).slice(0, 90))
     if (String(error).includes('quota')) outOfQuota = true
   }
 }
-for (const source of SOURCES) if (SOURCES.every((other) => other.tag !== source.tag || done.has(other))) read.add(source.tag)
+for (const source of selected) if (SOURCES.every((other) => other.tag !== source.tag || done.has(other))) read.add(source.tag)
 
 // 3. A source that failed, or was not reached before the quota ran out, keeps the songs it had.
 const known = new Set([...SOURCES.map((source) => source.tag), 'Chart'])
@@ -220,11 +273,13 @@ for (const track of existing) {
 }
 if (kept) console.log(`kept ${kept} songs from the last build for sources not read in full this time`)
 if (outOfQuota) console.log('YouTube quota ran out: run again after it resets (midnight Pacific time) to finish.')
+const left = selected.filter((source) => !done.has(source)).length
+if (overBudget || left) console.log(`${left} sources still to read${overBudget ? ' (budget reached)' : ''}: run again tomorrow to carry on.`)
 
 const tracks = [...found.values()].sort((a, b) => b.v - a.v)
 const byTag: Record<string, number> = {}
 for (const track of tracks) byTag[track.g] = (byTag[track.g] ?? 0) + 1
-const catalogue = { builtAt: new Date().toISOString(), count: tracks.length, tags: byTag, tracks }
+const catalogue: Catalogue = { builtAt: new Date().toISOString(), count: tracks.length, tags: byTag, read: lastRead, tracks }
 writeFileSync(OUT, JSON.stringify(catalogue))
 console.log(`\n${tracks.length} songs written to src/lib/music/catalogue.json (${(JSON.stringify(catalogue).length / 1048576).toFixed(2)} MB)`)
 console.log('from this year (2026):', tracks.filter((track) => track.p >= '2026-01-01').length)

@@ -86,13 +86,76 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
   })
   const rows = initial.map(build)
   const known = new Set(initial.map((track) => track.i))
-  let vocabulary: Map<string, number> | null = null
 
-  /** Every word in a title or channel name, with how often it occurs: what a misspelt word is compared with. */
+  /**
+   * Which songs each word of 3 letters or more (in a title, channel or description) is in: `songs[start[n]..start[n+1]]`
+   * for the word `list[n]`, in catalogue order. A search then looks only at the songs holding a word that contains its
+   * longest word, not at every song; a query word is inside a field exactly when it is inside one of the field's words,
+   * so the answer is the same as looking at every song. Built on the first search (and again after `add`).
+   */
+  let wordIndex: { list: string[]; start: Int32Array; songs: Int32Array } | null = null
+  const indexOfWords = () => {
+    if (!wordIndex) {
+      const ids = new Map<string, number>()
+      const list: string[] = []
+      const counts: number[] = []
+      const seen: number[] = []
+      const rowStart = new Int32Array(rows.length + 1)
+      for (let r = 0; r < rows.length; r++) {
+        rowStart[r] = seen.length
+        const row = rows[r]
+        for (const word of new Set(`${row.title} ${row.channel} ${row.more}`.split(' '))) {
+          if (word.length < 3) continue
+          let id = ids.get(word)
+          if (id === undefined) {
+            id = list.length
+            ids.set(word, id)
+            list.push(word)
+            counts.push(0)
+          }
+          counts[id]++
+          seen.push(id)
+        }
+      }
+      rowStart[rows.length] = seen.length
+      const start = new Int32Array(list.length + 1)
+      for (let id = 0; id < list.length; id++) start[id + 1] = start[id] + counts[id]
+      const fill = start.slice(0, list.length)
+      const songs = new Int32Array(seen.length)
+      for (let r = 0; r < rows.length; r++) for (let k = rowStart[r]; k < rowStart[r + 1]; k++) songs[fill[seen[k]]++] = r
+      wordIndex = { list, start, songs }
+    }
+    return wordIndex
+  }
+
+  /** The songs that might hold `word` (3 letters or more), as a mark per song. */
+  const holding = (word: string): Uint8Array => {
+    const { list, start, songs } = indexOfWords()
+    const marked = new Uint8Array(rows.length)
+    for (let id = 0; id < list.length; id++) {
+      if (list[id].length < word.length || !list[id].includes(word)) continue
+      for (let k = start[id]; k < start[id + 1]; k++) marked[songs[k]] = 1
+    }
+    return marked
+  }
+
+  let vocabulary: { counts: Map<string, number>; byLength: Map<number, [string, number][]> } | null = null
+
+  /**
+   * Every word in a title or channel name, with how often it occurs: what a misspelt word is compared with. Grouped
+   * by length too, so a word is compared only with words close enough in length to be one or two edits away.
+   */
   const words = () => {
     if (!vocabulary) {
-      vocabulary = new Map()
-      for (const row of rows) for (const word of `${row.title} ${row.channel} ${row.more}`.split(' ')) if (word.length >= 3) vocabulary.set(word, (vocabulary.get(word) ?? 0) + 1)
+      const counts = new Map<string, number>()
+      for (const row of rows) for (const word of `${row.title} ${row.channel} ${row.more}`.split(' ')) if (word.length >= 3) counts.set(word, (counts.get(word) ?? 0) + 1)
+      const byLength = new Map<number, [string, number][]>()
+      for (const entry of counts) {
+        const group = byLength.get(entry[0].length)
+        if (group) group.push(entry)
+        else byLength.set(entry[0].length, [entry])
+      }
+      vocabulary = { counts, byLength }
     }
     return vocabulary
   }
@@ -104,13 +167,15 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
     const vocab = words()
     let changed = false
     const fixed = typed.map((word) => {
-      if (word.length < 4 || vocab.has(word)) return word
+      if (word.length < 4 || vocab.counts.has(word)) return word
       const allowed = word.length >= 8 ? 2 : 1
       let best = word
       let bestDistance = allowed + 1
       let bestCount = 0
       let bestFirst = false
-      for (const [candidate, count] of vocab) {
+      const near: [string, number][] = []
+      for (let length = word.length - allowed; length <= word.length + allowed; length++) near.push(...(vocab.byLength.get(length) ?? []))
+      for (const [candidate, count] of near) {
         const distance = editDistance(word, candidate, allowed)
         if (distance > allowed) continue
         // Between equally close words, one with the same first letter wins (people rarely mistype the first letter:
@@ -131,14 +196,21 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
 
   const search = (query: string, limit = 12): Hit[] => {
     const wanted = normalise(query).split(' ').filter(Boolean)
-    if (wanted.length === 0 || wanted.length > 8) return []
+    if (wanted.length === 0 || wanted.length > 8 || limit < 1) return []
     const phrase = wanted.join(' ')
     const wantsVersion = VERSION.test(phrase)
-    const scored: { track: Track; score: number }[] = []
-    for (const row of rows) {
+    // The longest word first: it is usually the rarest, so most songs are passed over after one look.
+    const checks = [...wanted].sort((a, b) => b.length - a.length)
+    // Only the songs that hold the longest word need a look (a word of one or two letters is in nearly every song).
+    const marked = checks[0].length >= 3 ? holding(checks[0]) : null
+    // The best `limit` so far, best first; a later song with an equal score goes after, as a stable sort would put it.
+    const best: { track: Track; score: number }[] = []
+    for (let r = 0; r < rows.length; r++) {
+      if (marked && !marked[r]) continue
+      const row = rows[r]
       let score = 0
       let all = true
-      for (const word of wanted) {
+      for (const word of checks) {
         if (row.title.includes(word)) score += 3
         else if (row.channel.includes(word)) score += 2.2
         else if (row.more.includes(word)) score += 0.8
@@ -150,12 +222,14 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
       if (!all) continue
       if (row.title.includes(phrase)) score += 2
       if (row.channel.includes(phrase)) score += 1.5
-      scored.push({ track: row.track, score: score + row.weight * 0.45 + row.fresh - (row.version && !wantsVersion ? 4 : 0) })
+      score += row.weight * 0.45 + row.fresh - (row.version && !wantsVersion ? 4 : 0)
+      if (best.length === limit && score <= best[limit - 1].score) continue
+      let at = best.length
+      while (at > 0 && best[at - 1].score < score) at--
+      best.splice(at, 0, { track: row.track, score })
+      if (best.length > limit) best.pop()
     }
-    return scored
-      .sort((a, b) => b.score - a.score)
-      .slice(0, limit)
-      .map((entry) => hit(entry.track))
+    return best.map((entry) => hit(entry.track))
   }
 
   return {
@@ -192,7 +266,10 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
         rows.push(build(track))
         added++
       }
-      if (added) vocabulary = null
+      if (added) {
+        vocabulary = null
+        wordIndex = null
+      }
       return added
     },
   }

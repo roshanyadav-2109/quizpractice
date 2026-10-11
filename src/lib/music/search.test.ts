@@ -92,6 +92,18 @@ test('edit distance counts a swap of two neighbours as one edit', () => {
   assert.equal(editDistance('same', 'same', 2), 0)
 })
 
+test('a word typed is found inside a longer word, as in looking at every song (the word index changes nothing)', () => {
+  assert.deepEqual(index.search('ujla').map((h) => h.id).sort(), ['aaaaaaaaaa1', 'aaaaaaaaaa2'])
+  assert.deepEqual(index.search('lofi').map((h) => h.id), ['aaaaaaaaaa6'])
+  assert.deepEqual(index.search('ka').map((h) => h.id).sort(), ['aaaaaaaaaa1', 'aaaaaaaaaa2'])
+})
+
+test('songs with equal scores keep their catalogue order, and the limit cuts after them', () => {
+  const twins = makeIndex(['1', '2', '3', '4'].map((n) => song(`ffffffffff${n}`, 'Same Song', 'Same Channel', '2020-01-01', 1000)), 2026)
+  assert.deepEqual(twins.search('same song', 3).map((h) => h.id), ['ffffffffff1', 'ffffffffff2', 'ffffffffff3'])
+  assert.deepEqual(twins.search('same song', 0), [])
+})
+
 test('songs found later can be added, once', () => {
   const grown = makeIndex(tracks, 2026)
   assert.equal(grown.search('new song').length, 0)

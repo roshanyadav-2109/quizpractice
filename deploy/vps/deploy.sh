@@ -57,7 +57,8 @@ ssh_ "set -e
     systemctl restart \$unit
     for i in \$(seq 1 30); do
       code=\$(curl -s -o /dev/null -m 5 -w '%{http_code}' -H 'Host: quizspace.unknowniitians.com' http://127.0.0.1:\$port/ || true)
-      [ \"\$code\" = 200 ] && { echo \"\$unit (port \$port) answers 200\"; break; }
+      # The first music search of a copy reads the song catalogue (several seconds): done here, so no student waits for it.
+      [ \"\$code\" = 200 ] && { echo \"\$unit (port \$port) answers 200\"; curl -s -o /dev/null -m 90 -H 'Host: quizspace.unknowniitians.com' 'http://127.0.0.1:'\$port'/api/music/search?q=warm' || true; break; }
       sleep 2
       if [ \$i = 30 ]; then
         echo \"the new release did not come up on \$unit: going back\"
