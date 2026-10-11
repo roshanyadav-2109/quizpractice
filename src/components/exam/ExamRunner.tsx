@@ -21,6 +21,7 @@ import { FocusMusic } from '@/components/music/FocusMusic'
 import { LazySolutionPanel } from '@/components/question/LazySolutionPanel'
 import { SolutionVideoDock } from '@/components/question/SolutionVideoDock'
 import { BackLink } from '@/components/site/BackLink'
+import { BrandLogo } from '@/components/site/Brand'
 import { DiscussionThread, countDiscussion } from '@/components/question/DiscussionPanel'
 import { ReportButton } from '@/components/question/ReportButton'
 import { gradeQuestion, isAnswered } from '@/lib/scoring'
@@ -629,66 +630,76 @@ export function ExamRunner(props: ExamRunnerProps) {
     // toolbars) an h-dvh runner would sit shorter than the body and leave a gap
     // with a page scrollbar. Fixed inset-0 always fills the real viewport.
     <div className="fixed inset-0 flex flex-col bg-surface">
-      {/* Header: the paper, the mode, and the clock. */}
-      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-rule px-3 sm:px-5">
-        <BackLink
-          href={review?.backHref ?? `/paper/${setId}`}
-          aria-label={review ? 'Back to the mistake bank' : 'Leave the paper'}
-          title={review ? 'Back to the mistake bank' : 'Leave the paper — your answers stay saved on this device'}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-ink hover:bg-surface-2"
-        >
-          <ArrowLeft size={20} />
-        </BackLink>
-        <div className="min-w-0 flex-1">
-          {review ? (
-            <>
-              <p className="truncate text-ui font-medium text-ink">{review.title}</p>
-              <p className="truncate text-meta text-ink-faint">{review.subtitle}</p>
-            </>
-          ) : (
-            <>
-              <p className="truncate text-ui font-medium text-ink">
-                <Trail
-                  parts={[
-                    meta.subjectName,
-                    <span key="exam" className="font-normal text-ink-muted">
-                      {meta.examTypeName}
-                    </span>,
-                  ]}
-                />
-              </p>
-              <p className="truncate text-meta text-ink-faint tabular-nums">
-                <Trail
-                  parts={[meta.termLabel, meta.sessionLabel, `Set ${meta.setCode}`].filter(
-                    (part): part is string => Boolean(part),
-                  )}
-                />
-              </p>
-            </>
-          )}
+      {/* Header: the paper, the logo, the mode, and the clock. On a wide screen it is three columns, so the logo sits
+          in the very middle and a long paper name is cut short before it, never under it. */}
+      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-rule px-3 sm:px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <BackLink
+            href={review?.backHref ?? `/paper/${setId}`}
+            aria-label={review ? 'Back to the mistake bank' : 'Leave the paper'}
+            title={review ? 'Back to the mistake bank' : 'Leave the paper — your answers stay saved on this device'}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-ink hover:bg-surface-2"
+          >
+            <ArrowLeft size={20} />
+          </BackLink>
+          <div className="min-w-0 flex-1">
+            {review ? (
+              <>
+                <p className="truncate text-ui font-medium text-ink">{review.title}</p>
+                <p className="truncate text-meta text-ink-faint">{review.subtitle}</p>
+              </>
+            ) : (
+              <>
+                <p className="truncate text-ui font-medium text-ink">
+                  <Trail
+                    parts={[
+                      meta.subjectName,
+                      <span key="exam" className="font-normal text-ink-muted">
+                        {meta.examTypeName}
+                      </span>,
+                    ]}
+                  />
+                </p>
+                <p className="truncate text-meta text-ink-faint tabular-nums">
+                  <Trail
+                    parts={[meta.termLabel, meta.sessionLabel, `Set ${meta.setCode}`].filter(
+                      (part): part is string => Boolean(part),
+                    )}
+                  />
+                </p>
+              </>
+            )}
+          </div>
         </div>
 
-        {review || attempt ? null : <ModeSwitch setId={setId} mode={mode} isSignedIn={isSignedIn} className="hidden md:flex" />}
+        {/* The site's logo, shown only: not a link, so a tap in the middle of a timed paper cannot leave it. */}
+        <div className="hidden lg:flex">
+          <BrandLogo />
+        </div>
 
-        {/* Optional study music: closed and silent until the student opens it. */}
-        <FocusMusic hint={learning} />
+        <div className="flex shrink-0 items-center gap-3 lg:justify-self-end">
+          {review || attempt ? null : <ModeSwitch setId={setId} mode={mode} isSignedIn={isSignedIn} className="hidden md:flex" />}
 
-        {learning ? (
-          <span className={`rounded-control bg-surface-2 px-3 py-2 text-meta text-ink-muted ${attempt ? '' : 'md:hidden'}`}>
-            {attempt ? 'Your answers' : 'Learning mode'}
-          </span>
-        ) : (
-          <ExamTimer countdownFrom={meta.durationMinutes} frozen={graded !== null} elapsedRef={elapsedRef} />
-        )}
+          {/* Optional study music: closed and silent until the student opens it. */}
+          <FocusMusic hint={learning} />
 
-        <button
-          type="button"
-          onClick={() => setDrawerOpen(true)}
-          aria-label="Open the question palette"
-          className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-ink transition-colors hover:bg-surface-2 lg:hidden"
-        >
-          <SquaresFour size={24} />
-        </button>
+          {learning ? (
+            <span className={`rounded-control bg-surface-2 px-3 py-2 text-meta text-ink-muted ${attempt ? '' : 'md:hidden'}`}>
+              {attempt ? 'Your answers' : 'Learning mode'}
+            </span>
+          ) : (
+            <ExamTimer countdownFrom={meta.durationMinutes} frozen={graded !== null} elapsedRef={elapsedRef} />
+          )}
+
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Open the question palette"
+            className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-ink transition-colors hover:bg-surface-2 lg:hidden"
+          >
+            <SquaresFour size={24} />
+          </button>
+        </div>
       </header>
 
       <div className="flex min-h-0 flex-1">
