@@ -8,8 +8,9 @@
  *
  * Reads YOUTUBE_API_KEY from .env.local. It spends YouTube's quota only on the cheap requests (1 point per page of
  * up to 50 videos: a channel's uploads, its most-watched uploads, the most-popular music charts, video details), never
- * on live search (100 points each): about 2 points per 50 songs. The key is the site's too (it checks teachers' video
- * links), so a run stops at its budget (8,000 points unless told) and leaves the rest of the day's 10,000.
+ * on live search (100 points each): about 2 points per 50 songs. The key is the site's too (1 point each time a teacher
+ * pastes a video link, which falls back to a lesser check when none are left), so a run stops at its budget (9,900
+ * points unless told: the owner's choice is to keep 100 of the day's 10,000 for those checks).
  *
  * A source needs reading when it has never been read, when channels.json now asks for more pages than were read, or
  * when it was last read more than 25 days ago (YouTube's rules ask that stored data be refreshed within 30 days;
@@ -59,7 +60,7 @@ interface Catalogue {
 }
 
 const arg = (name: string) => process.argv.find((entry) => entry.startsWith(`--${name}=`))?.slice(name.length + 3)
-const BUDGET = Number(arg('budget') ?? 8000)
+const BUDGET = Number(arg('budget') ?? 9900)
 const STALE_DAYS = Number(arg('stale') ?? 25)
 const ALL = process.argv.includes('--all')
 
