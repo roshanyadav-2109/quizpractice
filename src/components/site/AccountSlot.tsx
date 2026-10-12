@@ -30,7 +30,7 @@ export function AccountSlot() {
   }
 
   return (
-    <SignInButton className="inline-flex h-10 items-center justify-center rounded-full bg-primary px-5 text-ui text-primary-ink transition-colors hover:bg-primary/85">
+    <SignInButton className="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-primary px-4 text-ui whitespace-nowrap text-primary-ink transition-colors hover:bg-primary/85 sm:h-10 sm:px-5">
       Sign in
     </SignInButton>
   )

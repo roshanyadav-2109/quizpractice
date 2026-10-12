@@ -83,6 +83,13 @@ export const viewport: Viewport = {
  */
 const THEME_SCRIPT = `try{var t=localStorage.getItem('qs-theme');if(t==='dark'){document.documentElement.setAttribute('data-theme','dark')}}catch(e){}`
 
+/**
+ * Marks the page when the browser holds a sign-in (the same cookie the viewer looks for, Viewer.tsx). The cards that
+ * start as the signed-out ones stay out of sight until the viewer is known, so someone already signed in never sees the
+ * sign-in card flash and then change.
+ */
+const SESSION_SCRIPT = `try{if(/(^|;\\s*)sb-[^=]+-auth-token(\\.\\d+)?=./.test(document.cookie)){document.documentElement.setAttribute('data-session','1')}}catch(e){}`
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
@@ -90,6 +97,7 @@ export default function RootLayout({
     <html lang="en-IN" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: SESSION_SCRIPT }} />
         {/* For AI agents: the site described in plain text (llmstxt.org). */}
         <link rel="describedby" type="text/plain" href="/llms.txt" />
       </head>

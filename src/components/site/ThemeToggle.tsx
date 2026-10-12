@@ -92,11 +92,11 @@ export function ThemeToggle() {
       onClick={(event) => choose(wanted() === 'dark' ? 'light' : 'dark', event.currentTarget)}
       aria-label="Dark mode"
       title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-      className="relative block h-9 w-[4.5rem] shrink-0 overflow-hidden rounded-full bg-[#cfe5fa] ring-1 ring-black/15 transition-colors duration-300 [:root[data-theme=dark]_&]:bg-[#0e1526] [:root[data-theme=dark]_&]:ring-white/15"
+      className="relative block h-7 w-14 shrink-0 overflow-hidden rounded-full sm:h-9 sm:w-[4.5rem] bg-[#cfe5fa] ring-1 ring-black/15 transition-colors duration-300 [:root[data-theme=dark]_&]:bg-[#0e1526] [:root[data-theme=dark]_&]:ring-white/15"
     >
       <span
         aria-hidden="true"
-        className="absolute top-[5px] left-[6px] block h-[26px] w-[26px] translate-x-0 transition-transform duration-300 ease-out [:root[data-theme=dark]_&]:translate-x-[34px]"
+        className="absolute top-1 left-[5px] block h-5 w-5 translate-x-0 transition-transform duration-300 ease-out [:root[data-theme=dark]_&]:translate-x-[26px] sm:top-[5px] sm:left-[6px] sm:h-[26px] sm:w-[26px] sm:[:root[data-theme=dark]_&]:translate-x-[34px]"
       >
         <Image
           src="/art/theme-day.webp"

@@ -1052,6 +1052,19 @@ mark {
 }
 
 /*
+  Cards that start as the signed-out ones (the paper's sign-in card, the banners) are kept out of sight, but in their
+  place, while a visitor who holds a sign-in waits for the viewer to be known (Viewer.tsx); then they fade in as what
+  they should be. Everyone else, and crawlers, see them at once.
+*/
+.viewer-pending {
+  transition: opacity 0.3s ease;
+}
+html[data-session]:not([data-viewer='ready']) .viewer-pending {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/*
   Changing theme: the new theme grows out of the switch as a circle over the old one (ThemeToggle runs the animation).
   The browser's own cross-fade of the two pictures of the page is switched off, so only the circle shows.
 */

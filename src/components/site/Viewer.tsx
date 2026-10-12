@@ -162,6 +162,17 @@ export function ViewerProvider({ children }: { children: ReactNode }) {
     }
   }, [load])
 
+  // Tells the page the viewer is known (globals.css, .viewer-pending), or that it could not be found out in good time.
+  useEffect(() => {
+    const root = document.documentElement
+    if (state.status !== 'loading') {
+      root.setAttribute('data-viewer', 'ready')
+      return
+    }
+    const giveUp = window.setTimeout(() => root.setAttribute('data-viewer', 'ready'), 4000)
+    return () => window.clearTimeout(giveUp)
+  }, [state.status])
+
   // A submitted paper changes a best score: pick it up on the next page.
   useEffect(() => {
     if (signedIn.current && Date.now() - fetchedAt.current > STALE_MS) void load()

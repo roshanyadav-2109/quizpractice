@@ -67,7 +67,7 @@ export function SpotlightCarousel({ items: all }: { items: Spotlight[] }) {
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
       }}
-      className="group relative overflow-hidden rounded-[12px] text-white"
+      className="viewer-pending group relative overflow-hidden rounded-[12px] text-white"
     >
       <div
         aria-live={paused ? 'polite' : 'off'}

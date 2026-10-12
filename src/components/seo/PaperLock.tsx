@@ -29,7 +29,7 @@ export function PaperLock({ setId, shown, total, locked = [] }: { setId: string;
   const learning = `/practice/${setId}?mode=learning&q=${shown + 1}`
 
   return (
-    <section aria-labelledby="paper-locked" className="paper-locked rounded-card border border-rule bg-surface-2 px-5 py-6 sm:px-6">
+    <section aria-labelledby="paper-locked" className="paper-locked viewer-pending rounded-card border border-rule bg-surface-2 px-5 py-6 sm:px-6">
       <div className="flex items-start gap-3">
         <LockSimple size={22} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-muted" />
         <div className="min-w-0">
