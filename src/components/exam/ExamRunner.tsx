@@ -17,6 +17,7 @@ import { BlockRenderer } from '@/components/blocks/BlockRenderer'
 import { AnswerInput } from './AnswerInput'
 import type { CodeSection, CodeSpec } from '@/lib/code/types'
 import { CodeQuestion } from '@/components/code/CodeQuestion'
+import { Calculator } from './Calculator'
 import { ExamTimer } from './ExamTimer'
 import { FocusMusic } from '@/components/music/FocusMusic'
 import { LazySolutionPanel } from '@/components/question/LazySolutionPanel'
@@ -650,18 +651,21 @@ export function ExamRunner(props: ExamRunnerProps) {
     // with a page scrollbar. Fixed inset-0 always fills the real viewport.
     <div className="fixed inset-0 flex flex-col bg-surface">
       {/* Header: the paper, the logo, the mode, and the clock. On a wide screen it is three columns, so the logo sits
-          in the very middle and a long paper name is cut short before it, never under it. */}
-      <header className="relative flex h-16 shrink-0 items-center gap-3 border-b border-rule px-3 sm:px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+          in the very middle and a long paper name is cut short before it, never under it. On a phone the two groups give
+          up their boxes (contents) and the keys are put in order: back and music on the left, the logo in the middle,
+          instructions and the palette on the right, two a side, so the logo is in the very middle there too. */}
+      <header className="relative flex h-14 shrink-0 items-center gap-2 border-b border-rule px-3 sm:h-16 sm:gap-3 sm:px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-1 items-center gap-3 max-sm:contents">
           <BackLink
             href={review?.backHref ?? `/paper/${setId}`}
             aria-label={review ? 'Back to the mistake bank' : 'Leave the paper'}
             title={review ? 'Back to the mistake bank' : 'Leave the paper — your answers stay saved on this device'}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-ink hover:bg-surface-2"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-ink hover:bg-surface-2 max-sm:order-1"
           >
             <ArrowLeft size={20} />
           </BackLink>
-          <div className="min-w-0 flex-1">
+          {/* On a phone there is no room for the paper's name beside the controls: the back arrow alone on the left. */}
+          <div className="hidden min-w-0 flex-1 sm:block">
             {review ? (
               <>
                 <p className="truncate text-ui font-medium text-ink">{review.title}</p>
@@ -692,22 +696,27 @@ export function ExamRunner(props: ExamRunnerProps) {
         </div>
 
         {/* The site's logo, shown only: not a link, so a tap in the middle of a timed paper cannot leave it. */}
-        <div className="hidden lg:flex">
+        <div className="hidden max-sm:order-3 max-sm:flex max-sm:min-w-0 max-sm:flex-1 max-sm:justify-center lg:flex">
           <BrandLogo />
         </div>
 
-        <div className="flex shrink-0 items-center gap-3 lg:justify-self-end">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3 max-sm:contents lg:justify-self-end">
           {review || attempt ? null : <ModeSwitch setId={setId} mode={mode} isSignedIn={isSignedIn} className="hidden md:flex" />}
 
           {/* Optional study music: closed and silent until the student opens it. */}
-          <FocusMusic
-            hint={learning}
-            slot={oppeList ? sideSlot : stripRoom ? stripSlot : null}
-            slotLayout={oppeList ? 'row' : 'strip'}
-          />
+          <div className="flex shrink-0 max-sm:order-2">
+            <FocusMusic
+              hint={learning}
+              slot={oppeList ? sideSlot : stripRoom ? stripSlot : null}
+              slotLayout={oppeList ? 'row' : 'strip'}
+            />
+          </div>
+
+          {/* A scientific calculator, in every paper, closed until asked for. On a phone its button is at the bottom right. */}
+          <Calculator phoneButton={oppeList ? 'corner' : 'above-bar'} />
 
           {learning ? (
-            <span className={`rounded-control bg-surface-2 px-3 py-2 text-meta text-ink-muted ${attempt ? '' : 'md:hidden'}`}>
+            <span className={`flex h-10 items-center rounded-control bg-surface-2 px-3 text-meta text-ink-muted max-sm:hidden ${attempt ? '' : 'md:hidden'}`}>
               {attempt ? 'Your answers' : 'Learning mode'}
             </span>
           ) : (
@@ -719,7 +728,7 @@ export function ExamRunner(props: ExamRunnerProps) {
             onClick={() => instructionsDialog.current?.showModal()}
             aria-label="Instructions"
             title="Instructions"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-ink transition-colors hover:bg-surface-2 md:hidden"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-ink transition-colors hover:bg-surface-2 max-sm:order-4 md:hidden"
           >
             <Info size={22} />
           </button>
@@ -728,9 +737,9 @@ export function ExamRunner(props: ExamRunnerProps) {
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-label="Open the question palette"
-            className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-ink transition-colors hover:bg-surface-2 lg:hidden"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-ink transition-colors hover:bg-surface-2 max-sm:order-5 lg:hidden"
           >
-            <SquaresFour size={24} />
+            <SquaresFour size={22} />
           </button>
         </div>
       </header>
@@ -781,7 +790,7 @@ export function ExamRunner(props: ExamRunnerProps) {
             </div>
           ) : (
           <div ref={scroller} className="h-full overflow-y-auto">
-            <div ref={questionColumn} className={`mx-auto max-w-4xl px-4 py-5 sm:px-8 sm:py-6 ${revealed && learning ? 'pb-36 sm:pb-36' : ''}`}>
+            <div ref={questionColumn} className={`mx-auto max-w-4xl px-4 py-5 sm:px-8 sm:py-6 ${revealed && learning ? 'pb-36 sm:pb-36' : 'max-md:pb-20'}`}>
               {graded && !attempt ? <GradedBanner graded={graded} isSignedIn={isSignedIn} /> : null}
 
               {questionHeader}
@@ -966,7 +975,7 @@ export function ExamRunner(props: ExamRunnerProps) {
           type="button"
           aria-label="Close the discussion"
           onClick={() => setDiscussionOpen(false)}
-          className="fixed inset-x-0 top-16 bottom-0 z-30 bg-ink/10 lg:hidden"
+          className="fixed inset-x-0 top-14 bottom-0 z-30 bg-ink/10 sm:top-16 lg:hidden"
         />
       ) : null}
       {showAnswers ? (
@@ -974,7 +983,7 @@ export function ExamRunner(props: ExamRunnerProps) {
           id="discussion-panel"
           aria-label={`Discussion on question ${question.number}`}
           inert={!discussionOpen}
-          className={`fixed top-16 right-0 bottom-0 z-40 flex w-full flex-col border-l border-rule bg-surface transition-transform duration-200 ease-out sm:w-[26.25rem] lg:w-[21.25rem] ${
+          className={`fixed top-14 right-0 bottom-0 z-40 flex w-full flex-col sm:top-16 border-l border-rule bg-surface transition-transform duration-200 ease-out sm:w-[26.25rem] lg:w-[21.25rem] ${
             discussionOpen ? 'translate-x-0' : 'translate-x-full'
           }`}
         >

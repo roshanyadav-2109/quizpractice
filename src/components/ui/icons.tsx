@@ -95,6 +95,8 @@ export {
   DownloadSimple,
   YoutubeLogo,
   MusicNotes,
+  // the paper's calculator
+  Calculator,
   LinkSimple,
   Copy,
   Shuffle,

@@ -629,14 +629,14 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
           type="button"
           aria-label="Close the music"
           onClick={() => setOpen(false)}
-          className="fixed inset-x-0 top-16 bottom-0 z-30 bg-ink/10 lg:hidden"
+          className="fixed inset-x-0 top-14 bottom-0 z-30 bg-ink/10 sm:top-16 lg:hidden"
         />
       ) : null}
       <aside
         id={panelId}
         aria-label="Study music"
         inert={!open}
-        className={`fixed top-16 right-0 bottom-0 z-40 w-full overflow-y-auto border-l border-rule bg-surface p-4 qs-music transition-transform duration-200 ease-out sm:w-[26.25rem] lg:w-[21.25rem] ${
+        className={`fixed top-14 right-0 bottom-0 z-40 w-full overflow-y-auto sm:top-16 border-l border-rule bg-surface p-4 qs-music transition-transform duration-200 ease-out sm:w-[26.25rem] lg:w-[21.25rem] ${
           open ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
