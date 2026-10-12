@@ -284,7 +284,7 @@ export default async function PaperPage({ params }: { params: Params }) {
                     href={open.has(question.number) ? `#q${question.number}` : '#paper-locked'}
                     className={`flex h-8 items-center justify-center rounded-md text-meta tabular-nums transition-colors ${
                       open.has(question.number)
-                        ? 'border border-ink bg-surface text-ink hover:bg-ink hover:text-white'
+                        ? 'border border-ink bg-surface text-ink hover:bg-ink hover:text-surface'
                         : 'bg-surface-2 text-ink-faint hover:bg-surface-3 hover:text-ink'
                     }`}
                   >

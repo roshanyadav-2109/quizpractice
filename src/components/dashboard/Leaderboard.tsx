@@ -104,7 +104,7 @@ export function Leaderboard({ boards }: { boards: Board[] }) {
                   )}
                   <span className="min-w-0 truncate text-ui font-light text-ink">{row.displayName}</span>
                   {row.isYou ? (
-                    <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[0.6875rem] leading-none text-white">You</span>
+                    <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[0.6875rem] leading-none text-accent-ink">You</span>
                   ) : null}
                 </span>
                 <span className="text-right text-ui font-light text-ink-muted tabular-nums">{row.papers}</span>
