@@ -9,7 +9,6 @@ import { GraphBlockView } from './GraphBlockView'
 import { ChartBlockView } from './ChartBlockView'
 import { ImageBlockView } from './ImageBlockView'
 import { SketchBlockView } from './SketchBlockView'
-import { placeInlineImages } from '@/lib/blocks/place-inline'
 
 export type BlockContext = 'question' | 'option' | 'solution' | 'compact'
 
@@ -42,15 +41,9 @@ export function BlockRenderer({
             : 'flex flex-col gap-3'
       }
     >
-      {context === 'option'
-        ? blocks.map((block, index) => <BlockView key={index} block={block} context={context} />)
-        : placeInlineImages(blocks).map((placed, index) =>
-            placed.kind === 'text' ? (
-              <TextBlockView key={index} block={placed.block} context={context} images={placed.images} />
-            ) : (
-              <BlockView key={index} block={placed.block} context={context} />
-            ),
-          )}
+      {blocks.map((block, index) => (
+        <BlockView key={index} block={block} context={context} />
+      ))}
     </div>
   )
 }
