@@ -3,7 +3,12 @@
   "reuse": {
     "subjects/es-python": "subjects/python",
     "subjects/es-english-1": "subjects/english-1",
-    "subjects/es-computer-system-design": "subjects/computer-system-design"
+    "subjects/es-computer-system-design": "subjects/computer-system-design",
+    "subjects/ast-c-programming": "subjects/es-c-programming",
+    "subjects/ast-english-1": "subjects/english-1",
+    "subjects/ast-estc": "subjects/estc",
+    "subjects/ast-math-1": "subjects/es-math-1",
+    "subjects/mds-english-1": "subjects/english-1"
   },
   "sheets": [
     {
@@ -165,6 +170,15 @@
         "nav/papers",
         "nav/search",
         "nav/dashboard"
+      ]
+    },
+    {
+      "sheet": 13,
+      "files": [
+        "subjects/business-statistics",
+        "subjects/financial-accounting",
+        "subjects/management-thought-practice",
+        "subjects/principles-of-economics"
       ]
     }
   ]
