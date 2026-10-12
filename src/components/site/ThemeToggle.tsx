@@ -19,37 +19,56 @@ function subscribe(listener: () => void) {
 function apply(theme: 'light' | 'dark') {
   if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark')
   else document.documentElement.removeAttribute('data-theme')
+  for (const listener of listeners) listener()
+}
+
+/**
+ * The theme the last tap asked for. The page itself changes a moment later (the circle starts on the next frame), so
+ * a quick second tap must go by this and not by what the page shows, or it would ask for the same theme again and do
+ * nothing.
+ */
+let asked: 'light' | 'dark' | null = null
+
+function wanted(): 'light' | 'dark' {
+  return asked ?? read()
 }
 
 /**
  * Changes the theme with the new one growing out of the switch as a circle until it covers the page (the browser's
- * view transition). Browsers without it, and devices set to reduce motion, change at once.
+ * view transition). Browsers without it, and devices set to reduce motion, change at once. A tap during the circle
+ * of an earlier one ends that one on the spot and starts its own.
  */
 function choose(theme: 'light' | 'dark', from: HTMLElement) {
-  if (typeof document.startViewTransition !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    apply(theme)
-  } else {
-    const box = from.getBoundingClientRect()
-    const x = box.left + box.width / 2
-    const y = box.top + box.height / 2
-    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
-    const transition = document.startViewTransition(() => apply(theme))
-    transition.ready
-      .then(() =>
-        document.documentElement.animate(
-          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-          { duration: 700, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', pseudoElement: '::view-transition-new(root)' },
-        ),
-      )
-      .catch(() => {})
-  }
+  asked = theme
   try {
     if (theme === 'dark') localStorage.setItem(KEY, 'dark')
     else localStorage.removeItem(KEY)
   } catch {
     // Private mode or storage switched off: the choice holds until the page is left.
   }
-  for (const listener of listeners) listener()
+
+  if (typeof document.startViewTransition !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    apply(theme)
+    asked = null
+    return
+  }
+
+  const box = from.getBoundingClientRect()
+  const x = box.left + box.width / 2
+  const y = box.top + box.height / 2
+  const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
+  const transition = document.startViewTransition(() => apply(theme))
+  transition.ready
+    .then(() =>
+      document.documentElement.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: 700, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', pseudoElement: '::view-transition-new(root)' },
+      ),
+    )
+    .catch(() => {})
+  transition.finished.finally(() => {
+    if (asked === theme) asked = null
+  })
 }
 
 /**
@@ -70,7 +89,7 @@ export function ThemeToggle() {
       type="button"
       role="switch"
       aria-checked={dark}
-      onClick={(event) => choose(dark ? 'light' : 'dark', event.currentTarget)}
+      onClick={(event) => choose(wanted() === 'dark' ? 'light' : 'dark', event.currentTarget)}
       aria-label="Dark mode"
       title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
       className="relative block h-9 w-[4.5rem] shrink-0 overflow-hidden rounded-full bg-[#cfe5fa] ring-1 ring-black/15 transition-colors duration-300 [:root[data-theme=dark]_&]:bg-[#0e1526] [:root[data-theme=dark]_&]:ring-white/15"
