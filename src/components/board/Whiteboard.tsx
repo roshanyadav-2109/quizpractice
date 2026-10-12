@@ -444,7 +444,7 @@ function FigureHandles({
   }
 
   const grip =
-    'pointer-events-auto flex touch-none items-center justify-center border border-rule bg-white/90 text-ink-muted opacity-70 transition-opacity hover:text-ink hover:opacity-100 focus-visible:opacity-100'
+    'pointer-events-auto flex touch-none items-center justify-center border border-rule bg-white/90 text-stone-500 opacity-70 transition-opacity hover:text-stone-900 hover:opacity-100 focus-visible:opacity-100'
 
   // A figure may hang off the board's edge. The grips go on the part still
   // showing, and never past the board, so it can always be taken hold of again.

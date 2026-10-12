@@ -2,288 +2,246 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { Page, PageHeader } from '@/components/site/Page'
+import { LegalLayout } from '@/components/site/LegalLayout'
 import { publicEnv } from '@/lib/env'
 
 export const metadata: Metadata = {
   title: 'Privacy policy',
   description:
-    'How Quiz Space by Unknown IITians collects, uses, shares and protects personal information, and the choices and rights you have.',
+    'The manner in which Quiz Space by Unknown IITians collects, uses, discloses, retains and safeguards personal data, and the rights of the Data Principal under the laws of India.',
 }
 
-const UPDATED = '28 September 2026'
+const UPDATED = '12 October 2026'
 
-const YOUTUBE_TERMS = 'https://www.youtube.com/t/terms'
-const GOOGLE_PRIVACY = 'http://www.google.com/policies/privacy'
-const GOOGLE_PERMISSIONS = 'https://security.google.com/settings/security/permissions'
-const GA_OPT_OUT = 'https://tools.google.com/dlpage/gaoptout'
-
-/**
- * The privacy policy, in formal terms. It also carries what Google's YouTube
- * API audit asks of a privacy policy (Developer Policies III.A.2): that the
- * Service uses YouTube API Services, links to YouTube's terms and Google's
- * privacy policy, what is accessed, stored and shared, cookies and third-party
- * players, how to revoke access, and how to reach us.
- *
- * Linked from the footer of every page.
- */
+/** The privacy policy, in formal terms. Linked from the footer of every page. */
 export default function PrivacyPage() {
   return (
     <Page>
       <PageHeader title="Privacy policy" meta={`Last updated ${UPDATED}`} />
 
-      <article className="max-w-[68ch] text-body text-ink">
-        <Lead>
-          This Privacy Policy explains how Unknown IITians (&ldquo;we&rdquo;, &ldquo;us&rdquo; or &ldquo;our&rdquo;) collects,
-          uses, shares and protects personal information when you use Quiz Space, our online platform for practising
-          previous year question papers of the IIT Madras BS degree, including its website, practice and mock test
-          features, and related services (together, the &ldquo;Service&rdquo;). By using the Service, you acknowledge that
-          you have read and understood this Policy.
-        </Lead>
+      <LegalLayout>
+        <article className="text-body text-ink">
+          <p className="text-ink-muted">
+            THIS PRIVACY POLICY (hereinafter the &ldquo;Policy&rdquo;) sets out the manner in which Unknown IITians
+            (hereinafter &ldquo;the Company&rdquo;, &ldquo;We&rdquo;, &ldquo;Us&rdquo; or &ldquo;Our&rdquo;), the proprietor
+            and operator of Quiz Space, collects, uses, discloses, retains and safeguards the personal data of persons who
+            access or use the Service. It is published in compliance with the Information Technology Act, 2000, the rules
+            made under it, and the Digital Personal Data Protection Act, 2023 together with the rules made under that Act
+            (hereinafter collectively the &ldquo;Data Protection Law&rdquo;), and it forms part of the{' '}
+            <Link href="/terms" className={LINK}>
+              Terms of Use
+            </Link>
+            . Access to or use of the Service shall be deemed conclusive evidence that the User has read and understood this
+            Policy.
+          </p>
 
-        <Heading>1. Information we collect</Heading>
-        <SubHeading>1.1 Information you provide to us</SubHeading>
-        <List>
-          <li>
-            <strong className="font-medium">Account information.</strong> When you sign in with your Google account, we
-            receive your name, email address and profile picture from Google. We use these to create and identify your
-            account. Your email address is never displayed publicly.
-          </li>
-          <li>
-            <strong className="font-medium">Content you submit.</strong> Discussion posts, replies and reports of errors
-            in questions. Discussion posts are displayed publicly with your name and profile picture.
-          </li>
-          <li>
-            <strong className="font-medium">Educator contributions.</strong> Explanations, board drawings and video
-            recordings submitted by educators, which are published with the educator&rsquo;s name.
-          </li>
-          <li>
-            <strong className="font-medium">Communications.</strong> Information you share when you contact us, such as
-            your email address and the contents of your message.
-          </li>
-        </List>
-        <SubHeading>1.2 Information collected when you use the Service</SubHeading>
-        <List>
-          <li>
-            <strong className="font-medium">Learning activity.</strong> The papers you attempt, your responses, scores,
-            time spent and the questions you revisit, so that we can show your results, progress and analysis.
-          </li>
-          <li>
-            <strong className="font-medium">Usage and device information.</strong> Technical information such as your
-            IP address, browser type, device type, pages visited and the date and time of access, which our service
-            providers record to operate, secure and maintain the Service.
-          </li>
-          <li>
-            <strong className="font-medium">Usage analytics.</strong> How the Service is used — the pages visited, how
-            visitors arrive, the type of device and browser, and approximate location — measured with Google Analytics
-            and Vercel Web Analytics, and counts of popular search terms. We use these statistics in aggregate, to
-            understand and improve the Service, not to identify you.
-          </li>
-        </List>
-        <SubHeading>1.3 Information from third parties</SubHeading>
-        <P>
-          We receive the account information described above from Google when you choose to sign in with Google, and
-          information about videos from YouTube as described in section 4.
-        </P>
+          <Heading>1. Definitions and Interpretation</Heading>
+          <Clause n="1.1">
+            In this Policy, &ldquo;Personal Data&rdquo;, &ldquo;Data Fiduciary&rdquo;, &ldquo;Data Principal&rdquo;,
+            &ldquo;Data Processor&rdquo; and &ldquo;Personal Data Breach&rdquo; bear the meanings assigned to them by the Data
+            Protection Law; &ldquo;Service&rdquo; means Quiz Space, an online platform for the practice of previous year
+            question papers of the official examination-conducting body, together with its website, practice and mock test facilities and
+            every related service; and &ldquo;User&rdquo; or &ldquo;You&rdquo; means every person who accesses or uses the
+            Service and who is the Data Principal in respect of the Personal Data concerned. Headings are for convenience
+            only, the word &ldquo;including&rdquo; shall be read without limitation, and a reference to a statute includes
+            that statute as amended or replaced from time to time.
+          </Clause>
 
-        <Heading>2. How we use your information</Heading>
-        <P>We use personal information to:</P>
-        <List>
-          <li>provide, operate and maintain the Service and your account;</li>
-          <li>record your attempts and show your results, analysis and progress;</li>
-          <li>enable discussions and publish educator contributions;</li>
-          <li>respond to your requests, reports and enquiries;</li>
-          <li>protect the security and integrity of the Service and prevent misuse;</li>
-          <li>understand, in aggregate, how the Service is used, and improve it; and</li>
-          <li>comply with applicable law and enforce our Terms of Use.</li>
-        </List>
-        <P>
-          We process personal information on the basis of your consent, which you give by signing in and using the
-          Service, and for other purposes permitted under applicable law, including the Digital Personal Data
-          Protection Act, 2023. We do not use your information for advertising, and we do not sell or rent it.
-        </P>
+          <Heading>2. Scope and Capacity of the Company</Heading>
+          <Clause n="2.1">
+            In respect of the Personal Data described in this Policy, the Company determines the purpose and means of
+            processing and accordingly acts as the Data Fiduciary. This Policy governs all Personal Data processed by the
+            Company through the Service. It does not extend to the practices of any third party to whose content or
+            services the Service may refer or link, each of which is governed by its own policies and for which the Company
+            accepts no responsibility.
+          </Clause>
 
-        <Heading>3. How we share your information</Heading>
-        <List>
-          <li>
-            <strong className="font-medium">Service providers.</strong> We engage trusted third-party service providers
-            to host the Service, store data, provide sign-in, measure usage and deliver content. They process personal information
-            only on our instructions, only to provide their services to us, and subject to confidentiality and security
-            obligations.
-          </li>
-          <li>
-            <strong className="font-medium">Public content.</strong> Discussion posts and published educator
-            contributions are visible to everyone who uses the Service.
-          </li>
-          <li>
-            <strong className="font-medium">Legal requirements.</strong> We may disclose information where required by
-            law, regulation or valid legal process, or where necessary to protect the rights, safety or property of our
-            users, the public or us.
-          </li>
-          <li>
-            <strong className="font-medium">Organisational changes.</strong> If the Service is transferred as part of a
-            reorganisation or a transfer of its operations, personal information may be transferred with it, subject
-            to this Policy.
-          </li>
-        </List>
+          <Heading>3. Personal Data Collected</Heading>
+          <Clause n="3.1">
+            The Company collects such Personal Data as the User furnishes. Upon the creation of an account by means of the
+            sign-in procedure provided, the Company receives the User&rsquo;s name, electronic mail address and profile
+            picture from the sign-in service which the User elects to use, and employs them to establish and identify the
+            account; the electronic mail address is never displayed to other Users. The Company further receives any
+            discussion post, reply or report of error which the User submits, any explanation, board drawing or recording
+            which an educator furnishes, and any correspondence which the User addresses to the Company. Discussion posts
+            and published educator contributions are displayed publicly together with the name and picture of the person
+            who submitted them.
+          </Clause>
+          <Clause n="3.2">
+            The Company also collects Personal Data generated by the User&rsquo;s use of the Service, namely the papers
+            attempted, the responses given, the scores obtained, the time expended, the questions flagged or revisited and
+            the progress recorded, for the purpose of presenting results and analysis to the User; technical data,
+            including the internet protocol address, the type of browser and device, the operating system, the pages
+            visited, the referring page and the date and time of access, which is recorded in order to operate, secure and
+            maintain the Service and to detect misuse; and information on the manner in which the Service is used,
+            including the pages visited, the manner of arrival, the type of device and browser, the approximate location and
+            the frequency of search terms, which is employed in aggregate to understand and improve the Service and not to
+            identify any individual.
+          </Clause>
+          <Clause n="3.3">
+            The Company receives the Personal Data referred to in clause 3.1 from the sign-in service elected by the User,
+            and does not acquire Personal Data concerning the User from data brokers or from any other source.
+          </Clause>
 
-        <Heading id="youtube">4. YouTube API Services</Heading>
-        <P>
-          The Service uses YouTube API Services. By watching videos on the Service, or by uploading videos through it,
-          you also agree to be bound by the <External href={YOUTUBE_TERMS}>YouTube Terms of Service</External>, and
-          Google processes data from those services under the{' '}
-          <External href={GOOGLE_PRIVACY}>Google Privacy Policy</External>. We use YouTube API Services to:
-        </P>
-        <List>
-          <li>display video solutions using YouTube&rsquo;s embedded player, in its privacy-enhanced mode;</li>
-          <li>
-            verify a video link an educator adds: that the video exists, belongs to our channel and can be played on the
-            Service. We read the video&rsquo;s title, channel, visibility and embedding setting, and store only its link;
-            and
-          </li>
-          <li>
-            upload educators&rsquo; recordings to our own YouTube channel, with the permission granted once by the
-            channel&rsquo;s owner. We store that permission securely, together with the channel&rsquo;s identifier, and use
-            it only to upload recordings and read those videos back. For each upload we retain its title, visibility,
-            file size, video identifier and completion status.
-          </li>
-        </List>
-        <P>
-          We do not access or store any information from a visitor&rsquo;s own YouTube account. Other information read
-          from YouTube, such as the channel&rsquo;s name, is retrieved when needed and not stored.
-        </P>
+          <Heading>4. Purposes and Lawful Basis of Processing</Heading>
+          <Clause n="4.1">
+            The Company processes Personal Data only for lawful purposes, namely: (a) to create and maintain the account and
+            to render the Service to the User; (b) to record attempts and to present results, analysis and progress; (c) to
+            enable discussion and to publish contributions of educators; (d) to respond to the requests, reports and
+            complaints of the User; (e) to protect the security and integrity of the Service and to prevent fraud, abuse and
+            unauthorised access; (f) to understand, in aggregate, the manner in which the Service is used and to improve it;
+            and (g) to comply with Applicable Law and with the orders of any court or competent authority, and to establish,
+            exercise or defend legal claims.
+          </Clause>
+          <Clause n="4.2">
+            The Company relies upon the consent of the User, which is given by the creation of an account and the use of the
+            Service after notice of the purposes stated in this Policy, and upon such other grounds for processing without
+            consent as the Data Protection Law expressly permits, including compliance with law and the establishment,
+            exercise or defence of legal claims. The Company processes only such Personal Data as is necessary for those
+            purposes. It does not process Personal Data for advertising, does not engage in targeted advertising, and does
+            not sell or let on hire any Personal Data.
+          </Clause>
 
-        <Heading id="revoke">5. Withdrawing access</Heading>
-        <P>
-          Anyone who has granted the Service access to a Google account may withdraw it at any time through
-          Google&rsquo;s <External href={GOOGLE_PERMISSIONS}>security settings page</External>, after which the Service can
-          no longer use that access. The channel&rsquo;s owner may also disconnect the channel within the Service, which
-          deletes the stored permission immediately. The Service checks every day that the permission remains valid,
-          and deletes the stored permission and channel identifier once access has been withdrawn, in any case within
-          30 days.
-        </P>
+          <Heading>5. Consent and Withdrawal</Heading>
+          <Clause n="5.1">
+            The consent of the User is free, specific, informed, unconditional and unambiguous. The User may withdraw it at
+            any time, with the same ease with which it was given, by written notice to <Contact kind="legal" /> or by
+            requesting the deletion of the account in the manner described in section 8. Withdrawal of consent shall not
+            affect the lawfulness of any processing undertaken before its withdrawal, and the User acknowledges that it may
+            render the Company unable to continue to provide those facilities of the Service which depend upon the Personal
+            Data concerned.
+          </Clause>
 
-        <Heading>6. Cookies and similar technologies</Heading>
-        <List>
-          <li>
-            <strong className="font-medium">Essential cookies</strong> keep you signed in and keep the Service secure.
-            The Service cannot work properly without them.
-          </li>
-          <li>
-            <strong className="font-medium">Storage on your device</strong> holds, for example, the answers to a paper
-            you have not yet finished and your recent searches. This information stays on your device, and you can
-            clear it through your browser settings.
-          </li>
-          <li>
-            <strong className="font-medium">Third-party content.</strong> Embedded YouTube videos load only when you
-            open a video solution. Once you play a video, YouTube may collect information and set cookies under the{' '}
-            <External href={GOOGLE_PRIVACY}>Google Privacy Policy</External>.
-          </li>
-          <li>
-            <strong className="font-medium">Analytics cookies.</strong> Google Analytics sets cookies (such as{' '}
-            <code>_ga</code>) to count visits and to understand, in aggregate, how the Service is used, under the{' '}
-            <External href={GOOGLE_PRIVACY}>Google Privacy Policy</External>. You can block them in your browser
-            settings, or with Google&rsquo;s <External href={GA_OPT_OUT}>opt-out browser add-on</External>.
-          </li>
-        </List>
-        <P>We do not use advertising cookies.</P>
+          <Heading>6. Disclosure of Personal Data</Heading>
+          <Clause n="6.1">
+            The Company engages third-party providers to host the Service, to store data, to enable sign-in, to deliver
+            content, to process payments and to measure usage. Each such provider acts as a Data Processor, processes
+            Personal Data solely on behalf of the Company and upon its instructions, and is bound by a contract requiring
+            confidentiality and reasonable security safeguards. The Company remains responsible under the Data Protection Law
+            for Personal Data entrusted to a Data Processor.
+          </Clause>
+          <Clause n="6.2">
+            Discussion posts and published contributions of educators, together with the name and picture attached to them,
+            are visible to every person who uses the Service. The Company may further disclose Personal Data where it is
+            required to do so by Applicable Law, regulation or lawful process, or where such disclosure is reasonably
+            necessary to protect the rights, property or safety of its Users, the public or the Company, or to prevent,
+            detect or investigate an offence; and, in the event of a transfer, merger or reorganisation of the Service or of
+            its operations, Personal Data may be transferred to the successor, subject to this Policy.
+          </Clause>
 
-        <Heading id="delete">7. Data retention</Heading>
-        <P>
-          We retain personal information for as long as your account remains active, or as long as needed to provide the
-          Service and to meet our legal obligations. If you ask us to delete your account, we will delete it together
-          with your attempts, posts and other associated information within 30 days, and any data obtained through
-          YouTube API Services within 7 days, except where we are required by law to retain it. Published contributions
-          may be removed on request in the same way.
-        </P>
+          <Heading>7. Cookies and Similar Technologies</Heading>
+          <Clause n="7.1">
+            The Service employs cookies which are essential to keep the User signed in and to keep the Service secure, and
+            without which it cannot function properly. It further employs storage upon the User&rsquo;s own device, which
+            holds such matters as the answers to a paper not yet completed and the User&rsquo;s recent searches, which remains
+            upon that device, and which the User may clear through the settings of the browser. Cookies may also be set in
+            order to count visits and to understand, in aggregate, the manner in which the Service is used, and the User may
+            block them through the settings of the browser.
+          </Clause>
+          <Clause n="7.2">
+            Where the Service displays content supplied by a third party, such as a video, that party may collect information
+            and set cookies when the User interacts with that content, in accordance with its own policy and beyond the
+            control of the Company. The Company does not employ advertising cookies.
+          </Clause>
 
-        <Heading>8. Data security</Heading>
-        <P>
-          We use reasonable technical and organisational measures to protect personal information, including encrypted
-          connections, access controls and secure storage. No method of transmission or storage is completely secure,
-          however, and we cannot guarantee absolute security.
-        </P>
+          <Heading id="delete">8. Retention and Erasure</Heading>
+          <Clause n="8.1">
+            The Company retains Personal Data only for so long as the account remains active, or so long as is necessary to
+            render the Service, to fulfil the purposes stated in this Policy and to discharge its obligations under
+            Applicable Law, whereupon it shall erase the Personal Data or render it anonymous. Where the User requests the
+            deletion of the account, the Company shall delete it, together with the attempts, posts and other associated
+            Personal Data, within thirty days of the request, save for any Personal Data which the Company is required by
+            law to retain, including records of payment which are retained for the period prescribed by tax and accounting
+            law. Published contributions shall be removed upon request in the same manner.
+          </Clause>
 
-        <Heading>9. Your rights</Heading>
-        <P>Subject to applicable law, you have the right to:</P>
-        <List>
-          <li>obtain a summary of the personal information we hold about you and how it is used;</li>
-          <li>request the correction, completion or updating of your personal information;</li>
-          <li>request the deletion of your personal information and your account;</li>
-          <li>withdraw your consent at any time, with effect for the future;</li>
-          <li>nominate another person to exercise these rights on your behalf; and</li>
-          <li>raise a grievance with us, as described in section 13.</li>
-        </List>
-        <P>
-          To exercise any of these rights, write to <Contact kind="legal" /> from the email address linked to your
-          account.
-        </P>
+          <Heading>9. Security Safeguards and Breach Notification</Heading>
+          <Clause n="9.1">
+            The Company maintains reasonable security practices and procedures appropriate to the nature of the Personal Data
+            which it holds, including the encryption of data in transit, access controls, the separation of environments and
+            secure storage. In the event of a Personal Data Breach, the Company shall give intimation to the Data Protection
+            Board of India and to each affected Data Principal in the form and within the time prescribed by the Data
+            Protection Law. The User acknowledges that no method of transmission or of storage is wholly secure, and that
+            the Company cannot warrant absolute security.
+          </Clause>
 
-        <Heading>10. Children</Heading>
-        <P>
-          The Service is intended for learners aged 18 and above. If you are under 18, you may use the Service only with
-          the consent and supervision of a parent or legal guardian. If we learn that we hold personal information of a
-          child without such consent, we will delete it.
-        </P>
+          <Heading>10. Transfer Outside India</Heading>
+          <Clause n="10.1">
+            The Data Processors engaged by the Company may process Personal Data within India and in other countries. The
+            Company transfers Personal Data outside India only to the extent that the Data Protection Law permits, and
+            requires that Personal Data be protected, wherever processed, in a manner consistent with this Policy and with
+            Applicable Law.
+          </Clause>
 
-        <Heading>11. Where your information is processed</Heading>
-        <P>
-          Our service providers may process personal information in India and in other countries. Wherever it is
-          processed, we require it to be protected in line with this Policy and applicable law.
-        </P>
+          <Heading>11. Rights and Duties of the Data Principal</Heading>
+          <Clause n="11.1">
+            Subject to the Data Protection Law, the User is entitled: (a) to obtain a summary of the Personal Data processed
+            by the Company and of the processing activities undertaken in respect of it; (b) to obtain the identities of all
+            other Data Fiduciaries and Data Processors with whom the Personal Data has been shared, together with a
+            description of the Personal Data so shared; (c) to request the correction, completion and updating of the
+            Personal Data; (d) to request its erasure, unless its retention is necessary for the purpose for which it was
+            collected or for compliance with law; (e) to withdraw consent at any time, with prospective effect; (f) to have
+            any grievance readily redressed in accordance with section 13; and (g) to nominate another individual to exercise
+            these rights on the User&rsquo;s behalf in the event of the User&rsquo;s death or incapacity.
+          </Clause>
+          <Clause n="11.2">
+            A request under this section shall be made in writing to <Contact kind="legal" /> from the electronic mail address
+            associated with the account. The Company may require such information as is reasonably necessary to verify the
+            identity of the requester, and shall respond within the time prescribed by the Data Protection Law. In
+            exercising these rights the User shall comply with Applicable Law, shall not impersonate any other person, shall
+            not suppress any material information when furnishing Personal Data, and shall not lodge any false or frivolous
+            complaint.
+          </Clause>
 
-        <Heading>12. Changes to this Policy</Heading>
-        <P>
-          We may update this Policy from time to time. The date at the top of this page shows when it was last revised,
-          and significant changes will be highlighted on the Service. Your continued use of the Service after an update
-          means you accept the revised Policy. Please read it together with our{' '}
-          <Link href="/terms" className={LINK}>
-            Terms of Use
-          </Link>
-          .
-        </P>
+          <Heading>12. Children</Heading>
+          <Clause n="12.1">
+            The Service is intended for persons who have attained the age of eighteen years. A person below that age may
+            use the Service only upon the verifiable consent of a parent or lawful guardian. The Company does not undertake
+            the tracking or behavioural monitoring of children, nor any targeted advertising directed at them, and shall
+            delete forthwith any Personal Data of a child which it discovers it holds without such consent.
+          </Clause>
 
-        <Heading id="contact">13. Contact and grievances</Heading>
-        <P>
-          Questions, requests and complaints about this Policy or your personal information, and any grievance, may be
-          sent to our Grievance Officer at <Contact kind="legal" />. We will acknowledge your message promptly and
-          respond within the time required by applicable law. For any other matter, write to <Contact />.
-        </P>
-      </article>
+          <Heading id="contact">13. Grievance Officer</Heading>
+          <Clause n="13.1">
+            Every question, request and complaint concerning this Policy or the processing of Personal Data shall be
+            addressed to the Grievance Officer of the Company at <Contact kind="legal" />, and shall be acknowledged
+            promptly and disposed of within the time prescribed by the Data Protection Law and the Information Technology
+            Act, 2000. A User who is dissatisfied with the response may approach the Data Protection Board of India to the
+            extent that the Data Protection Law makes that remedy available. Every other communication may be addressed to{' '}
+            <Contact />.
+          </Clause>
+
+          <Heading>14. Amendment</Heading>
+          <Clause n="14.1">
+            The Company may revise this Policy from time to time in order to reflect any change in the Service or in
+            Applicable Law. The date stated at the head of this page records the date of the latest revision, and any
+            material revision shall be brought to the User&rsquo;s notice upon the Service. Continued use of the Service
+            after a revision takes effect shall constitute acceptance of this Policy as revised, and the Company shall seek
+            fresh consent wherever the Data Protection Law so requires.
+          </Clause>
+        </article>
+      </LegalLayout>
     </Page>
   )
 }
 
 const LINK = 'text-accent underline-offset-2 hover:underline'
 
-function Lead({ children }: { children: ReactNode }) {
-  return <p className="text-ink-muted">{children}</p>
-}
-
 function Heading({ id, children }: { id?: string; children: ReactNode }) {
   return (
-    <h2 id={id} className="mt-8 mb-2 scroll-mt-24 text-card font-medium text-ink">
+    <h2 id={id} className="mt-10 mb-2 scroll-mt-24 text-card font-medium text-ink">
       {children}
     </h2>
   )
 }
 
-function SubHeading({ children }: { children: ReactNode }) {
-  return <h3 className="mt-5 text-ui font-medium text-ink">{children}</h3>
-}
-
-function P({ children }: { children: ReactNode }) {
-  return <p className="mt-3 text-ink">{children}</p>
-}
-
-function List({ children }: { children: ReactNode }) {
-  return <ul className="mt-3 flex list-disc flex-col gap-2 pl-5 marker:text-ink-faint">{children}</ul>
-}
-
-function External({ href, children }: { href: string; children: ReactNode }) {
+/** One numbered clause, set as a paragraph: the number hangs in the margin and the text runs across the width. */
+function Clause({ n, children }: { n: string; children: ReactNode }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={LINK}>
-      {children}
-    </a>
+    <p className="mt-3 grid grid-cols-[3rem_minmax(0,1fr)] gap-x-2 leading-relaxed text-ink">
+      <span className="text-ink-faint tabular-nums">{n}</span>
+      <span>{children}</span>
+    </p>
   )
 }
 

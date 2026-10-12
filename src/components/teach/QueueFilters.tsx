@@ -84,7 +84,7 @@ export function QueueFilters({
             {LABELS[filter]}
             {filter === 'changes' && changes > 0 ? (
               <span
-                className={`rounded-full px-1.5 text-micro tabular-nums ${on ? 'bg-white/20 text-white' : 'bg-incorrect-soft text-incorrect'}`}
+                className={`rounded-full px-1.5 text-micro tabular-nums ${on ? 'bg-surface/20 text-surface' : 'bg-incorrect-soft text-incorrect'}`}
               >
                 {changes}
               </span>

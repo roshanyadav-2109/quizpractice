@@ -93,7 +93,7 @@ export function RuleControl({
                     ? 'bg-incorrect text-on-solid'
                     : mode.value === 'watch'
                       ? 'bg-accent text-accent-ink'
-                      : 'bg-ink-faint text-white'
+                      : 'bg-ink-faint text-on-solid'
                   : 'border border-rule text-ink-muted hover:border-rule-strong hover:text-ink'
               }`}
             >

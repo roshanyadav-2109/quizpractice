@@ -58,7 +58,7 @@ export function DeskNavLink({
       {count ? (
         <span
           className={`shrink-0 rounded-full px-1.5 text-micro tabular-nums ${
-            active ? 'bg-white/20 text-white' : tone === 'alert' ? 'bg-incorrect-soft text-incorrect' : 'bg-surface-2 text-ink-muted'
+            active ? 'bg-surface/20 text-surface' : tone === 'alert' ? 'bg-incorrect-soft text-incorrect' : 'bg-surface-2 text-ink-muted'
           }`}
         >
           {count}

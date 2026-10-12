@@ -176,7 +176,7 @@ function QueueItem({ row, mine, elsewhere }: { row: QueueRow; mine: boolean; els
           // Fifty studios a page are not worth fetching ahead, and each fetch
           // would cost the proxy a role lookup; hovering still prefetches one.
           prefetch={false}
-          className="inline-flex items-center gap-1 rounded-control border border-rule bg-surface px-3 py-1.5 text-meta text-ink outline-none transition-colors group-hover:border-desk group-hover:bg-desk group-hover:text-white after:absolute after:inset-0 focus-visible:after:rounded-[inherit] focus-visible:after:ring-2 focus-visible:after:ring-desk"
+          className="inline-flex items-center gap-1 rounded-control border border-rule bg-surface px-3 py-1.5 text-meta text-ink outline-none transition-colors group-hover:border-desk group-hover:bg-desk group-hover:text-on-solid after:absolute after:inset-0 focus-visible:after:rounded-[inherit] focus-visible:after:ring-2 focus-visible:after:ring-desk"
         >
           {action}
           <span className="sr-only">

@@ -711,7 +711,7 @@ function BigStep({ n, title, children }: { n: number; title: string; children: R
       </div>
       <div className="p-4">
         <p className="flex items-center gap-2 text-ui text-ink">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-desk text-micro font-medium text-white tabular-nums">{n}</span>
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-desk text-micro font-medium text-on-solid tabular-nums">{n}</span>
           {title}
         </p>
         <p className="mt-1.5 text-meta leading-relaxed text-ink-muted">{children}</p>

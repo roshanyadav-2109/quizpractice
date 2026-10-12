@@ -76,7 +76,7 @@ export function PageStrip({
               className={`relative block overflow-hidden rounded-control border bg-white ${index === current ? 'border-ink ring-1 ring-ink' : 'border-rule hover:border-rule-strong'}`}
             >
               <PageThumb page={item} images={images} imagesVersion={imagesVersion} />
-              <span className="absolute right-1 bottom-1 rounded-sm bg-white/90 px-1 text-micro text-ink-muted tabular-nums">
+              <span className="absolute right-1 bottom-1 rounded-sm bg-white/90 px-1 text-micro text-stone-600 tabular-nums">
                 {index + 1}
               </span>
             </button>

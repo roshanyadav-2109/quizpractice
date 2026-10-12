@@ -125,7 +125,7 @@ function WeekChart() {
   const within = (week: number, range?: [number, number]) => !!range && week >= range[0] && week <= range[1]
   return (
     <div className="absolute inset-0 flex items-center justify-center px-6">
-      <div className="w-full max-w-[20rem] rounded-[10px] border border-rule bg-white p-4 shadow-sm lg:max-w-[30rem] lg:p-5">
+      <div className="w-full max-w-[20rem] rounded-[10px] border border-rule bg-surface p-4 shadow-sm lg:max-w-[30rem] lg:p-5">
         <div className="mb-2 flex justify-between pl-[4.5rem] text-[0.6875rem] text-ink-faint tabular-nums">
           <span>Week 1</span>
           <span>12</span>

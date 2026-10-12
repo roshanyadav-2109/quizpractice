@@ -13,7 +13,7 @@ export function Chapter({ id, n, title, intro, children }: { id: string; n: numb
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="mt-10 scroll-mt-6 first:mt-8">
       <div className="flex items-start gap-3 border-b border-rule pb-3">
-        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-desk text-ui font-medium text-white tabular-nums">
+        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-desk text-ui font-medium text-on-solid tabular-nums">
           {n}
         </span>
         <div>
