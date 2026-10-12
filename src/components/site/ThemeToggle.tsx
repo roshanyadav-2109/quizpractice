@@ -16,9 +16,33 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener)
 }
 
-function choose(theme: 'light' | 'dark') {
+function apply(theme: 'light' | 'dark') {
   if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark')
   else document.documentElement.removeAttribute('data-theme')
+}
+
+/**
+ * Changes the theme with the new one growing out of the switch as a circle until it covers the page (the browser's
+ * view transition). Browsers without it, and devices set to reduce motion, change at once.
+ */
+function choose(theme: 'light' | 'dark', from: HTMLElement) {
+  if (typeof document.startViewTransition !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    apply(theme)
+  } else {
+    const box = from.getBoundingClientRect()
+    const x = box.left + box.width / 2
+    const y = box.top + box.height / 2
+    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
+    const transition = document.startViewTransition(() => apply(theme))
+    transition.ready
+      .then(() =>
+        document.documentElement.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+          { duration: 700, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', pseudoElement: '::view-transition-new(root)' },
+        ),
+      )
+      .catch(() => {})
+  }
   try {
     if (theme === 'dark') localStorage.setItem(KEY, 'dark')
     else localStorage.removeItem(KEY)
@@ -46,7 +70,7 @@ export function ThemeToggle() {
       type="button"
       role="switch"
       aria-checked={dark}
-      onClick={() => choose(dark ? 'light' : 'dark')}
+      onClick={(event) => choose(dark ? 'light' : 'dark', event.currentTarget)}
       aria-label="Dark mode"
       title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
       className="relative block h-9 w-[4.5rem] shrink-0 overflow-hidden rounded-full bg-[#cfe5fa] ring-1 ring-black/15 transition-colors duration-300 [:root[data-theme=dark]_&]:bg-[#0e1526] [:root[data-theme=dark]_&]:ring-white/15"

@@ -1050,3 +1050,13 @@ mark {
 :root[data-theme='dark'] img[src$='quizspace-mark.webp'] {
   filter: invert(1) hue-rotate(180deg);
 }
+
+/*
+  Changing theme: the new theme grows out of the switch as a circle over the old one (ThemeToggle runs the animation).
+  The browser's own cross-fade of the two pictures of the page is switched off, so only the circle shows.
+*/
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
