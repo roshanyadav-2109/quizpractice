@@ -1,9 +1,10 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { useViewer } from '@/components/site/Viewer'
 import { buttonClass } from '@/components/ui/primitives'
-import { ArrowCounterClockwise, ArrowRight } from '@/components/ui/icons'
+import { ArrowRight } from '@/components/ui/icons'
 
 const BATCH = 10
 
@@ -21,13 +22,11 @@ export function MistakesCta() {
       href="/mistakes/practice"
       className="group mx-auto mt-5 flex max-w-2xl items-center gap-4 rounded-card border border-rule bg-surface px-4 py-3 text-left transition-colors hover:border-rule-strong"
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-review-soft text-review">
-        <ArrowCounterClockwise size={20} weight="duotone" aria-hidden="true" />
-      </span>
+      <Image src="/art/mistakes-lightbulb.png" alt="" aria-hidden="true" width={40} height={40} unoptimized className="h-10 w-10 shrink-0" />
       <span className="min-w-0 flex-1">
         <span className="block text-ui text-ink">Start working on your mistakes</span>
         <span className="block text-meta font-light text-ink-faint tabular-nums">
-          {due} {due === 1 ? 'question' : 'questions'} to get right · {Math.min(BATCH, due)} at a time
+          {due} {due === 1 ? 'question' : 'questions'} to get right, {Math.min(BATCH, due)} at a time
         </span>
       </span>
       <span className={buttonClass('primary', 'sm', 'shrink-0')}>
