@@ -38,15 +38,19 @@ interface ExpQuestion {
   id: string; title: string; body_md: string; solution_md: string | null; difficulty: string | null
   kind: 'coding' | 'sql'; tests: ExpTest[] | null; setup_sql: string | null; input_labels: string[] | null
   starter_code: string | null; harness: string | null; db: string | null
+  /** The text is already written as markdown (not copied off the exam portal), so it is not tidied. */
+  prepared?: boolean
 }
 const src: {
-  sets: { id: string; subject: string; title: string; duration_seconds: number | null }[]
+  /** `exam` files a set under another exam than its subject's usual one (Python OPPE 2 papers). */
+  sets: { id: string; subject: string; title: string; duration_seconds: number | null; exam?: 'oppe-1' | 'oppe-2' }[]
   links: { set_id: string; question_id: string; section: string | null; marks: number | null }[]
   sections: { set_id: string; name: string; best_of: number | null; note: string | null }[]
   questions: ExpQuestion[]
 } = JSON.parse(readFileSync(file, 'utf8'))
 
 const EXAM = { python: { slug: 'oppe-1', name: 'OPPE 1' }, dbms: { slug: 'oppe-2', name: 'OPPE 2' } } as const
+const EXAMS = { 'oppe-1': EXAM.python, 'oppe-2': EXAM.dbms } as const
 const DB_LABEL: Record<string, string> = { flis: 'FLIS', lis: 'LIS', university: 'University', bookca: 'Book Catalogue', eshop: 'E-Shop' }
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
@@ -109,10 +113,11 @@ interface Paper {
 const byId = new Map(src.questions.map((q) => [q.id, q]))
 const papers: Paper[] = src.sets.map((set) => {
   const subject = set.subject as 'python' | 'dbms'
-  const exam = EXAM[subject]
+  const exam = set.exam ? EXAMS[set.exam] : EXAM[subject]
   const text = label(set.title)
   return {
-    key: `${subject}-${slugify(text)}`,
+    // A paper filed under another exam than the subject's usual one has the exam in its key.
+    key: set.exam && set.exam !== EXAM[subject].slug ? `${subject}-${set.exam}-${slugify(text)}` : `${subject}-${slugify(text)}`,
     subject,
     exam,
     title: `${exam.name}, ${text}`,
@@ -127,7 +132,7 @@ const papers: Paper[] = src.sets.map((set) => {
         const setup = q.setup_sql ? cleanSetup(q.setup_sql) : null
         return {
           title: q.title,
-          body: tidyBody(cleanBody(q.body_md)),
+          body: q.prepared ? q.body_md : tidyBody(cleanBody(q.body_md)),
           solution: q.solution_md,
           difficulty: q.difficulty,
           marks: link.marks ?? 0,
