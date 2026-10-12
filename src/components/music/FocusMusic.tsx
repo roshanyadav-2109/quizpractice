@@ -6,6 +6,7 @@ import { MusicNotes, Pause, Play, SkipBack, SkipForward, Stop, X } from '@/compo
 import { buttonClass } from '@/components/ui/primitives'
 import { SHOW_PLAYER } from '@/lib/music/config'
 import { STATIONS } from '@/lib/music/stations'
+import { bandEdges, bandLevels, barHeight, nextPeak } from '@/lib/music/spectrum'
 import type { Hit } from '@/lib/music/search'
 import { parseMusicLink, type MusicSource } from '@/lib/music/youtube'
 
@@ -176,6 +177,9 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
   const [choice, setChoice] = useState<string | null>(null)
   const [state, setState] = useState<'idle' | 'loading' | 'playing' | 'paused' | 'tap' | 'blocked' | 'failed'>('idle')
   const [now, setNow] = useState<NowPlaying | null>(null)
+  // The sound of the page, measured while the browser shares this tab's audio with it (see startSync).
+  const [analyser, setAnalyser] = useState<AnalyserNode | null>(null)
+  const sync = useRef<{ ctx: AudioContext; stream: MediaStream } | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [isList, setIsList] = useState(false)
   const queue = useRef<string[]>([])
@@ -256,9 +260,12 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
     }
   }, [hinting])
 
-  // Leaving the screen ends the music.
+  // Leaving the screen ends the music, and the sharing of the tab's sound.
   useEffect(
     () => () => {
+      sync.current?.stream.getTracks().forEach((track) => track.stop())
+      void sync.current?.ctx.close().catch(() => undefined)
+      sync.current = null
       window.clearTimeout(startTimer.current)
       try {
         player.current?.destroy()
@@ -269,6 +276,17 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
     },
     [],
   )
+
+  // Stopping the music ends the sharing too, so the browser's "sharing this tab" notice goes away.
+  useEffect(() => {
+    if (state === 'idle' && sync.current) {
+      const current = sync.current
+      sync.current = null
+      setAnalyser(null)
+      current.stream.getTracks().forEach((track) => track.stop())
+      void current.ctx.close().catch(() => undefined)
+    }
+  }, [state])
 
   useEffect(() => {
     if (!open) return
@@ -309,6 +327,54 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
     const merged = { ...prefs, ...next }
     setPrefs(merged)
     writePrefs(merged)
+  }
+
+  function stopSync() {
+    const current = sync.current
+    sync.current = null
+    setAnalyser(null)
+    if (!current) return
+    current.stream.getTracks().forEach((track) => track.stop())
+    void current.ctx.close().catch(() => undefined)
+  }
+
+  /**
+   * YouTube's player gives the page no audio data, so the only way to see the sound is the browser's own tab sharing: it asks
+   * the person to share this tab with its audio, and the page then measures that sound (never records it or sends it anywhere,
+   * and does not play it again). Chrome and Edge on a computer can do it. The video part of the share is stopped at once.
+   */
+  async function startSync() {
+    if (sync.current) return
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      setProblem('This browser cannot share a tab\'s sound, so the wave keeps its own beat. Chrome and Edge on a computer can.')
+      return
+    }
+    // Made now, while the press that asked for it is still fresh, so the browser lets it run.
+    const ctx = new AudioContext()
+    try {
+      const options = { video: true, audio: true, preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'include' } as DisplayMediaStreamOptions
+      const stream = await navigator.mediaDevices.getDisplayMedia(options)
+      stream.getVideoTracks().forEach((track) => track.stop())
+      const audio = stream.getAudioTracks()
+      if (audio.length === 0) {
+        stream.getTracks().forEach((track) => track.stop())
+        void ctx.close().catch(() => undefined)
+        setProblem('No sound was shared. In the window that opens, pick this tab and keep the tab audio ticked.')
+        return
+      }
+      const node = ctx.createAnalyser()
+      node.fftSize = 2048
+      node.smoothingTimeConstant = 0.72
+      // Only measured: it is not connected to the speakers, the page already plays it.
+      ctx.createMediaStreamSource(new MediaStream(audio)).connect(node)
+      audio[0].addEventListener('ended', stopSync)
+      sync.current = { ctx, stream }
+      setAnalyser(node)
+      setProblem(null)
+    } catch {
+      void ctx.close().catch(() => undefined)
+      setProblem('Sharing was not allowed, so the wave keeps its own beat.')
+    }
   }
 
   function stop() {
@@ -551,6 +617,8 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
               onToggle={() => (state === 'playing' ? player.current?.pauseVideo() : player.current?.playVideo())}
               onNext={nextSong}
               onOpen={() => setOpen(true)}
+              analyser={analyser}
+              onSync={() => (analyser ? stopSync() : void startSync())}
             />,
             slot,
           )
@@ -708,6 +776,21 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
           </div>
         }
 
+        {state === 'playing' || state === 'paused' ? (
+          <div className="mt-3">
+            <button
+              type="button"
+              onClick={() => (analyser ? stopSync() : void startSync())}
+              className="text-micro text-ink underline underline-offset-2"
+            >
+              {analyser ? 'The wave follows the sound. Stop sharing' : 'Make the wave follow the sound'}
+            </button>
+            <p className="mt-0.5 text-micro text-ink-faint">
+              Your browser asks to share this tab&apos;s audio. It is only measured here, never recorded or sent.
+            </p>
+          </div>
+        ) : null}
+
         <div className="mt-3">
           <label htmlFor={`${panelId}-volume`} className="flex items-center justify-between text-micro text-ink-faint">
             <span>Volume</span>
@@ -858,11 +941,43 @@ function tempoOf(seed: string): number {
   return 78 + (hash % 51) // beats per minute, 78 to 128
 }
 
-function Wave({ playing, seed, wide = false }: { playing: boolean; seed: string; wide?: boolean }) {
+function Wave({ playing, seed, wide = false, analyser = null }: { playing: boolean; seed: string; wide?: boolean; analyser?: AnalyserNode | null }) {
   const bars = wide ? BARS_WIDE : BARS
   const beat = 60 / tempoOf(seed || 'quiz')
+  const els = useRef<(HTMLSpanElement | null)[]>([])
+  const live = analyser !== null
+
+  // With the sound shared, each bar is one band of the song's real spectrum, low sounds on the left and high on the right,
+  // scaled against the loudest recent moment so a quiet part is low and a loud one is high.
+  useEffect(() => {
+    const nodes = els.current
+    if (!analyser) {
+      nodes.forEach((node) => {
+        if (node) node.style.transform = ''
+      })
+      return
+    }
+    if (!playing) return
+    const data = new Uint8Array(analyser.frequencyBinCount)
+    const edges = bandEdges(analyser.context.sampleRate, analyser.fftSize, bars)
+    let peak = 60
+    let frame = 0
+    const tick = () => {
+      analyser.getByteFrequencyData(data)
+      const levels = bandLevels(data, edges)
+      peak = nextPeak(peak, Math.max(...levels))
+      levels.forEach((level, i) => {
+        const node = nodes[i]
+        if (node) node.style.transform = `scaleY(${barHeight(level, peak)})`
+      })
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [analyser, playing, bars])
+
   return (
-    <span aria-hidden="true" className="flex h-7 w-full items-center justify-between px-0.5">
+    <span aria-hidden="true" className={`flex h-7 w-full items-center justify-between px-0.5 ${live ? 'qs-wave-live' : ''}`}>
       {Array.from({ length: bars }, (_, i) => {
         const far = Math.abs(i - (bars - 1) / 2) / ((bars - 1) / 2) // 0 in the middle, 1 at the ends
         const role = far < 0.34 ? 'kick' : far < 0.7 ? 'snare' : 'hat'
@@ -870,12 +985,15 @@ function Wave({ playing, seed, wide = false }: { playing: boolean; seed: string;
         return (
           <span
             key={i}
+            ref={(node) => {
+              els.current[i] = node
+            }}
             className="qs-wave-bar h-full w-[3px] rounded-full bg-ink"
             style={{
               animationDuration: `${role === 'hat' ? beat / 2 : beat}s`,
               animationDelay: `${role === 'snare' ? -beat / 2 : 0}s`,
               animationPlayState: playing ? 'running' : 'paused',
-              opacity: playing ? 0.55 + 0.45 * swell : 0.28,
+              opacity: playing ? (live ? 0.9 : 0.55 + 0.45 * swell) : 0.28,
               ['--peak' as string]: (role === 'hat' ? 0.5 : 0.6) + 0.4 * swell,
             }}
           />
@@ -901,6 +1019,8 @@ function MiniPlayer({
   onNext,
   onOpen,
   layout,
+  analyser,
+  onSync,
 }: {
   now: NowPlaying | null
   state: 'idle' | 'loading' | 'playing' | 'paused' | 'tap' | 'blocked' | 'failed'
@@ -910,10 +1030,24 @@ function MiniPlayer({
   onNext: () => void
   onOpen: () => void
   layout: 'strip' | 'row'
+  analyser: AnalyserNode | null
+  onSync: () => void
 }) {
   const playing = state === 'playing'
   const cover = now?.videoId ? `https://i.ytimg.com/vi/${now.videoId}/mqdefault.jpg` : null
   const row = layout === 'row'
+  // Tapping the wave asks the browser to share this tab's sound so the wave can follow it (or stops that).
+  const wave = (
+    <button
+      type="button"
+      onClick={onSync}
+      title={analyser ? 'The wave follows the sound. Tap to stop sharing.' : 'Make the wave follow the sound (the browser asks to share this tab\'s audio)'}
+      aria-label={analyser ? 'Stop making the wave follow the sound' : 'Make the wave follow the sound'}
+      className="block w-full"
+    >
+      <Wave playing={playing} seed={now?.videoId ?? ''} wide={row} analyser={analyser} />
+    </button>
+  )
 
   const frame = (
     <button
@@ -976,7 +1110,7 @@ function MiniPlayer({
         {frame}
         <div className="flex h-[3.25rem] min-w-0 flex-1 flex-col justify-between">
           <div className="flex min-h-0 flex-1 items-center">
-            <Wave playing={playing} seed={now?.videoId ?? ''} wide />
+            {wave}
           </div>
           {buttons}
         </div>
@@ -987,7 +1121,7 @@ function MiniPlayer({
     <div role="group" aria-label="Now playing" className="qs-music w-[7.5rem]">
       {frame}
       <div className="mt-3 w-full max-w-[7.5rem]">
-        <Wave playing={playing} seed={now?.videoId ?? ''} />
+        {wave}
       </div>
       {buttons}
     </div>

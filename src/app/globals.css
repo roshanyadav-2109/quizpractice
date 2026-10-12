@@ -908,6 +908,14 @@ mark {
     transform: scaleY(calc(var(--peak, 1) * 0.28 + 0.12));
   }
 }
+/* When the wave follows the real sound, the bars are moved by the page, not by the beat above. */
+.qs-wave-live .qs-wave-bar {
+  animation: none;
+  transform: scaleY(0.14);
+  transition:
+    transform 70ms linear,
+    opacity 0.5s ease;
+}
 .qs-wave-bar {
   transform-origin: center;
   animation: qs-wave 0.5s cubic-bezier(0.25, 0.7, 0.35, 1) infinite;
