@@ -218,12 +218,12 @@ export function ExamRunner(props: ExamRunnerProps) {
   const scroller = useRef<HTMLDivElement>(null)
   const questionPane = useRef<HTMLDivElement>(null)
   const questionColumn = useRef<HTMLDivElement>(null)
-  // The question column is at most 56rem wide and centred; when the pane leaves at least 14rem on each side of it, the
+  // The question column is at most 56rem wide and centred; when the pane leaves at least 130px on each side of it (room for the 120px card), the
   // study music's card has a place there.
   useEffect(() => {
     const pane = questionPane.current
     if (!pane || typeof ResizeObserver === 'undefined') return
-    const measure = () => setStripRoom((pane.clientWidth - 896) / 2 >= 224)
+    const measure = () => setStripRoom((pane.clientWidth - 896) / 2 >= 130)
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(pane)
