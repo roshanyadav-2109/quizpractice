@@ -32,9 +32,13 @@ function choose(theme: 'light' | 'dark') {
  * Light or dark, one tap. Light is the default; the choice is kept on this device. A switch with one picture on it at
  * a time: the sun behind a cloud by day, the moon over a cloud by night. The picture slides to the other end and
  * changes as the switch turns.
+ *
+ * What it looks like is decided by the theme on <html>, in CSS, which the script in the layout sets before the first
+ * paint. So after a refresh it is drawn in the right position straight away, and only a tap makes it move.
  */
 export function ThemeToggle() {
-  // The server cannot know the device's choice, so it draws the light state, and the browser swaps in the real one after hydration.
+  // Only the label for assistive technology comes from React state: the server draws the light state and the browser
+  // swaps in the real one after hydration, which changes no pixel.
   const theme = useSyncExternalStore(subscribe, read, () => 'light' as const)
   const dark = theme === 'dark'
   return (
@@ -45,11 +49,11 @@ export function ThemeToggle() {
       onClick={() => choose(dark ? 'light' : 'dark')}
       aria-label="Dark mode"
       title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-      className={`relative block h-9 w-[4.5rem] shrink-0 overflow-hidden rounded-full ring-1 ring-black/15 transition-colors duration-300 ${dark ? 'bg-[#0e1526] ring-white/15' : 'bg-[#cfe5fa]'}`}
+      className="relative block h-9 w-[4.5rem] shrink-0 overflow-hidden rounded-full bg-[#cfe5fa] ring-1 ring-black/15 transition-colors duration-300 [:root[data-theme=dark]_&]:bg-[#0e1526] [:root[data-theme=dark]_&]:ring-white/15"
     >
       <span
         aria-hidden="true"
-        className={`absolute top-[5px] left-[6px] block h-[26px] w-[26px] transition-transform duration-300 ease-out ${dark ? 'translate-x-[34px]' : 'translate-x-0'}`}
+        className="absolute top-[5px] left-[6px] block h-[26px] w-[26px] translate-x-0 transition-transform duration-300 ease-out [:root[data-theme=dark]_&]:translate-x-[34px]"
       >
         <Image
           src="/art/theme-day.webp"
@@ -57,7 +61,8 @@ export function ThemeToggle() {
           width={173}
           height={160}
           unoptimized
-          className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-300 ${dark ? 'opacity-0' : 'opacity-100'}`}
+          loading="eager"
+          className="absolute inset-0 h-full w-full object-contain opacity-100 transition-opacity duration-300 [:root[data-theme=dark]_&]:opacity-0"
         />
         <Image
           src="/art/theme-night.webp"
@@ -65,7 +70,8 @@ export function ThemeToggle() {
           width={180}
           height={160}
           unoptimized
-          className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-300 ${dark ? 'opacity-100' : 'opacity-0'}`}
+          loading="eager"
+          className="absolute inset-0 h-full w-full object-contain opacity-0 transition-opacity duration-300 [:root[data-theme=dark]_&]:opacity-100"
         />
       </span>
     </button>
