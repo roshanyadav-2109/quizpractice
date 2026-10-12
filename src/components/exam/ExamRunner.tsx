@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  cloneElement,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -192,6 +193,12 @@ export function ExamRunner(props: ExamRunnerProps) {
     Math.max(0, questions.findIndex((q) => q.number === startAt)),
   )
   const [drawerOpen, setDrawerOpen] = useState(false)
+  // Where the small now-playing card of the study music shows while its panel is closed: in the free strip beside the
+  // question, or on an OPPE paper in the left section, under the question list. Nowhere else, so it takes no room.
+  const [sideSlot, setSideSlot] = useState<HTMLElement | null>(null)
+  // The free strip to the right of the question column, when the screen is wide enough to leave one.
+  const [stripSlot, setStripSlot] = useState<HTMLElement | null>(null)
+  const [stripRoom, setStripRoom] = useState(false)
   const [discussionOpen, setDiscussionOpen] = useState(false)
   const [discussionCounts, setDiscussionCounts] = useState<Record<string, number>>({})
   // Learning mode keeps the key back until asked: the questions checked so far.
@@ -211,6 +218,17 @@ export function ExamRunner(props: ExamRunnerProps) {
   const scroller = useRef<HTMLDivElement>(null)
   const questionPane = useRef<HTMLDivElement>(null)
   const questionColumn = useRef<HTMLDivElement>(null)
+  // The question column is at most 56rem wide and centred; when the pane leaves at least 14rem on each side of it, the
+  // study music's card has a place there.
+  useEffect(() => {
+    const pane = questionPane.current
+    if (!pane || typeof ResizeObserver === 'undefined') return
+    const measure = () => setStripRoom((pane.clientWidth - 896) / 2 >= 224)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(pane)
+    return () => observer.disconnect()
+  }, [])
   const submitDialog = useRef<HTMLDialogElement>(null)
   const instructionsDialog = useRef<HTMLDialogElement>(null)
 
@@ -530,6 +548,7 @@ export function ExamRunner(props: ExamRunnerProps) {
       verdictFor={verdictFor}
       activeId={question.id}
       onJump={jumpTo}
+      musicRef={setSideSlot}
       discussion={
         showAnswers
           ? {
@@ -681,7 +700,11 @@ export function ExamRunner(props: ExamRunnerProps) {
           {review || attempt ? null : <ModeSwitch setId={setId} mode={mode} isSignedIn={isSignedIn} className="hidden md:flex" />}
 
           {/* Optional study music: closed and silent until the student opens it. */}
-          <FocusMusic hint={learning} />
+          <FocusMusic
+            hint={learning}
+            slot={oppeList ? sideSlot : stripRoom ? stripSlot : null}
+            slotLayout={oppeList ? 'row' : 'strip'}
+          />
 
           {learning ? (
             <span className={`rounded-control bg-surface-2 px-3 py-2 text-meta text-ink-muted ${attempt ? '' : 'md:hidden'}`}>
@@ -722,6 +745,12 @@ export function ExamRunner(props: ExamRunnerProps) {
         <main className="flex min-w-0 flex-1 flex-col">
           {/* The question scrolls; the video dock sits over its bottom-left corner. */}
           <div ref={questionPane} className="relative min-h-0 flex-1">
+          {/* The study music's small card, in the white strip beside the question (the column keeps its place). */}
+          {oppeList || !stripRoom ? null : (
+            <div className="pointer-events-none absolute top-6 right-5 z-10 flex justify-end" style={{ width: 'calc((100% - 56rem) / 2 - 0.75rem)' }}>
+              <div ref={setStripSlot} className="pointer-events-auto empty:hidden" />
+            </div>
+          )}
           {codeSpec ? (
             <div ref={scroller} className="h-full overflow-y-auto lg:overflow-hidden">
               <CodeQuestion
@@ -992,7 +1021,7 @@ export function ExamRunner(props: ExamRunnerProps) {
                 <X size={20} />
               </button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto">{palettePane}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto">{cloneElement(palettePane, { musicRef: undefined })}</div>
           </div>
         </div>
       ) : null}
@@ -1185,6 +1214,7 @@ function PalettePane({
   discussion,
   footer,
   list,
+  musicRef,
 }: {
   questions: { id: string; number: number }[]
   stateFor: (id: string) => PaletteState
@@ -1194,6 +1224,8 @@ function PalettePane({
   /** The Discussion tab, when answers are showing. */
   discussion?: { count: number | undefined; open: boolean; onToggle: () => void }
   footer: React.ReactNode
+  /** The place the study music's small card is drawn in (the left section of an OPPE paper); nothing shows while it is empty. */
+  musicRef?: (element: HTMLDivElement | null) => void
   /** OPPE papers: the questions by section, with their titles, as the OPPE screen lists them. */
   list?: { name: string | null; note?: string | null; items: { id: string; number: number; title: string }[] }[]
 }) {
@@ -1223,6 +1255,8 @@ function PalettePane({
           />
         )}
       </div>
+
+      {musicRef ? <div ref={musicRef} className="shrink-0 px-3 pb-3 empty:hidden" /> : null}
 
       {/* Pinned under the palette, so neither has to be scrolled to: the
           legend, folded to its two main counts and opening upward, and the

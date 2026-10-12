@@ -891,6 +891,45 @@ mark {
   }
 }
 
+/* The small now-playing card: the wave moves while a song plays, and a new cover fades in. */
+/* One beat: a quick rise, then the fall away, the way a drum hit moves a level meter. */
+@keyframes qs-wave {
+  0%,
+  100% {
+    transform: scaleY(var(--floor, 0.16));
+  }
+  9% {
+    transform: scaleY(var(--peak, 1));
+  }
+  38% {
+    transform: scaleY(calc(var(--peak, 1) * 0.5 + 0.1));
+  }
+  64% {
+    transform: scaleY(calc(var(--peak, 1) * 0.28 + 0.12));
+  }
+}
+.qs-wave-bar {
+  transform-origin: center;
+  animation: qs-wave 0.5s cubic-bezier(0.25, 0.7, 0.35, 1) infinite;
+  transition: opacity 0.5s ease;
+  will-change: transform;
+}
+@keyframes qs-cover-in {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+.qs-cover-in {
+  animation: qs-cover-in 0.4s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .qs-wave-bar,
+  .qs-cover-in {
+    animation: none;
+  }
+}
+
 /* Everything in the study-music panel, form fields and buttons included, is set in the site font. */
 .qs-music,
 .qs-music * {

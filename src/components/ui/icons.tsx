@@ -88,6 +88,7 @@ export {
   // Aliased, because a bare `Record` would shadow TypeScript's Record<K, V>.
   Record as RecordIcon,
   Stop,
+  SkipBack,
   SkipForward,
   VideoCameraSlash,
   UploadSimple,

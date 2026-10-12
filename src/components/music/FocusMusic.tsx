@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
-import { MusicNotes, Pause, Play, SkipForward, Stop, X } from '@/components/ui/icons'
+import { createPortal } from 'react-dom'
+import { MusicNotes, Pause, Play, SkipBack, SkipForward, Stop, X } from '@/components/ui/icons'
 import { buttonClass } from '@/components/ui/primitives'
 import { SHOW_PLAYER } from '@/lib/music/config'
 import { STATIONS } from '@/lib/music/stations'
@@ -157,7 +158,11 @@ function clockText(seconds: number): string {
 const HINT_KEY = 'qs-music-hint'
 
 /** `hint`: show the one-time note under the button (the practice screen, not a timed exam). */
-export function FocusMusic({ hint = false }: { hint?: boolean }) {
+/**
+ * `slot`: where the small now-playing card goes while the panel is closed (an element of the screen): the free strip beside
+ * the question, or the left section of an OPPE paper; `slotLayout` is how it is set out there.
+ */
+export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: { hint?: boolean; slot?: HTMLElement | null; slotLayout?: 'strip' | 'row' }) {
   const panelId = useId()
   const host = useRef<HTMLDivElement>(null)
   const player = useRef<YTPlayer | null>(null)
@@ -174,6 +179,9 @@ export function FocusMusic({ hint = false }: { hint?: boolean }) {
   const [problem, setProblem] = useState<string | null>(null)
   const [isList, setIsList] = useState(false)
   const queue = useRef<string[]>([])
+  // The songs already played from the queue (for Previous), and the one playing now.
+  const past = useRef<string[]>([])
+  const nowId = useRef<string | null>(null)
   const [queueLeft, setQueueLeft] = useState(0)
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<Hit[]>([])
@@ -319,6 +327,8 @@ export function FocusMusic({ hint = false }: { hint?: boolean }) {
     setScrub(null)
     setIsList(false)
     queue.current = []
+    past.current = []
+    nowId.current = null
     setQueueLeft(0)
   }
 
@@ -326,7 +336,10 @@ export function FocusMusic({ hint = false }: { hint?: boolean }) {
     stop()
     queue.current = following
     setQueueLeft(following.length)
-    if (first) setNow({ title: first.title, author: first.channel, videoId: first.id })
+    if (first) {
+      setNow({ title: first.title, author: first.channel, videoId: first.id })
+      nowId.current = first.id
+    }
     setProblem(null)
     setChoice(id)
     setState('loading')
@@ -368,6 +381,7 @@ export function FocusMusic({ hint = false }: { hint?: boolean }) {
         },
         onStateChange: (event) => {
           const data = event.target.getVideoData()
+          if (data?.video_id) nowId.current = data.video_id
           if (data?.video_id)
             setNow({
               title: data.title ?? '',
@@ -383,7 +397,10 @@ export function FocusMusic({ hint = false }: { hint?: boolean }) {
             // The song finished: the next one from the results it was picked from.
             const next = queue.current.shift()
             setQueueLeft(queue.current.length)
-            if (next) event.target.loadVideoById(next)
+            if (next) {
+              if (nowId.current) past.current.push(nowId.current)
+              event.target.loadVideoById(next)
+            }
           }
         },
         onError: (event) => {
@@ -429,7 +446,32 @@ export function FocusMusic({ hint = false }: { hint?: boolean }) {
     }
     const next = queue.current.shift()
     setQueueLeft(queue.current.length)
-    if (next) player.current?.loadVideoById(next)
+    if (next) {
+      if (nowId.current) past.current.push(nowId.current)
+      player.current?.loadVideoById(next)
+    }
+  }
+
+  /** Like the phone's Previous: from the first seconds of a song it goes back one; later in the song it starts it over. */
+  function prevSong() {
+    const current = player.current
+    if (!current) return
+    const restart = clock.at > 3 || (!isList && past.current.length === 0)
+    if (restart) {
+      current.seekTo(0, true)
+      setClock((c) => ({ ...c, at: 0 }))
+      return
+    }
+    if (isList) {
+      current.previousVideo()
+      return
+    }
+    const back = past.current.pop()
+    if (!back) return
+    // The song being left goes back to the front of the queue, so Next returns to it.
+    if (nowId.current) queue.current.unshift(nowId.current)
+    setQueueLeft(queue.current.length)
+    current.loadVideoById(back)
   }
 
   function playLink() {
@@ -448,6 +490,7 @@ export function FocusMusic({ hint = false }: { hint?: boolean }) {
   }
 
   const live = state === 'playing' || state === 'paused' || state === 'loading' || state === 'tap'
+  const canNext = isList || queueLeft > 0
 
   return (
     <>
@@ -495,6 +538,23 @@ export function FocusMusic({ hint = false }: { hint?: boolean }) {
             : 'pointer-events-none fixed top-0 left-[-10000px] h-[200px] w-[200px]'
         }
       />
+
+      {/* With the panel closed, the song stays in view beside Instructions in the question header. */}
+      {slot && !open && live
+        ? createPortal(
+            <MiniPlayer
+              layout={slotLayout}
+              now={now}
+              state={state}
+              canNext={canNext}
+              onPrev={prevSong}
+              onToggle={() => (state === 'playing' ? player.current?.pauseVideo() : player.current?.playVideo())}
+              onNext={nextSong}
+              onOpen={() => setOpen(true)}
+            />,
+            slot,
+          )
+        : null}
 
       {open ? (
         <button
@@ -599,6 +659,17 @@ export function FocusMusic({ hint = false }: { hint?: boolean }) {
             ) : null}
 
             <div className="mt-3 flex items-center justify-center gap-3">
+              {state === 'playing' || state === 'paused' ? (
+                <button
+                  type="button"
+                  onClick={prevSong}
+                  aria-label="Previous song"
+                  title="Previous song"
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-surface/80 hover:bg-surface/10 hover:text-surface"
+                >
+                  <SkipBack size={20} weight="fill" aria-hidden="true" />
+                </button>
+              ) : null}
               {state === 'playing' || state === 'paused' || state === 'tap' ? (
                 <button
                   type="button"
@@ -613,7 +684,7 @@ export function FocusMusic({ hint = false }: { hint?: boolean }) {
                   )}
                 </button>
               ) : null}
-              {(isList || queueLeft > 0) && (state === 'playing' || state === 'paused') ? (
+              {canNext && (state === 'playing' || state === 'paused') ? (
                 <button
                   type="button"
                   onClick={nextSong}
@@ -770,5 +841,155 @@ export function FocusMusic({ hint = false }: { hint?: boolean }) {
         ) : null}
       </aside>
     </>
+  )
+}
+
+/**
+ * The wave: a few soft rounded bars that jump on the beat. YouTube's player gives no audio data, so this is not the sound's own
+ * analysis: each song gets a steady tempo of its own (from its id), the middle bars kick on the beat, the ones around them
+ * answer on the off-beat, and the outer ones run at double time. A paused song freezes the bars and fades them.
+ */
+const BARS = 11
+const BARS_WIDE = 21
+
+function tempoOf(seed: string): number {
+  let hash = 0
+  for (let i = 0; i < seed.length; i += 1) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0
+  return 78 + (hash % 51) // beats per minute, 78 to 128
+}
+
+function Wave({ playing, seed, wide = false }: { playing: boolean; seed: string; wide?: boolean }) {
+  const bars = wide ? BARS_WIDE : BARS
+  const beat = 60 / tempoOf(seed || 'quiz')
+  return (
+    <span aria-hidden="true" className="flex h-7 w-full items-center justify-between px-0.5">
+      {Array.from({ length: bars }, (_, i) => {
+        const far = Math.abs(i - (bars - 1) / 2) / ((bars - 1) / 2) // 0 in the middle, 1 at the ends
+        const role = far < 0.34 ? 'kick' : far < 0.7 ? 'snare' : 'hat'
+        const swell = Math.cos(far * (Math.PI / 2)) // the middle is tallest
+        return (
+          <span
+            key={i}
+            className="qs-wave-bar h-full w-[3px] rounded-full bg-ink"
+            style={{
+              animationDuration: `${role === 'hat' ? beat / 2 : beat}s`,
+              animationDelay: `${role === 'snare' ? -beat / 2 : 0}s`,
+              animationPlayState: playing ? 'running' : 'paused',
+              opacity: playing ? 0.55 + 0.45 * swell : 0.28,
+              ['--peak' as string]: (role === 'hat' ? 0.5 : 0.6) + 0.4 * swell,
+            }}
+          />
+        )
+      })}
+    </span>
+  )
+}
+
+/**
+ * The song's cover in a square frame (it changes with every song), the wave, and Previous, Pause and Next. No box and no words
+ * around it: it sits straight on the page. Pressing the cover opens the music panel.
+ *
+ * `strip` (beside the question): the cover, with the wave and then the buttons under it.
+ * `row` (the left section of an OPPE paper): the cover, and beside it, as tall as it is, the wave with the buttons under it.
+ */
+function MiniPlayer({
+  now,
+  state,
+  canNext,
+  onPrev,
+  onToggle,
+  onNext,
+  onOpen,
+  layout,
+}: {
+  now: NowPlaying | null
+  state: 'idle' | 'loading' | 'playing' | 'paused' | 'tap' | 'blocked' | 'failed'
+  canNext: boolean
+  onPrev: () => void
+  onToggle: () => void
+  onNext: () => void
+  onOpen: () => void
+  layout: 'strip' | 'row'
+}) {
+  const playing = state === 'playing'
+  const cover = now?.videoId ? `https://i.ytimg.com/vi/${now.videoId}/mqdefault.jpg` : null
+  const row = layout === 'row'
+
+  const frame = (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label="Open the music panel"
+      className={`block shrink-0 rounded-[14px] transition-transform hover:scale-[1.02] ${row ? 'h-[3.25rem] w-[3.25rem]' : 'w-full max-w-[7.5rem]'}`}
+    >
+      <span className="block aspect-square w-full overflow-hidden rounded-[14px] bg-surface-2">
+        {cover ? (
+          // eslint-disable-next-line @next/next/no-img-element -- YouTube's own thumbnail; nothing to optimise
+          <img key={now?.videoId} src={cover} alt="" className="qs-cover-in h-full w-full object-cover" />
+        ) : (
+          <span className="flex h-full w-full items-center justify-center text-ink-faint">
+            <MusicNotes size={row ? 20 : 32} aria-hidden="true" />
+          </span>
+        )}
+      </span>
+    </button>
+  )
+
+  const buttons = (
+    <div className={`flex items-center ${row ? 'w-full justify-between' : 'mt-1 w-full max-w-[7.5rem] justify-center gap-0.5'}`}>
+      <button
+        type="button"
+        onClick={onPrev}
+        disabled={state === 'loading'}
+        aria-label="Previous song"
+        title="Previous song"
+        className={`flex items-center justify-center rounded-full text-ink transition-transform hover:scale-110 active:scale-95 disabled:opacity-40 ${row ? 'h-6 w-6' : 'h-8 w-8'}`}
+      >
+        <SkipBack size={row ? 15 : 20} weight="fill" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        onClick={onToggle}
+        disabled={state === 'loading'}
+        aria-label={playing ? 'Pause' : 'Play'}
+        title={playing ? 'Pause' : 'Play'}
+        className={`flex items-center justify-center rounded-full text-ink transition-transform hover:scale-110 active:scale-95 disabled:opacity-40 ${row ? 'h-7 w-7' : 'h-9 w-9'}`}
+      >
+        {playing ? <Pause size={row ? 19 : 24} weight="fill" aria-hidden="true" /> : <Play size={row ? 19 : 24} weight="fill" aria-hidden="true" />}
+      </button>
+      <button
+        type="button"
+        onClick={onNext}
+        disabled={!canNext}
+        aria-label="Next song"
+        title="Next song"
+        className={`flex items-center justify-center rounded-full text-ink transition-transform hover:scale-110 active:scale-95 disabled:opacity-35 disabled:hover:scale-100 ${row ? 'h-6 w-6' : 'h-8 w-8'}`}
+      >
+        <SkipForward size={row ? 15 : 20} weight="fill" aria-hidden="true" />
+      </button>
+    </div>
+  )
+
+  if (row) {
+    return (
+      <div role="group" aria-label="Now playing" className="qs-music flex w-full min-w-0 items-stretch gap-3">
+        {frame}
+        <div className="flex h-[3.25rem] min-w-0 flex-1 flex-col justify-between">
+          <div className="flex min-h-0 flex-1 items-center">
+            <Wave playing={playing} seed={now?.videoId ?? ''} wide />
+          </div>
+          {buttons}
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div role="group" aria-label="Now playing" className="qs-music w-[7.5rem]">
+      {frame}
+      <div className="mt-3 w-full max-w-[7.5rem]">
+        <Wave playing={playing} seed={now?.videoId ?? ''} />
+      </div>
+      {buttons}
+    </div>
   )
 }
