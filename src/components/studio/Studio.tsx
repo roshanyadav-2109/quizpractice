@@ -1031,7 +1031,7 @@ function TabButton({
       aria-controls={`panel-${id}`}
       onClick={onClick}
       className={`h-9 rounded-control px-4 text-ui transition-colors ${
-        active ? 'bg-ink text-white' : 'text-ink-muted hover:bg-surface-2 hover:text-ink'
+        active ? 'bg-ink text-surface' : 'text-ink-muted hover:bg-surface-2 hover:text-ink'
       }`}
     >
       {children}

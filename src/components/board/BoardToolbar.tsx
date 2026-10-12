@@ -226,7 +226,7 @@ function ToolButton({
       aria-pressed={active}
       disabled={disabled}
       onClick={onClick}
-      className={`${ICON_BUTTON} ${active ? 'bg-ink text-white' : 'text-ink-muted hover:bg-surface-2 hover:text-ink'}`}
+      className={`${ICON_BUTTON} ${active ? 'bg-ink text-surface' : 'text-ink-muted hover:bg-surface-2 hover:text-ink'}`}
     >
       {children}
     </button>
@@ -290,7 +290,7 @@ function ShapeMenu({ state, dispatch }: { state: BoardState; dispatch: (command:
         aria-label={`Shape: ${shape.label}`}
         aria-pressed={active}
         onClick={() => dispatch({ type: 'setTool', tool: state.shape })}
-        className={`inline-flex h-10 w-10 items-center justify-center rounded-l-control transition-colors ${active ? 'bg-ink text-white' : 'text-ink-muted hover:bg-surface-2 hover:text-ink'}`}
+        className={`inline-flex h-10 w-10 items-center justify-center rounded-l-control transition-colors ${active ? 'bg-ink text-surface' : 'text-ink-muted hover:bg-surface-2 hover:text-ink'}`}
       >
         {shape.icon}
       </button>
@@ -301,7 +301,7 @@ function ShapeMenu({ state, dispatch }: { state: BoardState; dispatch: (command:
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className={`inline-flex h-10 w-5 items-center justify-center rounded-r-control transition-colors ${active ? 'bg-ink text-white' : 'text-ink-muted hover:bg-surface-2 hover:text-ink'}`}
+        className={`inline-flex h-10 w-5 items-center justify-center rounded-r-control transition-colors ${active ? 'bg-ink text-surface' : 'text-ink-muted hover:bg-surface-2 hover:text-ink'}`}
       >
         <CaretDown size={12} />
       </button>
@@ -321,7 +321,7 @@ function ShapeMenu({ state, dispatch }: { state: BoardState; dispatch: (command:
                 dispatch({ type: 'setTool', tool })
                 setOpen(false)
               }}
-              className={`flex h-10 items-center gap-2.5 rounded-control px-2.5 text-ui ${state.tool === tool ? 'bg-ink text-white' : 'text-ink hover:bg-surface-2'}`}
+              className={`flex h-10 items-center gap-2.5 rounded-control px-2.5 text-ui ${state.tool === tool ? 'bg-ink text-surface' : 'text-ink hover:bg-surface-2'}`}
             >
               {SHAPES[tool].icon}
               {SHAPES[tool].label}

@@ -148,7 +148,7 @@ export function MegaNav({ items }: { items: MenuItem[] }) {
       {item ? (
         <div
           id="mega-panel"
-          className="absolute inset-x-0 top-16 z-50 border-b border-rule bg-surface"
+          className="absolute inset-x-0 top-16 z-50 border-b border-rule bg-header"
           onClick={(event) => {
             if ((event.target as HTMLElement).closest('a')) close()
           }}
@@ -282,7 +282,7 @@ export function MobileMenu({ items }: { items: MenuItem[] }) {
         <nav
           id="mobile-menu"
           aria-label="Primary"
-          className="absolute inset-x-0 top-16 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-rule bg-surface px-3 pt-2 pb-4"
+          className="absolute inset-x-0 top-16 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-rule bg-header px-3 pt-2 pb-4"
           onClick={(event) => {
             if ((event.target as HTMLElement).closest('a')) setOpen(false)
           }}

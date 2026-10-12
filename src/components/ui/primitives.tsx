@@ -21,11 +21,11 @@ const BUTTON_SIZES = {
 } as const
 
 const BUTTON_TONES = {
-  primary: 'bg-ink text-white hover:bg-ink/85',
-  solid: 'bg-ink text-white hover:bg-ink/85',
+  primary: 'bg-primary text-primary-ink hover:bg-primary/85',
+  solid: 'bg-primary text-primary-ink hover:bg-primary/85',
   outline: 'border border-rule bg-surface text-ink hover:border-rule-strong',
   ghost: 'text-ink-muted hover:bg-surface-2 hover:text-ink',
-  correct: 'bg-correct text-white hover:bg-correct/90',
+  correct: 'bg-correct text-on-solid hover:bg-correct/90',
   // On a deep-coloured band.
   inverse: 'bg-white text-ink hover:bg-white/90',
   inverseOutline: 'border border-white/35 text-white hover:border-white/60 hover:bg-white/10',
@@ -64,7 +64,7 @@ export function ButtonLink({
 
 const CHIP_BASE =
   'inline-flex h-8 shrink-0 items-center rounded-control px-3 text-meta whitespace-nowrap transition-colors'
-const CHIP_ON = 'bg-ink text-white'
+const CHIP_ON = 'bg-primary text-primary-ink'
 const CHIP_OFF = 'border border-rule bg-surface text-ink-muted hover:border-rule-strong hover:text-ink'
 
 /** A filter chip that navigates. Selected is a black fill, never colour alone. */

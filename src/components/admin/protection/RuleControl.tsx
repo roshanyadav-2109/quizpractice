@@ -90,7 +90,7 @@ export function RuleControl({
               className={`h-7 rounded-[3px] px-2.5 text-xs transition-colors disabled:cursor-default ${
                 rule.mode === mode.value
                   ? mode.value === 'enforce'
-                    ? 'bg-incorrect text-white'
+                    ? 'bg-incorrect text-on-solid'
                     : mode.value === 'watch'
                       ? 'bg-accent text-accent-ink'
                       : 'bg-ink-faint text-white'

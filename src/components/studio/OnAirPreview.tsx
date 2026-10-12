@@ -149,7 +149,7 @@ export function OnAirPreview({
           </span>
         ) : null}
         {count !== null ? (
-          <span className="absolute inset-0 flex items-center justify-center bg-ink/45 text-[3rem] font-medium text-white tabular-nums">
+          <span className="absolute inset-0 flex items-center justify-center bg-ink/45 text-[3rem] font-medium text-surface tabular-nums">
             {count}
           </span>
         ) : null}

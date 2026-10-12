@@ -42,7 +42,8 @@ export function paletteClasses(state: PaletteState): string {
       return 'border border-pal-unanswered bg-pal-unanswered text-ink'
     case 'review':
     case 'answered_review':
-      return 'border border-pal-marked bg-pal-marked text-ink'
+      // Dark text on the yellow in both themes: the yellow stays light.
+      return 'border border-pal-marked bg-pal-marked text-stone-950'
     default:
       return 'border border-rule-strong bg-surface text-ink hover:border-ink-faint'
   }

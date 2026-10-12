@@ -47,7 +47,7 @@ export function Marker({ n, className = '', style }: { n: number; className?: st
   return (
     <span
       style={style}
-      className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] leading-none font-medium text-white tabular-nums shadow-[0_0_0_2px_var(--surface)] ${className}`}
+      className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] leading-none font-medium text-accent-ink tabular-nums shadow-[0_0_0_2px_var(--surface)] ${className}`}
     >
       {n}
     </span>

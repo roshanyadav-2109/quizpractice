@@ -18,7 +18,8 @@
   Form   1px borders, never shadows. Radii 10–14px. Primary actions are solid
          black; everything else is outlined.
 
-  The site is light only: the ground is meant to read as paper.
+  Light is the default, the ground meant to read as paper. Dark is a second set of the same values
+  (below), chosen with the toggle in the header and kept on the device.
 */
 
 :root {
@@ -42,10 +43,22 @@
   --accent: #1d4ed8;
   --accent-hover: #1e40af;
   --accent-soft: #eef3ff;
+  --table-head: #cfe3f5;
+  --header: var(--surface);
   /* The teaching desk's own colour: the teal of the board and the solution card. */
   --desk: #0f766e;
   --desk-soft: #e7f2ef;
   --accent-ink: #ffffff;
+  /* The main action buttons (Search, Start, Find, Sign in): the ink of the page in light mode, violet in dark mode. */
+  --primary: #0c0a09;
+  --primary-ink: #ffffff;
+  /* The code editor's four quiet colours. */
+  --code-comment: #8b8b96;
+  --code-keyword: #2f8f5b;
+  --code-builtin: #1d4ed8;
+  --code-string: #9a6636;
+  /* Text on a solid status fill (correct, incorrect): white on the dark fills of light mode, dark on the light fills of dark mode. */
+  --on-solid: #ffffff;
 
   /* Exam state. answered/correct share a colour, as do unanswered/wrong: in
      the runner and in the result they are the same judgement. */
@@ -81,6 +94,70 @@
   --series-8: #e34948;
 }
 
+/*
+  Dark: the same tokens, the same roles. The ground is true black, cards and wells step up from it in neutral greys, ink is
+  off-white, and the accent is a lighter blue so a link still reads on dark. Status colours keep their meaning
+  and get a dark soft ground. Everything in the app takes its colour from these, so nothing else changes.
+*/
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --surface-2: #141414;
+  --surface-3: #1f1f1f;
+  --canvas: #000000;
+
+  --ink: #fafafa;
+  --ink-muted: #b8b8b8;
+  --ink-faint: #8c8c8c;
+
+  --rule: #262626;
+  --rule-strong: #525252;
+
+  --accent: #7ea6ff;
+  --accent-hover: #a3bfff;
+  --accent-soft: #1a1a1a;
+  --table-head: #0b2260;
+  --header: #1a1a1a;
+  --desk: #2dd4bf;
+  --desk-soft: #07201d;
+  --accent-ink: #0b1020;
+  --primary: #5b21b6;
+  --primary-ink: #ffffff;
+  --code-comment: #8a8a96;
+  --code-keyword: #5fd19a;
+  --code-builtin: #7ea6ff;
+  --code-string: #dba46b;
+  --on-solid: #0e0d0c;
+
+  --correct: #4ade80;
+  --correct-soft: #06210f;
+  --incorrect: #f87171;
+  --incorrect-soft: #2a0f11;
+  --visited: #f87171;
+  --visited-soft: #2a0f11;
+  --review: #b79cff;
+  --review-soft: #190f33;
+  --marked: #f5b041;
+  --marked-soft: #271c08;
+  --time-low: #f5b041;
+
+  --pal-answered: #3b82f6;
+  --pal-unanswered: #525252;
+  --pal-marked: #f0c43f;
+  --pal-current: #22c55e;
+
+  --series-1: #5ea0ee;
+  --series-2: #f08a5d;
+  --series-3: #3fc79a;
+  --series-4: #f2b83a;
+  --series-5: #ef9bbd;
+  --series-6: #3fb43f;
+  --series-7: #8f82e0;
+  --series-8: #ef7070;
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -95,9 +172,14 @@
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-soft: var(--accent-soft);
+  --color-table-head: var(--table-head);
+  --color-header: var(--header);
   --color-desk: var(--desk);
   --color-desk-soft: var(--desk-soft);
   --color-accent-ink: var(--accent-ink);
+  --color-on-solid: var(--on-solid);
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
   --color-correct: var(--correct);
   --color-correct-soft: var(--correct-soft);
   --color-incorrect: var(--incorrect);
@@ -962,4 +1044,9 @@ mark {
   .qs-hint {
     animation: none;
   }
+}
+
+/* The logo's mark is drawn with a black ring on a transparent ground; on the dark ground it is turned over: ring white, paper dark, the colours kept. */
+:root[data-theme='dark'] img[src$='quizspace-mark.webp'] {
+  filter: invert(1) hue-rotate(180deg);
 }

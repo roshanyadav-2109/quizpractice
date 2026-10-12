@@ -103,7 +103,7 @@ export function SuggestAnswer(
           type="button"
           onClick={submit}
           disabled={!canSubmit || state === 'sending'}
-          className="h-8 w-fit rounded-control bg-ink px-3 text-meta font-medium text-white disabled:opacity-50"
+          className="h-8 w-fit rounded-control bg-primary px-3 text-meta font-medium text-primary-ink disabled:opacity-50"
         >
           {state === 'sending' ? 'Sending…' : 'Suggest'}
         </button>

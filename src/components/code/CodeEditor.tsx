@@ -14,10 +14,11 @@ function escapeHtml(s: string): string {
 /* Deliberately quiet: four muted colours, everything else stays ink. Enough to
  * tell structure from content at a glance without the editor turning into a
  * rainbow. */
-const COMMENT = '#8b8b96' // grey — comments recede
-const KEYWORD = '#2f8f5b' // green — def, return, if, for …
-const BUILTIN = '#1d4ed8' // the site blue — print, len, range …
-const STRING = '#9a6636' // muted amber — literals
+// The colours are theme tokens (globals.css), so the editor follows light and dark.
+const COMMENT = 'var(--code-comment)' // grey — comments recede
+const KEYWORD = 'var(--code-keyword)' // green — def, return, if, for …
+const BUILTIN = 'var(--code-builtin)' // the site blue — print, len, range …
+const STRING = 'var(--code-string)' // muted amber — literals
 
 const KEYWORDS = new Set([
   'and',

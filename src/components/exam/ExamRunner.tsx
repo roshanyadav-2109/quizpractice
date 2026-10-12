@@ -1313,7 +1313,7 @@ function PalettePane({
             {/* A badge, as for notifications — and, like one, only when
                 there is something there. */}
             {discussion.count ? (
-              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-incorrect px-1.5 text-[0.75rem] leading-none text-white tabular-nums">
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-incorrect px-1.5 text-[0.75rem] leading-none text-on-solid tabular-nums">
                 {discussion.count > 99 ? '99+' : discussion.count}
               </span>
             ) : null}
@@ -1362,9 +1362,9 @@ function VerdictAwarePalette({
               aria-label={`Question ${q.number}, ${verdict ?? 'not auto-marked'}`}
               className={`flex h-11 w-full items-center justify-center rounded-control border text-ui  tabular-nums ${
                 verdict === 'correct'
-                  ? 'border-correct bg-correct text-white'
+                  ? 'border-correct bg-correct text-on-solid'
                   : verdict === 'incorrect'
-                    ? 'border-incorrect bg-incorrect text-white'
+                    ? 'border-incorrect bg-incorrect text-on-solid'
                     : 'border-rule-strong bg-surface text-ink'
               } ${active ? 'ring-2 ring-pal-current ring-offset-2 ring-offset-surface' : ''}`}
             >

@@ -80,7 +80,7 @@ export function FactTable({ head, rows }: { head: [string, string]; rows: [strin
     <div className="relative overflow-x-auto">
       <table className="w-full border-collapse border-[1.5px] border-ink text-center text-[0.875rem] sm:text-body">
         <thead>
-          <tr className="bg-[#cfe3f5]">
+          <tr className="bg-table-head">
             <th scope="col" className="w-1/2 border-[1.5px] border-ink px-2.5 py-2 font-semibold sm:px-4 sm:py-2.5">
               {head[0] || 'Feature'}
             </th>
@@ -133,7 +133,7 @@ export function ArticleTable({
           </colgroup>
         ) : null}
         <thead>
-          <tr className="bg-[#cfe3f5]">
+          <tr className="bg-table-head">
             {head.map((label, index) => (
               <th key={index} scope="col" className={`${cell} font-semibold`}>
                 {label}

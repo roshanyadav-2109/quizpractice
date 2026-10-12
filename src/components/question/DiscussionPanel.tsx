@@ -407,7 +407,7 @@ export function DiscussionThread({
               <button
                 type="submit"
                 disabled={posting || !draft.trim()}
-                className="h-10 rounded-control bg-ink px-4 text-ui text-white transition-colors hover:bg-ink/85 disabled:opacity-45"
+                className="h-10 rounded-control bg-primary px-4 text-ui text-primary-ink transition-colors hover:bg-primary/85 disabled:opacity-45"
               >
                 {posting ? 'Posting…' : replyTarget ? 'Reply' : 'Post comment'}
               </button>

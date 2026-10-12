@@ -119,7 +119,7 @@ function ArticleTable({
       <table className="w-full border-collapse border-[1.5px] border-ink text-center text-[0.8125rem] sm:min-w-[40rem] sm:text-body">
         {caption ? <caption className="sr-only">{caption}</caption> : null}
         <thead>
-          <tr className="bg-[#cfe3f5]">
+          <tr className="bg-table-head">
             <th scope="col" className={`${cell} font-semibold`}>Paper</th>
             {showSubject ? <th scope="col" className={`${cell} font-semibold`}>Subject</th> : null}
             {showExam ? <th scope="col" className={`${cell} font-semibold`}>Exam</th> : null}

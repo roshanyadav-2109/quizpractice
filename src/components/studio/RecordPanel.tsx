@@ -47,7 +47,7 @@ export type RecordPhase = 'idle' | 'permissions' | 'ready' | 'countdown' | 'reco
 const MIC_KEY = 'qp-studio-mic'
 /** Red, as record buttons are everywhere; otherwise the primary button's shape. */
 const RECORD_BUTTON =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-control bg-incorrect px-4 text-ui whitespace-nowrap text-white transition-colors hover:bg-incorrect/90 disabled:pointer-events-none disabled:opacity-45'
+  'inline-flex h-10 items-center justify-center gap-2 rounded-control bg-incorrect px-4 text-ui whitespace-nowrap text-on-solid transition-colors hover:bg-incorrect/90 disabled:pointer-events-none disabled:opacity-45'
 const WARN_MINUTES = Math.round(RECORDING_WARN_MS / 60_000)
 const MAX_MINUTES = Math.round(RECORDING_MAX_MS / 60_000)
 
@@ -496,7 +496,7 @@ export function RecordPanel({
   const previewShown = (active && phase !== 'idle' && phase !== 'permissions') || busy
   const toggle = (on: boolean) =>
     `inline-flex h-8 items-center gap-1.5 rounded-control border px-2.5 text-meta transition-colors disabled:opacity-45 ${
-      on ? 'border-ink bg-ink text-white' : 'border-rule bg-surface text-ink-muted hover:border-rule-strong hover:text-ink'
+      on ? 'border-ink bg-ink text-surface' : 'border-rule bg-surface text-ink-muted hover:border-rule-strong hover:text-ink'
     }`
 
   return (

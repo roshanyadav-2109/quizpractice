@@ -77,12 +77,19 @@ export const viewport: Viewport = {
   themeColor: '#ffffff',
 }
 
+/**
+ * Sets the theme before the first paint, so a visitor who chose dark never sees a white flash: the choice is read from
+ * the device (localStorage "qs-theme") and written on <html> as data-theme. Light is the default.
+ */
+const THEME_SCRIPT = `try{var t=localStorage.getItem('qs-theme');if(t==='dark'){document.documentElement.setAttribute('data-theme','dark')}}catch(e){}`
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en-IN">
+    <html lang="en-IN" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {/* For AI agents: the site described in plain text (llmstxt.org). */}
         <link rel="describedby" type="text/plain" href="/llms.txt" />
       </head>

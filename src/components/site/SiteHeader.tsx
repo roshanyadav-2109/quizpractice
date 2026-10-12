@@ -19,6 +19,8 @@ import { MagnifyingGlass } from '@/components/ui/icons'
 import type { ExamType } from '@/types/db'
 import { MegaNav, MobileMenu, type MenuItem } from './MegaNav'
 import { AccountSlot } from './AccountSlot'
+import { ThemeToggle } from './ThemeToggle'
+import { HeaderShell } from '@/components/site/HeaderShell'
 import { SITE } from '@/lib/seo/site'
 
 /**
@@ -95,7 +97,7 @@ export async function SiteHeader() {
   const items = examItem ? [...programItems, examItem] : programItems
 
   return (
-    <header className="sticky top-0 z-40 border-b border-rule bg-surface">
+    <HeaderShell>
       <div className={`${SHELL} flex h-16 items-center gap-2`}>
         <Link href="/" className="flex shrink-0 items-center" aria-label={`${SITE.name} home`}>
           <BrandLogo />
@@ -113,12 +115,13 @@ export async function SiteHeader() {
             <MagnifyingGlass size={18} aria-hidden="true" />
             <span className="sr-only">Search questions</span>
           </Link>
+          <ThemeToggle />
           {/* Filled in by the browser: the page itself is the same for everyone. */}
           <AccountSlot />
           <MobileMenu items={items} />
         </div>
       </div>
-    </header>
+    </HeaderShell>
   )
 }
 

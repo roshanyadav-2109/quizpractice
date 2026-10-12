@@ -47,7 +47,7 @@ export function ActionButton({
   const tones: Record<string, string> = {
     neutral: 'border border-rule text-ink-muted hover:border-rule-strong hover:text-ink',
     primary: 'bg-accent text-accent-ink hover:bg-accent-hover',
-    positive: 'bg-correct text-white hover:opacity-90',
+    positive: 'bg-correct text-on-solid hover:opacity-90',
     danger: 'border border-incorrect text-incorrect hover:bg-incorrect-soft',
   }
 
