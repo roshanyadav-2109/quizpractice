@@ -152,7 +152,7 @@ export function SubjectFinder({
 
   return (
     <>
-      <TitleCard icon={icon} title={title}>
+      <TitleCard icon={icon} title={title} share>
         <form
           role="search"
           onSubmit={(event) => {

@@ -133,6 +133,7 @@ export default async function ExamYearPage({ params }: { params: Params }) {
         back={paths.exam(examType.slug)}
         icon={art ? <Art src={art} size={48} alt={`IITM BS ${examType.name}`} /> : undefined}
         title={titles.examYearHeading(examType, year)}
+        share
       />
 
       <ExamPaperBrowser

@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { useViewer } from '@/components/site/Viewer'
+import { deviceId } from '@/lib/device-id'
 
 /**
  * Tells the server which browser a signed-in account is using, once per browser
@@ -44,19 +45,6 @@ function graphicsTrait(): string {
     const gl = document.createElement('canvas').getContext('webgl')
     const info = gl?.getExtension('WEBGL_debug_renderer_info')
     return gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : ''
-  } catch {
-    return ''
-  }
-}
-
-function deviceId(): string {
-  try {
-    const held = localStorage.getItem('qs_did')
-    if (held) return held
-    const made = crypto.randomUUID()
-    localStorage.setItem('qs_did', made)
-    document.cookie = `qs_did=${made}; max-age=31536000; path=/; samesite=lax`
-    return made
   } catch {
     return ''
   }

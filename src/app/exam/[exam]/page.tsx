@@ -160,6 +160,7 @@ export default async function ExamHub({ params }: { params: Params }) {
       <TitleCard
         icon={art ? <Art src={art} size={48} alt={`IITM BS ${examType.name}`} /> : undefined}
         title={titles.examHeading(examType)}
+        share
       />
 
       <ExamPaperBrowser

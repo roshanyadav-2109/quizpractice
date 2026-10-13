@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { BackLink } from '@/components/site/BackLink'
 import { Fragment, type ReactNode } from 'react'
 import { ArrowLeft, CaretRight } from '@/components/ui/icons'
+import { ShareBar } from '@/components/site/ShareBar'
 
 /**
  * The parts of a name in order — subject, exam, sitting — with a chevron
@@ -213,6 +214,7 @@ export function TitleCard({
   title,
   subtitle,
   aside,
+  share = false,
   children,
 }: {
   back?: string
@@ -222,6 +224,8 @@ export function TitleCard({
   title: ReactNode
   subtitle?: ReactNode
   aside?: ReactNode
+  /** Show the share buttons (the phone's share sheet, WhatsApp, Telegram, Discord) beside the title. */
+  share?: boolean
   children?: ReactNode
 }) {
   return (
@@ -249,7 +253,12 @@ export function TitleCard({
             ) : null}
           </div>
         </div>
-        {aside ? <div className="flex flex-wrap items-center gap-2">{aside}</div> : null}
+        {aside || share ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {aside}
+            {share ? <ShareBar /> : null}
+          </div>
+        ) : null}
       </div>
       {children}
     </div>

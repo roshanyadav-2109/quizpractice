@@ -23,7 +23,7 @@ export const SITE = {
   language: 'en-IN',
 } as const
 
-export type SocialNetwork = 'youtube' | 'instagram' | 'linkedin' | 'telegram' | 'whatsapp' | 'medium' | 'linktree'
+export type SocialNetwork = 'youtube' | 'instagram' | 'linkedin' | 'telegram' | 'whatsapp' | 'medium' | 'linktree' | 'discord'
 
 /**
  * Unknown IITians' own profiles — exactly those its Linktree and YouTube

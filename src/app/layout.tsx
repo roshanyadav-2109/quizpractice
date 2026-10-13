@@ -10,6 +10,7 @@ import { RouteProgress } from '@/components/site/RouteProgress'
 import { GoogleAnalytics } from '@/components/site/GoogleAnalytics'
 import { ViewerProvider } from '@/components/site/Viewer'
 import { DeviceBeacon } from '@/components/site/DeviceBeacon'
+import { ShareTracker } from '@/components/site/ShareTracker'
 import { MusicPromo } from '@/components/site/MusicPromo'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { ORIGIN, SITE } from '@/lib/seo/site'
@@ -121,6 +122,8 @@ export default function RootLayout({
             </SiteChrome>
 
             <DeviceBeacon />
+            {/* Who arrived through a shared link, and what they went on to open (see /api/share). */}
+            <ShareTracker />
             <main className="flex-1">{children}</main>
 
             <SiteChrome part="footer">

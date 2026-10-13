@@ -20,6 +20,7 @@ const SECTIONS: { href: string; label: string; adminOnly?: boolean }[] = [
   { href: ROUTES.adminDuplicates, label: 'Duplicates' },
   { href: '/admin/reports', label: 'Reports' },
   { href: '/admin/protection', label: 'Protection', adminOnly: true },
+  { href: '/admin/shares', label: 'Shares', adminOnly: true },
   { href: '/admin/spotlight', label: 'Banners' },
   { href: '/admin/payment-test', label: 'Payment test', adminOnly: true },
 ]

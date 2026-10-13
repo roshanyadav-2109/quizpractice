@@ -250,7 +250,7 @@ export default async function PaperPage({ params }: { params: Params }) {
       />
 
       <Breadcrumb crumbs={crumbs} />
-      <TitleCard back={examNode.path} icon={art ? <Art src={art} size={48} alt={short} /> : undefined} title={titles.paperHeading(paper)} />
+      <TitleCard back={examNode.path} icon={art ? <Art src={art} size={48} alt={short} /> : undefined} title={titles.paperHeading(paper)} share />
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
         {/* The paper in figures, the two ways in and the question palette: above the paper on a phone, beside it on a wide screen. */}
@@ -544,6 +544,7 @@ function YearPage({ catalogue, papers, year }: { catalogue: SeoCatalogue; papers
         back={examNode.path}
         icon={art ? <Art src={art} size={48} alt={short} /> : undefined}
         title={titles.subjectExamYearHeading(first.subject, first.examType, year)}
+        share
       />
       <SubjectPaperFinder papers={toFinderPapers(papers)} />
 

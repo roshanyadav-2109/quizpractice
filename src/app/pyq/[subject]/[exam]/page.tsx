@@ -202,6 +202,7 @@ export default async function SubjectExamHub({ params }: { params: Params }) {
         icon={art ? <Art src={art} size={48} alt={short} /> : undefined}
         title={titles.subjectExamHeading(subject, exam.examType)}
         subtitle={active[subject.id] ? <ActiveCount count={active[subject.id]} /> : undefined}
+        share
       />
 
       <SubjectPaperFinder papers={toFinderPapers(papers)} />

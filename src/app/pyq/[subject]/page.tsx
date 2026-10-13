@@ -224,6 +224,7 @@ export default async function SubjectHub({ params }: { params: Params }) {
         icon={art ? <Art src={art} size={48} alt={short} /> : undefined}
         title={titles.subjectHeading(subject)}
         subtitle={active[subject.id] ? <ActiveCount count={active[subject.id]} /> : undefined}
+        share
       />
 
       {/* The exams, as blocks to open. */}

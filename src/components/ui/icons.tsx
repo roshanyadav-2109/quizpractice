@@ -99,6 +99,7 @@ export {
   Calculator,
   LinkSimple,
   Copy,
+  Export,
   Shuffle,
 
   // the whiteboard

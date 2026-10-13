@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ArrowRight } from '@/components/ui/icons'
 import { Badge, buttonClass } from '@/components/ui/primitives'
+import { CardShare } from '@/components/site/ShareBar'
 
 export interface PaperCardProps {
   setId: string
@@ -63,6 +64,7 @@ export function PaperCard({ setId, href, title, tags, date, facts, best }: Paper
         )}
 
         <div className="flex items-center gap-2">
+          {href ? <CardShare href={href} /> : null}
           <Link href={`/paper/${setId}`} prefetch={false} className={buttonClass('primary', 'sm')}>
             {best ? 'Re-attempt' : 'Start paper'}
             <ArrowRight size={14} aria-hidden="true" />

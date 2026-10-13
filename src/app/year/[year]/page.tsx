@@ -78,7 +78,7 @@ export default async function YearPage({ params }: { params: Params }) {
       />
 
       <Breadcrumb crumbs={[{ label: 'Home', href: '/' }, { label: `${year} PYQs` }]} />
-      <TitleCard title={titles.yearHeading(year)} />
+      <TitleCard title={titles.yearHeading(year)} share />
 
       <ExamPaperBrowser
         base={{ year: String(year) }}
