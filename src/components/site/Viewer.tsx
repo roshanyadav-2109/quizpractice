@@ -153,7 +153,21 @@ export function ViewerProvider({ children }: { children: ReactNode }) {
     }
 
     void watch()
-    const onAuth = () => void watch()
+    const onAuth = () => {
+      // Someone has just signed in, in this page. Until their account is known the signed-out cards must not stand in
+      // the page: they would go on showing the sign-in prompt to someone who has just signed in. So the viewer goes
+      // back to "loading" and the page is marked as holding a session (globals.css hides those cards until it is
+      // known). Should the account not come back in good time, it is asked for directly.
+      if (hasSessionCookie()) {
+        document.documentElement.setAttribute('data-session', '1')
+        document.documentElement.removeAttribute('data-viewer')
+        setState((current) => (current.status === 'signed-in' ? current : EMPTY))
+        window.setTimeout(() => {
+          if (!stopped && !signedIn.current) void load()
+        }, 8000)
+      }
+      void watch()
+    }
     window.addEventListener(AUTH_EVENT, onAuth)
     return () => {
       stopped = true
