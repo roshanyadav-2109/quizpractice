@@ -27,6 +27,9 @@ if (!KEY) throw new Error('YOUTUBE_API_KEY is not in .env.local')
 // long mixes as well as single tracks (lo-fi, study music).
 const GROUPS: { pages: number; search?: boolean; long?: boolean; names: (string | [string, ...string[]])[] }[] = [
   // Add the next names here, e.g. { pages: 3, names: ['Singer One', ['Band Two', 'bandtwoofficial']] }.
+  // Tried on 2026-10-15 and not matched by handle (most have no channel of their own; their songs are on the labels'):
+  // Kishore Kumar, Lata Mangeshkar, Mohammed Rafi, KK, Udit Narayan, Kumar Sanu, Alka Yagnik, Nusrat and Rahat Fateh Ali
+  // Khan, Jonita Gandhi, Garry Sandhu, Kanika Kapoor (also not found by search), G V Prakash, Harris Jayaraj, D Imman.
 ]
 
 // Channels found by topic rather than by name: YouTube's search (100 points for up to 50 results) for channels by name
@@ -34,16 +37,10 @@ const GROUPS: { pages: number; search?: boolean; long?: boolean; names: (string 
 // lo-fi, whose channels are called anything), keeping only those with a big audience. Their names are not checked
 // against anything, so read the log and take out any that are not music before building. Already searched by channel
 // name (found little; not worth repeating): hindi lofi slowed reverb, slowed and reverb songs, punjabi slowed reverb,
-// lofi hip hop beats, phonk music, bollywood mashup, study music piano instrumental.
-const TOPICS: { query: string; by: 'channel' | 'video'; pages: number; long?: boolean; minSubs: number }[] = [
-  { query: 'slowed reverb hindi songs', by: 'video', pages: 4, long: true, minSubs: 200_000 },
-  { query: 'lofi slowed reverb bollywood', by: 'video', pages: 4, long: true, minSubs: 200_000 },
-  { query: 'punjabi slowed reverb songs', by: 'video', pages: 4, long: true, minSubs: 200_000 },
-  { query: 'slowed reverb english songs', by: 'video', pages: 4, long: true, minSubs: 200_000 },
-  { query: 'tamil lofi slowed reverb', by: 'video', pages: 4, long: true, minSubs: 200_000 },
-  { query: 'telugu lofi songs', by: 'video', pages: 4, long: true, minSubs: 200_000 },
-  { query: 'lofi mashup hindi', by: 'video', pages: 4, long: true, minSubs: 200_000 },
-]
+// lofi hip hop beats, phonk music, bollywood mashup, study music piano instrumental. Already searched by video (2026-10-11,
+// what they found is in channels.json): slowed reverb hindi songs, lofi slowed reverb bollywood, punjabi slowed reverb
+// songs, slowed reverb english songs, tamil lofi slowed reverb, telugu lofi songs, lofi mashup hindi.
+const TOPICS: { query: string; by: 'channel' | 'video'; pages: number; long?: boolean; minSubs: number }[] = []
 
 interface Channel { id: string; snippet: { title: string }; statistics: { subscriberCount?: string; videoCount?: string } }
 
