@@ -9,7 +9,10 @@ import type { WhiteboardHandle } from '@/components/board/Whiteboard'
  *      the teacher chooses — the answer, as pictures made by
  *      question-raster.ts. It folds away to a small "Question 7" tab, scrolls
  *      when the question is long and zooms when it needs to be read.
- *   3. The webcam, if on, in a round bubble bottom right.
+ *   3. The brand, top right: the Unknown IITians logo with "Unknown IITians"
+ *      and "Quiz Space" beside it, so a copied video still says where it
+ *      came from.
+ *   4. The webcam, if on, in a round bubble bottom right.
  *
  * Only this canvas is recorded: never the rest of the screen, the tabs, or
  * the notifications. The frame is redrawn whenever the board changes, on
@@ -28,6 +31,11 @@ const MARGIN = 20
 const CARD_WIDTH = 500
 export const ZOOM_MIN = 0.6
 export const ZOOM_MAX = 1.8
+/** The brand's logo, drawn as a circle. */
+const BRAND_LOGO_SRC = '/brand/unknown-iitians.png'
+const BRAND_LOGO = 44
+/** Strong enough to read, light enough not to compete with the board. */
+const BRAND_ALPHA = 0.7
 /** The webcam bubble's diameter. */
 const BUBBLE = 168
 /** How often the frame is redrawn when nothing is happening. */
@@ -68,6 +76,7 @@ export class Compositor {
   private board: WhiteboardHandle | null = null
   private unsubscribeBoard: (() => void) | null = null
   private disposed = false
+  private brandLogo: HTMLImageElement | null = null
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -79,6 +88,12 @@ export class Compositor {
     const ctx = canvas.getContext('2d', { alpha: false })
     if (!ctx) throw new Error('This browser cannot draw the recording.')
     this.ctx = ctx
+    if (typeof Image === 'function') {
+      const logo = new Image()
+      logo.onload = () => this.requestFrame()
+      logo.src = BRAND_LOGO_SRC
+      this.brandLogo = logo
+    }
   }
 
   start(): void {
@@ -221,6 +236,7 @@ export class Compositor {
     // With the question on the board itself, the floating card would only
     // hide the teacher's writing on it.
     if (!board?.questionOnPage()) this.drawCard(ctx)
+    this.drawBrand(ctx)
     this.drawBubble(ctx)
   }
 
@@ -293,6 +309,41 @@ export class Compositor {
     ctx.fillStyle = '#ffffff'
     ctx.textBaseline = 'middle'
     ctx.fillText(text, MARGIN + 16, MARGIN + 22)
+    ctx.restore()
+  }
+
+  /** On top of the board, so the teacher's writing cannot cover it. */
+  private drawBrand(ctx: CanvasRenderingContext2D): void {
+    const font = this.options.fontFamily
+    ctx.save()
+    ctx.globalAlpha = BRAND_ALPHA
+    ctx.font = `600 19px ${font}`
+    const nameW = ctx.measureText('Unknown IITians').width
+    ctx.font = `500 15px ${font}`
+    const productW = ctx.measureText('Quiz Space').width
+    const textW = Math.ceil(Math.max(nameW, productW))
+    const gap = 10
+    const textX = FRAME_W - MARGIN - textW
+    const logoX = textX - gap - BRAND_LOGO
+    const top = MARGIN
+
+    const logo = this.brandLogo
+    if (logo?.complete && logo.naturalWidth) {
+      ctx.save()
+      ctx.beginPath()
+      ctx.arc(logoX + BRAND_LOGO / 2, top + BRAND_LOGO / 2, BRAND_LOGO / 2, 0, Math.PI * 2)
+      ctx.clip()
+      ctx.drawImage(logo, logoX, top, BRAND_LOGO, BRAND_LOGO)
+      ctx.restore()
+    }
+
+    ctx.fillStyle = '#0c0a09'
+    ctx.textBaseline = 'alphabetic'
+    ctx.font = `600 19px ${font}`
+    ctx.fillText('Unknown IITians', textX, top + 20)
+    ctx.fillStyle = '#57534e'
+    ctx.font = `500 15px ${font}`
+    ctx.fillText('Quiz Space', textX, top + 39)
     ctx.restore()
   }
 

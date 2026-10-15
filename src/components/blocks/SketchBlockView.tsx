@@ -125,7 +125,42 @@ function SketchSvg({
           />
         ) : null,
       )}
+
+      {/* Faint, above the ink, so a copied or cropped drawing still says where it came from. */}
+      <BrandGrid w={w} h={h} />
     </svg>
+  )
+}
+
+/** One tile of the brand grid on a 1280px-wide page; it scales with the page. */
+const BRAND_TILE_W = 320
+const BRAND_TILE_H = 180
+
+/**
+ * The Quiz Space logo and name, repeated in a grid over the whole page, every
+ * other row shifted half a tile. Drawn as plain elements rather than an SVG
+ * pattern, whose id would clash between the card and its enlargement.
+ */
+function BrandGrid({ w, h }: { w: number; h: number }) {
+  const scale = w / 1280
+  const tileW = BRAND_TILE_W * scale
+  const tileH = BRAND_TILE_H * scale
+  const logo = 28 * scale
+  const tiles: { x: number; y: number }[] = []
+  for (let row = 0, y = tileH / 2; y < h; row++, y += tileH) {
+    for (let x = row % 2 ? tileW : tileW / 2; x < w; x += tileW) tiles.push({ x, y })
+  }
+  return (
+    <g opacity={0.08} aria-hidden="true" style={{ userSelect: 'none', pointerEvents: 'none' }}>
+      {tiles.map(({ x, y }, index) => (
+        <g key={index} transform={`translate(${x} ${y}) rotate(-20)`}>
+          <image href="/brand/quizspace-mark.webp" x={-54 * scale} y={-logo / 2} width={logo} height={logo} />
+          <text x={-22 * scale} y={0} dominantBaseline="central" fontSize={20 * scale} fontWeight={600} fill="#0c0a09">
+            Quiz Space
+          </text>
+        </g>
+      ))}
+    </g>
   )
 }
 
