@@ -18,6 +18,8 @@ import { SHELL, Trail } from '@/components/site/Page'
 import { BrandInline, ProductBy } from '@/components/site/Brand'
 import { PreparingFor, type Branch } from '@/components/home/PreparingFor'
 import { MistakesCta } from '@/components/home/MistakesCta'
+import { AnnouncementBar } from '@/components/home/AnnouncementBar'
+import { getAnnouncements } from '@/lib/announcements'
 import { WhyPractise } from '@/components/home/WhyPractise'
 import { ProductShowcase } from '@/components/home/ProductShowcase'
 import { RotatingWords } from '@/components/home/RotatingWords'
@@ -110,6 +112,7 @@ export default async function HomePage() {
     .filter((branch) => branch.stages.length > 0)
 
   const latest = papers.filter((paper) => paper.questionCount > 0).slice(0, LATEST)
+  const announcements = await getAnnouncements(papers)
 
   const faq: FaqItem[] = [
     {
@@ -186,6 +189,9 @@ export default async function HomePage() {
           crumbs: [{ name: 'Home', path: '/' }],
         })}
       />
+
+      {/* What is new, held under the header. */}
+      <AnnouncementBar items={announcements} />
 
       {/* ------------------------------------------------------------ Search */}
       <section className={`${SHELL} pt-12 pb-10 text-center lg:pt-16`}>

@@ -354,6 +354,27 @@ mark {
   display: none;
 }
 
+/* The home page's announcement bar: a vivid blue in the light theme, orange in the dark one.
+   -bg is the bar, -glow the light along its bottom edge, -ink the text on its white pill and arrows. */
+:root {
+  --announce-bg: #1f56e0;
+  --announce-glow: #7fb2ff;
+  --announce-ink: #1d4ed8;
+}
+:root[data-theme='dark'] {
+  --announce-bg: #ff5b1a;
+  --announce-glow: #ffb36b;
+  --announce-ink: #e8460c;
+}
+
+/* The home page's announcement bar, when its line is wider than the screen:
+   two copies side by side, moved by one copy's width so the loop is seamless. */
+@keyframes announce-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
 /* The home page's one entrance: each block rises into place in turn. The
    reduced-motion rule below makes it instant. */
 @keyframes rise {
