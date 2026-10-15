@@ -2,7 +2,8 @@
 
 import { Suspense, use, useEffect, useLayoutEffect, useState, type RefObject } from 'react'
 import { CornersIn, Play } from '@/components/ui/icons'
-import { parseYouTubeUrl, youTubeEmbedUrl, type YouTubeRef } from '@/lib/youtube/url'
+import { parseYouTubeUrl, type YouTubeRef } from '@/lib/youtube/url'
+import { CleanPlayer } from '@/components/video/CleanPlayer'
 import { loadSolutions } from './LazySolutionPanel'
 
 /** The folded card: as wide as the white space before the question starts, within these bounds. */
@@ -111,7 +112,6 @@ function Frame({ video, bounds, column, caption }: { video: YouTubeRef | null; c
     ),
   )
   const openHeight = Math.round((openWidth * 9) / 16) + HEADER_H
-  const embed = video ? `${youTubeEmbedUrl(video)}${video.start ? '&' : '?'}autoplay=1&rel=0&modestbranding=1` : null
 
   return (
     <div
@@ -138,15 +138,11 @@ function Frame({ video, bounds, column, caption }: { video: YouTubeRef | null; c
               <CornersIn size={18} aria-hidden="true" />
             </button>
           </div>
-          {embed ? (
-            <iframe
-              src={embed}
-              title="Video solution"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-              referrerPolicy="strict-origin-when-cross-origin"
-              className="min-h-0 w-full flex-1 bg-black"
-            />
+          {video ? (
+            // The site's own player: nothing of YouTube's is shown (components/video/CleanPlayer).
+            <div className="min-h-0 w-full flex-1">
+              <CleanPlayer video={video} title="Video solution" autoplay fill />
+            </div>
           ) : (
             <ComingSoon />
           )}

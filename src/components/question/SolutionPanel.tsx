@@ -1,7 +1,8 @@
 import { BlockRenderer } from '@/components/blocks/BlockRenderer'
 import type { SolutionRow } from '@/types/db'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { parseYouTubeUrl, youTubeEmbedUrl } from '@/lib/youtube/url'
+import { parseYouTubeUrl } from '@/lib/youtube/url'
+import { CleanPlayer } from '@/components/video/CleanPlayer'
 import { SketchQuestionProvider } from '@/components/blocks/SketchQuestionCard'
 import type { QuestionWithAnswerData } from './QuestionWithAnswer'
 
@@ -106,6 +107,10 @@ function kindLabel(kind: SolutionView['kind']): string {
 }
 
 function VideoEmbed({ url }: { url: string }) {
+  // A YouTube video plays in the site's own player, with nothing of YouTube's shown (components/video/CleanPlayer).
+  const youtube = parseYouTubeUrl(url)
+  if (youtube) return <CleanPlayer video={youtube} title="Video solution" />
+
   const embed = toEmbedUrl(url)
 
   if (!embed) {
@@ -121,8 +126,7 @@ function VideoEmbed({ url }: { url: string }) {
     )
   }
 
-  // YouTube's player must get at least 200 x 200 px and nothing laid over
-  // it, so on a narrow phone the frame keeps its height rather than its ratio.
+  // On a narrow phone the frame keeps its height rather than its ratio.
   return (
     <div className="bg-black">
       <iframe
@@ -138,12 +142,8 @@ function VideoEmbed({ url }: { url: string }) {
   )
 }
 
-/** Recognises the hosts we support; anything else falls back to a plain link. */
+/** Recognises the other hosts we support (YouTube has its own player above); anything else falls back to a plain link. */
 function toEmbedUrl(raw: string): string | null {
-  // Every YouTube form — youtu.be, watch, shorts, live, embed — and its start time.
-  const youtube = parseYouTubeUrl(raw)
-  if (youtube) return youTubeEmbedUrl(youtube)
-
   let url: URL
   try {
     url = new URL(raw)
