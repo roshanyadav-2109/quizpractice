@@ -6,6 +6,7 @@ import {
   ArrowCounterClockwise,
   CornersIn,
   CornersOut,
+  Gauge,
   Pause,
   Play,
   SpeakerHigh,
@@ -108,6 +109,17 @@ function loadApi(): Promise<YTNamespace> {
 // ---------------------------------------------------------------------------
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const
+/** The speed a student last chose, kept on the device so the next video plays at it too. */
+const SPEED_KEY = 'qs-video-speed'
+
+function savedSpeed(): number {
+  try {
+    const value = Number(localStorage.getItem(SPEED_KEY))
+    return (SPEEDS as readonly number[]).includes(value) ? value : 1
+  } catch {
+    return 1
+  }
+}
 /** How long the video plays under the cover, muted, before it is shown: YouTube's start-up marks are gone by then. */
 const WARM_MS = 2500
 const HIDE_CONTROLS_MS = 2500
@@ -245,6 +257,9 @@ export function CleanPlayer({
                   warming.current = false
                   target.seekTo(startAt.current, true)
                   if (!wantsMuted.current) target.unMute()
+                  const remembered = savedSpeed()
+                  if (remembered !== 1) target.setPlaybackRate(remembered)
+                  setSpeed(remembered)
                   setTime(startAt.current)
                   setDuration(target.getDuration() || 0)
                   setPhase('playing')
@@ -353,7 +368,20 @@ export function CleanPlayer({
     player.current?.setPlaybackRate(rate)
     setSpeed(rate)
     setSpeedOpen(false)
+    try {
+      if (rate === 1) localStorage.removeItem(SPEED_KEY)
+      else localStorage.setItem(SPEED_KEY, String(rate))
+    } catch {
+      // Storage off: the speed holds for this video only.
+    }
     wake()
+  }
+
+  /** One step faster or slower (the > and < keys). */
+  function stepSpeed(direction: 1 | -1) {
+    const index = SPEEDS.indexOf(speed as (typeof SPEEDS)[number])
+    const next = SPEEDS[Math.min(SPEEDS.length - 1, Math.max(0, (index < 0 ? 2 : index) + direction))]
+    if (next !== speed) changeSpeed(next)
   }
 
   function toggleMute() {
@@ -393,6 +421,8 @@ export function CleanPlayer({
     else if (key === 'arrowright' || key === 'l') seek(time + (key === 'l' ? 10 : 5))
     else if (key === 'f') toggleFull()
     else if (key === 'm') toggleMute()
+    else if (key === '>' || key === '.') stepSpeed(1)
+    else if (key === '<' || key === ',') stepSpeed(-1)
     else return
     event.preventDefault()
   }
@@ -515,9 +545,14 @@ export function CleanPlayer({
               type="button"
               onClick={() => setSpeedOpen((open) => !open)}
               aria-expanded={speedOpen}
-              aria-label={`Playback speed, now ${speed}×`}
-              className="h-8 rounded-[4px] px-2 text-meta font-medium text-white/90 tabular-nums hover:bg-white/15"
+              aria-label={`Playback speed, now ${speed}× (< and > keys)`}
+              title="Playback speed (< and > keys)"
+              className={`flex h-8 items-center gap-1.5 rounded-[4px] px-2 text-meta font-medium tabular-nums hover:bg-white/15 ${
+                speed === 1 ? 'text-white/90' : 'bg-white/15 text-white'
+              }`}
             >
+              <Gauge size={16} aria-hidden="true" />
+              <span className="max-sm:hidden">Speed</span>
               {speed}×
             </button>
             {speedOpen ? (
