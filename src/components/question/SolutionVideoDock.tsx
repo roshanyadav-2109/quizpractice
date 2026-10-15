@@ -2,8 +2,9 @@
 
 import { Suspense, use, useEffect, useLayoutEffect, useState, type RefObject } from 'react'
 import { CornersIn, Play } from '@/components/ui/icons'
-import { parseYouTubeUrl, type YouTubeRef } from '@/lib/youtube/url'
-import { CleanPlayer } from '@/components/video/CleanPlayer'
+import { parseYouTubeUrl } from '@/lib/youtube/url'
+import { CleanPlayer, type VideoSource } from '@/components/video/CleanPlayer'
+import { fetchYouTube } from '@/lib/video-client'
 import { loadSolutions } from './LazySolutionPanel'
 
 /** The folded card: as wide as the white space before the question starts, within these bounds. */
@@ -56,12 +57,16 @@ export function SolutionVideoDock({ questionId, ...rest }: { questionId: string;
 
 function Dock({ questionId, ...rest }: { questionId: string; caption: Caption } & Areas) {
   const solutions = use(loadSolutions(questionId))
-  const url = solutions?.find((solution) => solution.video_url)?.video_url ?? null
-  const video = url ? parseYouTubeUrl(url) : null
+  // A student's explanation carries no link, only that its video is on YouTube: the player asks for it when it opens.
+  const solution = solutions?.find(
+    (row) => row.video === 'youtube' || (row.video_url ? parseYouTubeUrl(row.video_url) !== null : false),
+  )
+  const known = solution?.video_url ? parseYouTubeUrl(solution.video_url) : null
+  const video: VideoSource | null = solution ? (known ?? (() => fetchYouTube(questionId, solution.id))) : null
   return <Frame video={video} {...rest} />
 }
 
-function Frame({ video, bounds, column, caption }: { video: YouTubeRef | null; caption: Caption } & Areas) {
+function Frame({ video, bounds, column, caption }: { video: VideoSource | null; caption: Caption } & Areas) {
   const [open, setOpen] = useState(false)
   const [room, setRoom] = useState({ width: 960, height: 640, contentLeft: 0 })
 
@@ -141,7 +146,7 @@ function Frame({ video, bounds, column, caption }: { video: YouTubeRef | null; c
           {video ? (
             // The site's own player: nothing of YouTube's is shown (components/video/CleanPlayer).
             <div className="min-h-0 w-full flex-1">
-              <CleanPlayer video={video} title="Video solution" autoplay fill />
+              <CleanPlayer source={video} title="Video solution" autoplay fill />
             </div>
           ) : (
             <ComingSoon />

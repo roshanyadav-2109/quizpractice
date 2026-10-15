@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { getSolutionsForQuestion } from '@/lib/queries'
 import { getCurrentProfile } from '@/lib/supabase/server'
 import { mayReadQuestion, noteExplanation } from '@/lib/access'
+import { parseYouTubeUrl } from '@/lib/youtube/url'
 
 /**
  * One question's explanations, asked for only when a signed-in student opens
@@ -10,6 +11,9 @@ import { mayReadQuestion, noteExplanation } from '@/lib/access'
  * (may_read_question, 0034). Without that check the explanations could be
  * walked question by question, so the answer is private to the student and
  * never held by the CDN.
+ *
+ * A video's link is not sent with it, only that there is one and of what kind: the student's browser asks for the
+ * link when Play is pressed (/api/video), so it is never in what the page holds, and every play is noted.
  *
  * The server's own copy is dropped at once when an explanation changes
  * (TAG.solutions); the browser may keep its copy for a minute.
@@ -27,7 +31,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ que
   }
 
   try {
-    const solutions = await getSolutionsForQuestion(questionId)
+    const solutions = (await getSolutionsForQuestion(questionId)).map(({ video_url, ...solution }) => ({
+      ...solution,
+      video_url: null,
+      video: video_url ? (parseYouTubeUrl(video_url) ? ('youtube' as const) : ('link' as const)) : null,
+    }))
     noteExplanation(questionId)
     return NextResponse.json({ solutions }, { headers: { 'Cache-Control': 'private, max-age=60' } })
   } catch {

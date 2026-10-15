@@ -120,31 +120,39 @@ function clock(seconds: number): string {
   return h ? `${h}:${String(m).padStart(2, '0')}:${rest}` : `${m}:${rest}`
 }
 
-type Phase = 'loading' | 'cover' | 'playing' | 'paused' | 'ended' | 'error'
+type Phase = 'cover' | 'loading' | 'playing' | 'paused' | 'ended' | 'error'
+
+/**
+ * Where the video comes from: already known (the teacher's and the admins' screens), or asked for when Play is
+ * pressed (students: see /api/video), so the page never holds it before then.
+ */
+export type VideoSource = YouTubeRef | (() => Promise<YouTubeRef>)
 
 export function CleanPlayer({
-  video,
+  source,
   title,
   autoplay = false,
   fill = false,
 }: {
-  video: YouTubeRef
+  source: VideoSource
   /** What the video is, for screen readers ("Video solution"). */
   title: string
-  /** Start playing as soon as the player is ready (the student has already asked for the video). */
+  /** Start playing at once (the student has already asked for the video by opening it). */
   autoplay?: boolean
   /** Fill the parent's height instead of keeping 16:9 by width. */
   fill?: boolean
 }) {
+  const known = typeof source === 'function' ? null : source
   const box = useRef<HTMLDivElement>(null)
   const host = useRef<HTMLDivElement>(null)
   const player = useRef<YTPlayer | null>(null)
   const hideTimer = useRef<number | undefined>(undefined)
   const labelId = useId()
 
-  const [phase, setPhase] = useState<Phase>('loading')
+  const [phase, setPhase] = useState<Phase>(autoplay ? 'loading' : 'cover')
+  const [problem, setProblem] = useState<string | null>(null)
   const [buffering, setBuffering] = useState(false)
-  const [time, setTime] = useState(video.start ?? 0)
+  const [time, setTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [loaded, setLoaded] = useState(0)
   const [speed, setSpeed] = useState(1)
@@ -157,113 +165,128 @@ export function CleanPlayer({
   const full = native || pseudo
   const [controlsShown, setControlsShown] = useState(true)
 
-  // The warm-up under the cover (see WARM_MS). Refs, because YouTube's callbacks are made once.
+  // One play from Play to the end is a session: a newer one makes everything an older one still sends ignored.
+  const session = useRef(0)
   const warming = useRef(false)
-  const warmed = useRef(false)
   const warmTimer = useRef<number | undefined>(undefined)
+  /** Where the video starts (a link may start it part-way). */
+  const startAt = useRef(0)
   /** Whether the student wants the sound off: the warm-up mutes, and puts this back after. */
   const wantsMuted = useRef(false)
 
-  /** Plays the video under the cover, muted, then from its start in view. */
-  const warmUp = useCallback(
-    (p: YTPlayer) => {
-      warming.current = true
-      setPhase('loading')
-      p.mute()
-      // From the start: after the end, playing on from where it stopped would only end again.
-      p.seekTo(video.start ?? 0, true)
-      p.playVideo()
-    },
-    [video.start],
-  )
+  /**
+   * Takes YouTube's player down and forgets the video: when it ends, and when the student leaves. Nothing of it stays
+   * in the page; playing it again asks for it again.
+   */
+  const teardown = useCallback(() => {
+    session.current += 1
+    window.clearTimeout(warmTimer.current)
+    warmTimer.current = undefined
+    warming.current = false
+    player.current?.destroy()
+    player.current = null
+    host.current?.replaceChildren()
+  }, [])
 
-  // Make the YouTube player inside the oversized host, once per video.
-  useEffect(() => {
-    let cancelled = false
-    let made: YTPlayer | null = null
-    loadApi()
-      .then((YT) => {
-        if (cancelled || !host.current) return
-        const mount = document.createElement('div')
-        host.current.replaceChildren(mount)
-        made = new YT.Player(mount, {
-          host: 'https://www.youtube-nocookie.com',
-          videoId: video.id,
-          width: '100%',
-          height: '100%',
-          playerVars: {
-            autoplay: autoplay ? 1 : 0,
-            controls: 0,
-            disablekb: 1,
-            fs: 0,
-            iv_load_policy: 3,
-            rel: 0,
-            playsinline: 1,
-            cc_load_policy: 0,
-            ...(video.start ? { start: video.start } : {}),
-            origin: window.location.origin,
+  /** Asks for the video, makes YouTube's player, and plays it under the cover, muted, until it can be shown. */
+  const start = useCallback(async () => {
+    teardown()
+    const mine = session.current
+    setPhase('loading')
+    setProblem(null)
+    setBuffering(false)
+    try {
+      const video = typeof source === 'function' ? await source() : source
+      const YT = await loadApi()
+      if (mine !== session.current || !host.current) return
+      startAt.current = video.start ?? 0
+      setTime(startAt.current)
+      const mount = document.createElement('div')
+      host.current.replaceChildren(mount)
+      warming.current = true
+      new YT.Player(mount, {
+        host: 'https://www.youtube-nocookie.com',
+        videoId: video.id,
+        width: '100%',
+        height: '100%',
+        playerVars: {
+          autoplay: 1,
+          mute: 1,
+          controls: 0,
+          disablekb: 1,
+          fs: 0,
+          iv_load_policy: 3,
+          rel: 0,
+          playsinline: 1,
+          cc_load_policy: 0,
+          ...(video.start ? { start: video.start } : {}),
+          origin: window.location.origin,
+        },
+        events: {
+          onReady: ({ target }) => {
+            if (mine !== session.current) {
+              target.destroy()
+              return
+            }
+            player.current = target
+            setDuration(target.getDuration() || 0)
+            target.mute()
+            target.playVideo()
           },
-          events: {
-            onReady: ({ target }) => {
-              if (cancelled) return
-              player.current = target
+          onStateChange: ({ data, target }) => {
+            if (mine !== session.current) return
+            setBuffering(data === STATE.BUFFERING)
+            if (warming.current) {
+              // Under the cover: once it has really played a moment, back to the start, sound as wanted, and show it.
+              if (data === STATE.PLAYING && warmTimer.current === undefined) {
+                warmTimer.current = window.setTimeout(() => {
+                  if (mine !== session.current) return
+                  warmTimer.current = undefined
+                  warming.current = false
+                  target.seekTo(startAt.current, true)
+                  if (!wantsMuted.current) target.unMute()
+                  setTime(startAt.current)
+                  setDuration(target.getDuration() || 0)
+                  setPhase('playing')
+                }, WARM_MS)
+              }
+              return
+            }
+            if (data === STATE.PLAYING) {
+              setPhase('playing')
               setDuration(target.getDuration() || 0)
-              wantsMuted.current = target.isMuted()
-              setMuted(wantsMuted.current)
-              setPhase('cover')
-              if (autoplay) warmUp(target)
-            },
-            onStateChange: ({ data, target }) => {
-              if (cancelled) return
-              setBuffering(data === STATE.BUFFERING)
-              if (warming.current) {
-                // Under the cover: once it has really played a moment, back to the start, sound as wanted, and show it.
-                if (data === STATE.PLAYING && warmTimer.current === undefined) {
-                  warmTimer.current = window.setTimeout(() => {
-                    warmTimer.current = undefined
-                    warming.current = false
-                    warmed.current = true
-                    target.seekTo(video.start ?? 0, true)
-                    if (!wantsMuted.current) target.unMute()
-                    setTime(video.start ?? 0)
-                    setDuration(target.getDuration() || 0)
-                    setPhase('playing')
-                  }, WARM_MS)
-                }
-                return
-              }
-              if (data === STATE.PLAYING) {
-                setPhase('playing')
-                setDuration(target.getDuration() || 0)
-              } else if (data === STATE.PAUSED) {
-                setPhase((current) => (current === 'cover' ? current : 'paused'))
-              } else if (data === STATE.ENDED) {
-                // Our cover goes up at once, so YouTube's end screen of other videos is never seen. Playing again
-                // starts under the cover too.
-                setPhase('ended')
-                warmed.current = false
-                target.pauseVideo()
-              }
-            },
-            onError: () => {
-              if (!cancelled) setPhase('error')
-            },
+            } else if (data === STATE.PAUSED) {
+              setPhase('paused')
+            } else if (data === STATE.ENDED) {
+              // Our cover goes up at once, so YouTube's end screen of other videos is never seen, and the player goes.
+              setPhase('ended')
+              teardown()
+            }
           },
-        })
+          onError: () => {
+            if (mine !== session.current) return
+            setPhase('error')
+            teardown()
+          },
+        },
       })
-      .catch(() => {
-        if (!cancelled) setPhase('error')
-      })
-    return () => {
-      cancelled = true
-      player.current = null
-      warming.current = false
-      warmed.current = false
-      window.clearTimeout(warmTimer.current)
-      warmTimer.current = undefined
-      made?.destroy()
+    } catch (failure) {
+      if (mine !== session.current) return
+      setProblem(failure instanceof Error ? failure.message : null)
+      setPhase('error')
     }
-  }, [video.id, video.start, autoplay, warmUp])
+  }, [source, teardown])
+
+  // Opened to play (the floating video): start at once. Leaving takes the player down either way.
+  useEffect(() => {
+    const soon = autoplay ? window.setTimeout(() => void start(), 0) : undefined
+    return () => {
+      window.clearTimeout(soon)
+      teardown()
+    }
+    // Once, when the player appears: `start` changes with every render of a parent that passes a fresh loader.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // The clock and the loaded bar, while the video runs.
   useEffect(() => {
@@ -297,9 +320,8 @@ export function CleanPlayer({
 
   function play() {
     const p = player.current
-    if (!p) return
-    if (!warmed.current) {
-      if (!warming.current) warmUp(p)
+    if (phase === 'cover' || phase === 'ended' || phase === 'error' || !p) {
+      if (phase !== 'loading') void start()
       return
     }
     p.playVideo()
@@ -324,7 +346,6 @@ export function CleanPlayer({
     const target = Math.min(Math.max(0, to), Math.max(0, duration - 0.5))
     p.seekTo(target, true)
     setTime(target)
-    if (phase === 'ended') setPhase('paused')
     wake()
   }
 
@@ -421,17 +442,22 @@ export function CleanPlayer({
       {/* Our cover: before the first play, after the end, and while anything goes wrong. */}
       {covered ? (
         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-black">
-          {phase !== 'error' ? (
+          {phase !== 'error' && known ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={`https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`}
+              src={`https://i.ytimg.com/vi/${known.id}/hqdefault.jpg`}
               alt=""
               className="absolute inset-0 h-full w-full object-cover opacity-60"
               draggable={false}
             />
           ) : null}
           {phase === 'error' ? (
-            <p className="relative px-6 text-center text-ui text-white/80">The video could not be played. Try again in a moment.</p>
+            <div className="relative flex flex-col items-center gap-3 px-6 text-center">
+              <p className="text-ui text-white/80">{problem ?? 'The video could not be played.'}</p>
+              <button type="button" onClick={play} className="rounded-full bg-white px-4 py-2 text-ui font-medium text-stone-950">
+                Try again
+              </button>
+            </div>
           ) : phase === 'loading' ? (
             <span aria-label="Loading the video" className="relative h-12 w-12 animate-spin rounded-full border-2 border-white/30 border-t-white" />
           ) : (

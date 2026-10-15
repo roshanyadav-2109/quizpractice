@@ -1,12 +1,11 @@
 'use client'
 
 import { Suspense, use } from 'react'
-import type { SolutionRow } from '@/types/db'
-import { SolutionPanel } from './SolutionPanel'
+import { SolutionPanel, type SolutionView } from './SolutionPanel'
 import type { QuestionWithAnswerData } from './QuestionWithAnswer'
 
 /** Each question's explanations, fetched at most once per tab. */
-const loaded = new Map<string, Promise<SolutionRow[] | null>>()
+const loaded = new Map<string, Promise<SolutionView[] | null>>()
 
 /**
  * How long a failed request is remembered. React asks again every time the panel redraws, so a failure that was
@@ -16,12 +15,12 @@ const loaded = new Map<string, Promise<SolutionRow[] | null>>()
 const FAILURE_MEMORY_MS = 30_000
 
 /** Shared with the video dock, so the two never fetch the same question twice. */
-export function loadSolutions(questionId: string): Promise<SolutionRow[] | null> {
+export function loadSolutions(questionId: string): Promise<SolutionView[] | null> {
   let request = loaded.get(questionId)
   if (!request) {
     request = fetch(`/api/solutions/${questionId}`)
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
-      .then((body: { solutions: SolutionRow[] }) => body.solutions)
+      .then((body: { solutions: SolutionView[] }) => body.solutions)
       .catch(() => {
         // Keep the failure for a while so a redraw gets the same answer without another request, then forget it,
         // so opening the question again later tries again.
@@ -67,5 +66,14 @@ function Solutions({ questionId, showKind, question }: { questionId: string; sho
   }
   // Students see the explanation, not who wrote it; the video plays from the
   // dock at the bottom left of the question (SolutionVideoDock).
-  return <SolutionPanel solutions={solutions} showAuthor={false} videoInline={false} showKind={showKind} question={question} />
+  return (
+    <SolutionPanel
+      solutions={solutions}
+      showAuthor={false}
+      videoInline={false}
+      showKind={showKind}
+      question={question}
+      questionId={questionId}
+    />
+  )
 }

@@ -3,13 +3,26 @@ import type { SolutionRow } from '@/types/db'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { parseYouTubeUrl } from '@/lib/youtube/url'
 import { CleanPlayer } from '@/components/video/CleanPlayer'
+import { OnDemandLink } from '@/components/video/OnDemandLink'
+import { fetchYouTube } from '@/lib/video-client'
 import { SketchQuestionProvider } from '@/components/blocks/SketchQuestionCard'
 import type { QuestionWithAnswerData } from './QuestionWithAnswer'
 
-/** What the panel needs of an explanation: the student API's rows, or a full row in the admin review. */
+/**
+ * What the panel needs of an explanation: the student API's rows, or a full row in the admin review. Students' rows
+ * carry no video link, only what kind of video there is (`video`); the link is asked for at Play (/api/video).
+ */
 export type SolutionView = Pick<SolutionRow, 'id' | 'kind' | 'body' | 'video_url'> & {
   author_name?: string | null
   shared?: boolean
+  video?: 'youtube' | 'link' | null
+}
+
+/** Whether an explanation has a video, and of what kind: from the students' rows, or read from the link on staff screens. */
+function videoKind(solution: SolutionView): 'youtube' | 'link' | null {
+  if (solution.video) return solution.video
+  if (!solution.video_url) return null
+  return parseYouTubeUrl(solution.video_url) ? 'youtube' : 'link'
 }
 
 /**
@@ -29,8 +42,11 @@ export function SolutionPanel({
   videoInline = true,
   showKind = true,
   question = null,
+  questionId = null,
 }: {
   solutions: SolutionView[]
+  /** The question the explanations are for: a student's video is asked for under it. */
+  questionId?: string | null
   /** Who wrote it: for staff reviewing; students are not shown it. */
   showAuthor?: boolean
   /** False where a YouTube video plays from the docked frame instead (the exam runner). */
@@ -69,21 +85,21 @@ export function SolutionPanel({
             </div>
           ) : null}
 
-          {solution.video_url && !videoInline && parseYouTubeUrl(solution.video_url) && !solution.body?.length ? (
+          {videoKind(solution) === 'youtube' && !videoInline && !solution.body?.length ? (
             <p className="text-ui text-ink-muted max-md:hidden">This one is explained on video: watch it from the frame at the bottom left.</p>
           ) : null}
 
           {/* Where the docked frame plays it (a tablet up), the video is left out here; a phone plays it here. */}
-          {solution.video_url ? (
+          {videoKind(solution) ? (
             <div
               className={`mt-4 overflow-hidden rounded-card border border-rule bg-surface ${
-                !videoInline && parseYouTubeUrl(solution.video_url) ? 'md:hidden' : ''
+                !videoInline && videoKind(solution) === 'youtube' ? 'md:hidden' : ''
               }`}
             >
               <div className="flex items-center justify-between gap-3 px-4 py-3">
                 <p className="text-ui text-ink">Video solution</p>
               </div>
-              <VideoEmbed url={solution.video_url} />
+              <VideoEmbed solution={solution} questionId={questionId} />
             </div>
           ) : null}
         </section>
@@ -106,10 +122,21 @@ function kindLabel(kind: SolutionView['kind']): string {
   }
 }
 
-function VideoEmbed({ url }: { url: string }) {
-  // A YouTube video plays in the site's own player, with nothing of YouTube's shown (components/video/CleanPlayer).
+function VideoEmbed({ solution, questionId }: { solution: SolutionView; questionId: string | null }) {
+  const url = solution.video_url
+  // A student's: the link is asked for only when Play is pressed, so the page never holds it.
+  if (!url) {
+    if (!questionId) return null
+    if (videoKind(solution) === 'youtube') {
+      return <CleanPlayer source={() => fetchYouTube(questionId, solution.id)} title="Video solution" />
+    }
+    return <OnDemandLink questionId={questionId} solutionId={solution.id} />
+  }
+
+  // Staff screens (the review, the studio) have the link already. A YouTube video plays in the site's own player,
+  // with nothing of YouTube's shown (components/video/CleanPlayer).
   const youtube = parseYouTubeUrl(url)
-  if (youtube) return <CleanPlayer video={youtube} title="Video solution" />
+  if (youtube) return <CleanPlayer source={youtube} title="Video solution" />
 
   const embed = toEmbedUrl(url)
 
