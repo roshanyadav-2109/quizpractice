@@ -1050,6 +1050,13 @@ mark {
   }
 }
 
+/* The study-music player is a dark block in both themes: in the dark theme its ink and surface swap back, so
+   bg-ink stays dark (a step above the panel) and text-surface stays light, along with everything inside it. */
+:root[data-theme='dark'] .qs-stay-dark {
+  --ink: #1f1f1f;
+  --surface: #fafafa;
+}
+
 /* Everything in the study-music panel, form fields and buttons included, is set in the site font. */
 .qs-music,
 .qs-music * {

@@ -535,7 +535,7 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
         aria-hidden={!SHOW_PLAYER}
         className={
           SHOW_PLAYER
-            ? `fixed right-3 bottom-3 z-30 h-[200px] w-[356px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-card bg-ink ${live ? '' : 'hidden'}`
+            ? `fixed right-3 bottom-3 z-30 h-[200px] w-[356px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-card bg-ink qs-stay-dark ${live ? '' : 'hidden'}`
             : 'pointer-events-none fixed top-0 left-[-10000px] h-[200px] w-[200px]'
         }
       />
@@ -587,7 +587,7 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
         </div>
 
         {
-          <div className="mt-2 overflow-hidden rounded-card bg-ink px-4 pt-5 pb-4 text-surface">
+          <div className="qs-stay-dark mt-2 overflow-hidden rounded-card bg-ink px-4 pt-5 pb-4 text-surface">
             <div className="flex justify-center">
               <div className="relative h-36 w-36">
                 {/* The record: grooves, a sheen that turns with it, the song's picture as its label. It turns while the song plays and rests when it is paused. */}
