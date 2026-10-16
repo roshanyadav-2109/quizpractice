@@ -82,30 +82,34 @@ function SketchSvg({
         const href = figureImageUrl(figure.image)
         if (!href) return null
         const region = figure.image.region
-        // A figure cut from a sheet: a window onto its part of the sheet.
-        return region ? (
-          <svg
-            key={index}
-            x={figure.x}
-            y={figure.y}
-            width={figure.w}
-            height={figure.h}
-            viewBox={`${region.x} ${region.y} ${region.width} ${region.height}`}
-            preserveAspectRatio="none"
-          >
-            <image href={href} width={region.sheet_width} height={region.sheet_height} />
-          </svg>
-        ) : (
-          <image
-            key={index}
-            href={href}
-            x={figure.x}
-            y={figure.y}
-            width={figure.w}
-            height={figure.h}
-            // Filled exactly as the board's canvas draws it, so ink written over the figure lines up.
-            preserveAspectRatio="none"
-          />
+        return (
+          <g key={index}>
+            {/* On white, as on the board: a see-through PNG would otherwise show the paper's grid through it. */}
+            <rect x={figure.x} y={figure.y} width={figure.w} height={figure.h} fill="#ffffff" />
+            {region ? (
+              // A figure cut from a sheet: a window onto its part of the sheet.
+              <svg
+                x={figure.x}
+                y={figure.y}
+                width={figure.w}
+                height={figure.h}
+                viewBox={`${region.x} ${region.y} ${region.width} ${region.height}`}
+                preserveAspectRatio="none"
+              >
+                <image href={href} width={region.sheet_width} height={region.sheet_height} />
+              </svg>
+            ) : (
+              <image
+                href={href}
+                x={figure.x}
+                y={figure.y}
+                width={figure.w}
+                height={figure.h}
+                // Filled exactly as the board's canvas draws it, so ink written over the figure lines up.
+                preserveAspectRatio="none"
+              />
+            )}
+          </g>
         )
       })}
 

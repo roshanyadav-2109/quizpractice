@@ -224,10 +224,22 @@ export function figureAspect(ref: CloudinaryRef, img?: HTMLImageElement | null):
   return 4 / 3
 }
 
+/**
+ * A picture on the page sits on white: a question figure or a pasted screenshot is often a PNG with a see-through
+ * background, and without this the paper's grid or dots would show through it.
+ */
+function backFigure(ctx: Ctx, figure: PinnedFigure): void {
+  ctx.save()
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(figure.x, figure.y, figure.w, figure.h)
+  ctx.restore()
+}
+
 export function drawFigure(ctx: Ctx, figure: PinnedFigure, images: FigureImages): void {
   if (figure.card) {
     const card = images.card(figure.card)
     if (card && card.width > 0 && card.height > 0) {
+      backFigure(ctx, figure)
       ctx.drawImage(card.image, 0, 0, card.width, card.height, figure.x, figure.y, figure.w, figure.h)
       return
     }
@@ -246,6 +258,7 @@ export function drawFigure(ctx: Ctx, figure: PinnedFigure, images: FigureImages)
     return
   }
   const source = sourceRect(figure.image, img)
+  backFigure(ctx, figure)
   ctx.drawImage(img, source.x, source.y, source.w, source.h, figure.x, figure.y, figure.w, figure.h)
 }
 
