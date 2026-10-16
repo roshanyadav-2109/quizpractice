@@ -13,12 +13,12 @@ import { examFact } from '@/lib/seo/exam-facts'
 import { paths } from '@/lib/seo/paths'
 import { SITE } from '@/lib/seo/site'
 import { SetupNotice } from '@/components/site/SetupNotice'
-import { Spotlight } from '@/components/site/Spotlight'
 import { SHELL, Trail } from '@/components/site/Page'
 import { BrandInline, ProductBy } from '@/components/site/Brand'
 import { PreparingFor, type Branch } from '@/components/home/PreparingFor'
 import { MistakesCta } from '@/components/home/MistakesCta'
 import { AnnouncementBar } from '@/components/home/AnnouncementBar'
+import { FreeBanner } from '@/components/home/FreeBanner'
 import { getAnnouncements } from '@/lib/announcements'
 import { WhyPractise } from '@/components/home/WhyPractise'
 import { ProductShowcase } from '@/components/home/ProductShowcase'
@@ -265,10 +265,8 @@ export default async function HomePage() {
         </ul>
       </Section>
 
-      {/* -------------------------------------------------------- Highlights */}
-      <div className={SHELL}>
-        <Spotlight placement="home" shared className="pb-14" />
-      </div>
+      {/* --------------------------------------------------------- The price */}
+      <FreeBanner />
 
       {/* ---------------------------------------------------------- Branches */}
       <Section title="What are you preparing for?" link={{ href: '/subjects', label: 'All subjects' }}>

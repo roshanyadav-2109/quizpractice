@@ -354,6 +354,15 @@ mark {
   display: none;
 }
 
+/* The home page's ₹0 card: pale to bright lime, the same in both themes. */
+:root {
+  --promo-from: #eef9cf;
+  --promo-to: #b2ea4c;
+  --promo-ink: #0b4a1f;
+  --promo-muted: #1f5a2e;
+  --promo-rule: rgba(11, 74, 31, 0.18);
+}
+
 /* The home page's announcement bar: a vivid blue in the light theme, orange in the dark one.
    -bg is the bar, -glow the light along its bottom edge, -ink the text on its white pill and arrows. */
 :root {
