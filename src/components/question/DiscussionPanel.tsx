@@ -225,6 +225,11 @@ export function DiscussionThread({
 
     setPosting(false)
     if (postError) {
+      // The database refuses any comment with a link (migration 0060); the draft stays so it can be fixed.
+      if (postError.message.includes('links_not_allowed')) {
+        setError('Links are not allowed in the discussion. Remove the link and post again.')
+        return
+      }
       setError(parentId ? 'Could not post your reply.' : 'Could not post your comment.')
       return
     }
