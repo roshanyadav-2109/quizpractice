@@ -171,7 +171,7 @@ quizspace.unknowniitians.com {
 		not header Cookie *qs_moved=1*
 	}
 	handle @returning {
-		request_header X-Move-To {http.request.uri}
+		request_header X-Move-To {http.request.orig_uri}
 		rewrite * /api/move/export
 		import qs_app
 	}

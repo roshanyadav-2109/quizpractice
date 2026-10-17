@@ -3,7 +3,15 @@
 **Goal (owner, 2026-10-17):** move the site permanently from `quizspace.unknowniitians.com` to `quizspacee.com` with no loss:
 no data, no links, no Google standing that a move can keep, no signed-in session, nothing a student kept in the browser, no downtime.
 
-**Status:** step 1 done (domain in Cloudflare, DNS records, settings). Everything else below is still to do.
+**Status (2026-10-17 ~17:45 IST): MOVED.** quizspacee.com is the main address (release 79ba8b3); the old address 301s every page,
+hands returning browsers over, and still serves the 30-day paths. Done: steps 1, 2, 3 (tested live instead of on a third copy, see
+below), 4b, 4d, 5.1–5.2, IndexNow. **Still the owner's:** 4a (Google sign-in origins: until then "Sign in with Google" fails on the
+new domain), 4c (Cashfree), 4e (Search Console property + Change of Address, Bing Site Move, GA4).
+
+Changed from the plan: the app's own host redirect (next.config.ts) was removed, because during the switch a copy built for one
+address bounced visitors back to the other; Caddy alone decides the address now. With that gone the third copy was not needed:
+Caddy first served the new domain beside the old one (certificates issued while the records were DNS only), then the release built
+for the new address went out, then the final Caddy file.
 
 ## What "no loss" means here, and how each part is kept
 
