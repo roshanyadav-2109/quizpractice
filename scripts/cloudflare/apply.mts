@@ -115,7 +115,7 @@ console.log(`\nDone: ${desired.length} rule(s) are on Cloudflare and read back e
 if (!remove) {
   console.log(
     stage === 0
-      ? '\nNext: prove it keeps a page.   curl -s -o /dev/null -D - -A "Mozilla/5.0" https://quizspace.unknowniitians.com/about | grep -i cf-cache-status   (run twice: MISS, then HIT)\nIf the second answer is never HIT, stop here and read deploy/cloudflare/README.md ("If the canary never hits").'
+      ? '\nNext: prove it keeps a page.   curl -s -o /dev/null -D - -A "Mozilla/5.0" https://quizspacee.com/about | grep -i cf-cache-status   (run twice: MISS, then HIT)\nIf the second answer is never HIT, stop here and read deploy/cloudflare/README.md ("If the canary never hits").'
       : '\nNext: watch it.   deploy/cloudflare/README.md ("After applying") lists what to look at.',
   )
 }

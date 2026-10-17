@@ -259,10 +259,10 @@ function SceneEveryPaper({ a }: SceneProps) {
   return (
     <>
       <Caption a={a} title="Every IITM BS paper, in one place." body="Qualifier, Quiz 1, Quiz 2 and End Term papers for every subject, with answers. Free." />
-      <Browser src="/showcase/d-papers.webp" url="quizspace.unknowniitians.com/exam/end-term" className="top-[9cqw] left-[52cqw] w-[42cqw]" dim style={a('sc-tilt', 1300)} />
+      <Browser src="/showcase/d-papers.webp" url="quizspacee.com/exam/end-term" className="top-[9cqw] left-[52cqw] w-[42cqw]" dim style={a('sc-tilt', 1300)} />
       <div className="absolute top-[15cqw] left-[39cqw] hidden w-[47cqw] md:block" style={a('sc-tilt', 1300, 160)}>
         <div style={float(a, 1500)}>
-          <Browser src="/showcase/d-home.webp" url="quizspace.unknowniitians.com" className="relative !block w-full" />
+          <Browser src="/showcase/d-home.webp" url="quizspacee.com" className="relative !block w-full" />
         </div>
       </div>
       <Phone src="/showcase/m-home.webp" className="top-[50cqw] left-[27cqw] w-[46cqw] md:top-[19cqw] md:left-[81cqw] md:w-[14cqw]" style={a('sc-from-right', 1200, 650)} />
@@ -279,7 +279,7 @@ function SceneFind({ a }: SceneProps) {
   return (
     <>
       <Caption a={a} title="Find your subject in a second." body="Every level of Data Science and Electronic Systems, and a search that knows course codes and nicknames." />
-      <Browser src="/showcase/d-subjects.webp" url="quizspace.unknowniitians.com/program/data-science" className="top-[8cqw] left-[40cqw] w-[54cqw]" style={a('sc-rise', 1100)} />
+      <Browser src="/showcase/d-subjects.webp" url="quizspacee.com/program/data-science" className="top-[8cqw] left-[40cqw] w-[54cqw]" style={a('sc-rise', 1100)} />
       {/* The search box, typing. */}
       <div className="absolute top-[13.5cqw] left-[47cqw] hidden w-[30cqw] md:block" style={a('sc-pop', 700, 700)}>
         <div className="flex items-center gap-[0.8cqw] rounded-full bg-white px-[1.4cqw] py-[0.9cqw] text-[1.3cqw] text-[#0c0a09] shadow-[0_1.5cqw_3cqw_-0.5cqw_rgba(0,0,0,0.45)] ring-2 ring-[#1d4ed8]">
@@ -308,7 +308,7 @@ function SceneExam({ a, running }: SceneProps) {
       <Caption a={a} title="Sit the real exam screen." body="The timer, palette, Mark for Review and Save & Next of the IITM exam portal, so nothing is new on the day." />
       <Browser
         src="/showcase/d-exam.webp"
-        url="quizspace.unknowniitians.com/practice"
+        url="quizspacee.com/practice"
         className="top-[8cqw] left-[38cqw] w-[56cqw]"
         style={a('sc-rise', 1100)}
         imageStyle={a('sc-zoom', 6000, 400, 'linear')}
@@ -363,7 +363,7 @@ function SceneAnswers({ a }: SceneProps) {
   return (
     <>
       <Caption a={a} title="Check every answer." body="Reveal the answer key on any question, on your phone or your laptop, and see what you got right." />
-      <Browser src="/showcase/d-learn.webp" url="quizspace.unknowniitians.com/practice" className="top-[12cqw] left-[36cqw] w-[40cqw]" dim style={a('sc-rise', 1100)} />
+      <Browser src="/showcase/d-learn.webp" url="quizspacee.com/practice" className="top-[12cqw] left-[36cqw] w-[40cqw]" dim style={a('sc-rise', 1100)} />
       <Phone src="/showcase/m-q-before.webp" className="top-[44cqw] left-[20cqw] w-[60cqw] md:top-[3.5cqw] md:left-[62cqw] md:w-[22cqw]" style={a('sc-rise', 1100, 250)}>
         <Image src="/showcase/m-q-after.webp" alt="" fill unoptimized sizes="30vw" className="object-cover object-top" style={a('sc-fade', 450, 2100)} />
         {/* The tap on "Show answer". */}
@@ -395,7 +395,7 @@ function SceneSolutions({ a }: SceneProps) {
   return (
     <>
       <Caption a={a} title="Watch the solution." body="Teachers work each question out on a board, and the video opens right beside it while you practise." />
-      <Browser src="/showcase/d-learn.webp" url="quizspace.unknowniitians.com/practice" className="top-[8cqw] left-[38cqw] w-[56cqw]" dim style={a('sc-rise', 1000)} />
+      <Browser src="/showcase/d-learn.webp" url="quizspacee.com/practice" className="top-[8cqw] left-[38cqw] w-[56cqw]" dim style={a('sc-rise', 1000)} />
       {/* The solution card, growing from its corner into the video. */}
       <div className="absolute top-[50cqw] left-[8cqw] z-10 w-[84cqw] md:top-[13cqw] md:left-[44cqw] md:w-[42cqw]" style={{ transformOrigin: 'bottom left', ...a('sc-grow', 1100, 800) }}>
         <div className="overflow-hidden rounded-[1cqw] bg-[#115e59] shadow-[0_3cqw_6cqw_-1.5cqw_rgba(0,0,0,0.7)] ring-1 ring-[#134e4a]">
@@ -449,7 +449,7 @@ function SceneProgress({ a }: SceneProps) {
       <Caption a={a} title="See where your marks go." body="Scores, speed and accuracy after every paper, and a mistake bank that brings wrong answers back." />
       <div className="absolute top-[9cqw] left-[38cqw] hidden w-[50cqw] md:block" style={a('sc-tilt', 1200)}>
         <div style={float(a, 1400)}>
-          <Browser src="/showcase/d-dashboard.webp" url="quizspace.unknowniitians.com/dashboard" className="relative !block w-full" imageStyle={{ objectPosition: 'left top' }} />
+          <Browser src="/showcase/d-dashboard.webp" url="quizspacee.com/dashboard" className="relative !block w-full" imageStyle={{ objectPosition: 'left top' }} />
         </div>
       </div>
       <Phone src="/showcase/m-mistakes.webp" className="top-[50cqw] left-[27cqw] w-[46cqw] md:top-[21cqw] md:left-[81cqw] md:w-[14cqw]" style={a('sc-from-right', 1200, 700)} />

@@ -43,7 +43,7 @@ export default function Demo() {
       <h1 className="text-2xl font-medium text-ink">What the person sees when we stop them</h1>
       <p className="mb-8 mt-1 text-sm text-ink-muted">Local demo, nothing here is on the live site. Cases 1 and 2 are the two that apply to the scraper today.</p>
 
-      <Panel n={1} where="Before our site: the Vercel firewall" title="He opens quizspace.unknowniitians.com from the blocked address 122.176.158.89">
+      <Panel n={1} where="Before our site: the Vercel firewall" title="He opens quizspacee.com from the blocked address 122.176.158.89">
         <div className="bg-white p-8 font-sans text-black">
           <p className="mb-4 rounded bg-yellow-100 px-3 py-2 text-xs text-yellow-900">
             Approximation. Vercel sends the real page itself; I cannot reproduce its exact wording. What is certain: status <b>403 Forbidden</b>, header <b>x-vercel-mitigated: deny</b>, and the request never reaches our site.

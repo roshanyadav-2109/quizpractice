@@ -3,7 +3,7 @@
  *
  *   npx tsx scripts/cloudflare/purge.mts --everything --apply            every copy (what a deploy does)
  *   npx tsx scripts/cloudflare/purge.mts --prefix=/pyq/java,/exam --apply   everything under those addresses, with every query string
- *   npx tsx scripts/cloudflare/purge.mts --files=https://quizspace.unknowniitians.com/ --apply
+ *   npx tsx scripts/cloudflare/purge.mts --files=https://quizspacee.com/ --apply
  *
  * Free plan limits (documented by Cloudflare): 5 purge requests a minute, 100 files or prefixes in one request. Needs a token with
  * Zone > Cache Purge > Purge (CLOUDFLARE_PURGE_TOKEN).

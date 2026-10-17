@@ -528,7 +528,7 @@ group('\nthe apply and purge tools, against a pretend Cloudflare API (your real 
   check(r.code === 0 && held()?.length === 3 && held()!.every((x) => x.ref?.startsWith('qs-cache-')) && held()!.at(-1)?.ref === 'qs-cache-never', 'stage 1 replaces the canary with three rules, the "never" rule last', JSON.stringify(held()?.map((x) => x.ref)))
 
   // Somebody else's rule is protected.
-  const foreign: FakeRule = { id: 'dash1', description: 'a rule made in the dashboard', expression: '(http.host eq "quizspace.unknowniitians.com")', action: 'set_cache_settings', action_parameters: { cache: true } }
+  const foreign: FakeRule = { id: 'dash1', description: 'a rule made in the dashboard', expression: '(http.host eq "quizspacee.com")', action: 'set_cache_settings', action_parameters: { cache: true } }
   zone.rules = [foreign]
   r = await run('apply', ['--stage=1', '--apply'])
   check(r.code === 1 && held()!.length === 1 && /did not make/.test(r.out), 'a rule it did not make stops it, and nothing is changed', r.out.slice(-300))

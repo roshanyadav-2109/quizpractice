@@ -3,7 +3,7 @@
     {
       "ref": "qs-cache-public-pages",
       "description": "Public pages, sitemaps and llms files (never with rsc in the query): stored when the server says they may be (s-maxage). [managed by scripts/cloudflare, do not edit by hand]",
-      "expression": "((http.host eq \"quizspace.unknowniitians.com\") and ((http.request.uri.path in {\"/\" \"/about\" \"/sitemap.xml\" \"/llms.txt\" \"/llms-full.txt\"}) or (starts_with(http.request.uri.path, \"/pyq/\") or starts_with(http.request.uri.path, \"/exam/\") or starts_with(http.request.uri.path, \"/program/\") or starts_with(http.request.uri.path, \"/year/\") or starts_with(http.request.uri.path, \"/sitemaps/\"))) and (not (lower(http.request.uri.query) contains \"rsc\")))",
+      "expression": "((http.host eq \"quizspacee.com\") and ((http.request.uri.path in {\"/\" \"/about\" \"/sitemap.xml\" \"/llms.txt\" \"/llms-full.txt\"}) or (starts_with(http.request.uri.path, \"/pyq/\") or starts_with(http.request.uri.path, \"/exam/\") or starts_with(http.request.uri.path, \"/program/\") or starts_with(http.request.uri.path, \"/year/\") or starts_with(http.request.uri.path, \"/sitemaps/\"))) and (not (lower(http.request.uri.query) contains \"rsc\")))",
       "action": "set_cache_settings",
       "action_parameters": {
         "cache": true,
@@ -22,7 +22,7 @@
     {
       "ref": "qs-cache-music-search",
       "description": "Song search answers (public JSON, max-age=300). [managed by scripts/cloudflare, do not edit by hand]",
-      "expression": "((http.host eq \"quizspace.unknowniitians.com\") and (http.request.uri.path eq \"/api/music/search\"))",
+      "expression": "((http.host eq \"quizspacee.com\") and (http.request.uri.path eq \"/api/music/search\"))",
       "action": "set_cache_settings",
       "action_parameters": {
         "cache": true,
@@ -38,7 +38,7 @@
     {
       "ref": "qs-cache-never",
       "description": "Never stored: private areas, the trap and the APIs. [managed by scripts/cloudflare, do not edit by hand]",
-      "expression": "((http.host eq \"quizspace.unknowniitians.com\") and ((starts_with(lower(http.request.uri.path), \"/api/\") or starts_with(lower(http.request.uri.path), \"/admin\") or starts_with(lower(http.request.uri.path), \"/teach\") or starts_with(lower(http.request.uri.path), \"/dashboard\") or starts_with(lower(http.request.uri.path), \"/mistakes\") or starts_with(lower(http.request.uri.path), \"/result\") or starts_with(lower(http.request.uri.path), \"/practice\") or starts_with(lower(http.request.uri.path), \"/paper\") or starts_with(lower(http.request.uri.path), \"/search\") or starts_with(lower(http.request.uri.path), \"/auth\") or starts_with(lower(http.request.uri.path), \"/login\") or starts_with(lower(http.request.uri.path), \"/all-questions\") or starts_with(lower(http.request.uri.path), \"/csp-report\") or starts_with(lower(http.request.uri.path), \"/course\") or starts_with(lower(http.request.uri.path), \"/browse\") or starts_with(lower(http.request.uri.path), \"/subjects\") or starts_with(lower(http.request.uri.path), \"/demo-blocked\") or starts_with(lower(http.request.uri.path), \"/print\") or starts_with(lower(http.request.uri.path), \"/subject\")) and (not (http.request.uri.path eq \"/api/music/search\"))))",
+      "expression": "((http.host eq \"quizspacee.com\") and ((starts_with(lower(http.request.uri.path), \"/api/\") or starts_with(lower(http.request.uri.path), \"/admin\") or starts_with(lower(http.request.uri.path), \"/teach\") or starts_with(lower(http.request.uri.path), \"/dashboard\") or starts_with(lower(http.request.uri.path), \"/mistakes\") or starts_with(lower(http.request.uri.path), \"/result\") or starts_with(lower(http.request.uri.path), \"/practice\") or starts_with(lower(http.request.uri.path), \"/paper\") or starts_with(lower(http.request.uri.path), \"/search\") or starts_with(lower(http.request.uri.path), \"/auth\") or starts_with(lower(http.request.uri.path), \"/login\") or starts_with(lower(http.request.uri.path), \"/all-questions\") or starts_with(lower(http.request.uri.path), \"/csp-report\") or starts_with(lower(http.request.uri.path), \"/course\") or starts_with(lower(http.request.uri.path), \"/browse\") or starts_with(lower(http.request.uri.path), \"/subjects\") or starts_with(lower(http.request.uri.path), \"/demo-blocked\") or starts_with(lower(http.request.uri.path), \"/print\") or starts_with(lower(http.request.uri.path), \"/subject\")) and (not (http.request.uri.path eq \"/api/music/search\"))))",
       "action": "set_cache_settings",
       "action_parameters": {
         "cache": false
@@ -48,7 +48,7 @@
     {
       "ref": "qs-cache-public-rsc",
       "description": "Stage 2: the navigation payloads (?_rsc=) of the public page families, keyed by their full URL. Only the exact, lower-case parameter. [managed by scripts/cloudflare, do not edit by hand]",
-      "expression": "((http.host eq \"quizspace.unknowniitians.com\") and (http.request.uri.query contains \"_rsc=\") and ((http.request.uri.path in {\"/\" \"/about\"}) or (starts_with(http.request.uri.path, \"/pyq/\") or starts_with(http.request.uri.path, \"/exam/\") or starts_with(http.request.uri.path, \"/program/\") or starts_with(http.request.uri.path, \"/year/\"))))",
+      "expression": "((http.host eq \"quizspacee.com\") and (http.request.uri.query contains \"_rsc=\") and ((http.request.uri.path in {\"/\" \"/about\"}) or (starts_with(http.request.uri.path, \"/pyq/\") or starts_with(http.request.uri.path, \"/exam/\") or starts_with(http.request.uri.path, \"/program/\") or starts_with(http.request.uri.path, \"/year/\"))))",
       "action": "set_cache_settings",
       "action_parameters": {
         "cache": true,

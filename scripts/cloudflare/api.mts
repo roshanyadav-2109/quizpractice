@@ -4,14 +4,14 @@
  *
  *   CLOUDFLARE_CACHE_TOKEN   needs: Zone > Cache Rules > Edit   (apply.mts; also: Account > Account Rulesets > Edit may be asked for)
  *   CLOUDFLARE_PURGE_TOKEN   needs: Zone > Cache Purge > Purge  (purge.mts, deploy.sh)
- *   CLOUDFLARE_ZONE_ID       optional; the zone of unknowniitians.com is the default below
+ *   CLOUDFLARE_ZONE_ID       optional; the zone of quizspacee.com is the default below
  *   CLOUDFLARE_API_BASE      optional; only for tests against a fake API
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 /** The zone of unknowniitians.com (an identifier, not a secret). */
-const DEFAULT_ZONE = '3eb55ad2f6e9fecf61485bc5e84d48b1'
+const DEFAULT_ZONE = '464088c30e7b7cea874026b38bb34106'
 
 function dotenv(): Record<string, string> {
   const file = fileURLToPath(new URL('../../.env.local', import.meta.url))
@@ -32,7 +32,7 @@ export const settings = {
   cacheToken: env.CLOUDFLARE_CACHE_TOKEN || env.CLOUDFLARE_API_TOKEN || '',
   purgeToken: env.CLOUDFLARE_PURGE_TOKEN || env.CLOUDFLARE_API_TOKEN || '',
   /** Where the preflight looks: the live site, unless a test points it at a local chain. */
-  liveBase: (env.EDGE_LIVE_BASE || 'https://quizspace.unknowniitians.com').replace(/\/$/, ''),
+  liveBase: (env.EDGE_LIVE_BASE || 'https://quizspacee.com').replace(/\/$/, ''),
 }
 
 export interface ApiReply<T = unknown> {

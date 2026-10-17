@@ -19,7 +19,7 @@ const at = (stage: Stage, path: string, query = '', host = HOST) => decide(rules
 test('every rule is limited to this site, so the rest of the zone is never touched', () => {
   for (const stage of [0, 1, 2] as const) {
     for (const rule of toCloudflare(rulesForStage(stage)).rules) {
-      assert.ok(rule.expression.startsWith('((http.host eq "quizspace.unknowniitians.com")'), `${stage}/${rule.ref}: ${rule.expression}`)
+      assert.ok(rule.expression.startsWith('((http.host eq "quizspacee.com")'), `${stage}/${rule.ref}: ${rule.expression}`)
     }
   }
   assert.equal(at(1, '/pyq/java', '', 'www.unknowniitians.com').eligible, false)
@@ -173,7 +173,7 @@ test('payload shape: bypass says only cache:false; the rest follow the server, n
 
 test('expressions read as intended', () => {
   const stage1 = toCloudflare(rulesForStage(1)).rules
-  assert.equal(stage1[1].expression, '((http.host eq "quizspace.unknowniitians.com") and (http.request.uri.path eq "/api/music/search"))')
+  assert.equal(stage1[1].expression, '((http.host eq "quizspacee.com") and (http.request.uri.path eq "/api/music/search"))')
   const never = stage1.at(-1)!.expression
   assert.ok(never.includes('starts_with(lower(http.request.uri.path), "/admin")'))
   assert.ok(never.includes('(not (http.request.uri.path eq "/api/music/search"))'))

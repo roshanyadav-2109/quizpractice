@@ -19,7 +19,7 @@ export function localCaddyfile(real: string, options: { port: number; upstream: 
     text = typeof pattern === 'string' ? text.split(pattern).join(replacement) : text.replace(pattern, replacement)
     if (text === before) throw new Error(`deploy/vps/quizspace.caddy no longer has what this script rewrites (${what}); update scripts/cloudflare/caddy-local.mts`)
   }
-  must('quizspace.unknowniitians.com {', `:${options.port} {`, 'the site address')
+  must('quizspacee.com {', `:${options.port} {`, 'the site address')
   must(/\tlog \{[\s\S]*?\n\t\}\n/, '\tlog {\n\t\toutput discard\n\t\tformat json\n\t}\n', 'the access log block')
   const upstreams = ([] as number[]).concat(options.upstream).map((port) => `127.0.0.1:${port}`).join(' ')
   must(/reverse_proxy 127\.0\.0\.1:3100 127\.0\.0\.1:3101 \{/, `reverse_proxy ${upstreams} {`, 'the upstream')

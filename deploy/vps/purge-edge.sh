@@ -9,12 +9,12 @@ set -uo pipefail
 
 ENV_FILE="${ENV_FILE:-/srv/quizspace/shared/.env.local}"
 API="${CF_API_BASE:-https://api.cloudflare.com/client/v4}"
-HOST="quizspace.unknowniitians.com"
+HOST="quizspacee.com"
 
 value() { grep -E "^$1=" "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//"; }
 TOKEN="$(value CLOUDFLARE_PURGE_TOKEN)"
 ZONE="$(value CLOUDFLARE_ZONE_ID)"
-ZONE="${ZONE:-3eb55ad2f6e9fecf61485bc5e84d48b1}"
+ZONE="${ZONE:-464088c30e7b7cea874026b38bb34106}"
 
 if [ -z "$TOKEN" ]; then
   echo "purge-edge: no CLOUDFLARE_PURGE_TOKEN in $ENV_FILE" >&2

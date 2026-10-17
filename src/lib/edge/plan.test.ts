@@ -5,7 +5,7 @@ import { differences, isManaged, planCacheRules, purgeBody, sameExpression, type
 
 const ours = toCloudflare(rulesForStage(1)).rules
 const mine = (rule: (typeof ours)[number], id: string): LiveRule => ({ ...rule, id, version: '3', last_updated: '2026-10-08T00:00:00Z' })
-const theirs: LiveRule = { id: 'abc', description: 'cache images for a day', expression: '(http.host eq "quizspace.unknowniitians.com")', action: 'set_cache_settings', action_parameters: { cache: true }, enabled: true, version: '1', last_updated: 'x' }
+const theirs: LiveRule = { id: 'abc', description: 'cache images for a day', expression: '(http.host eq "quizspacee.com")', action: 'set_cache_settings', action_parameters: { cache: true }, enabled: true, version: '1', last_updated: 'x' }
 
 test('an empty zone gets exactly our rules', () => {
   const plan = planCacheRules([], ours, { keepOthers: false })

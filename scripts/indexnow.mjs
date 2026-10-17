@@ -11,7 +11,7 @@
 // submitter owns the site. It is public by design. SITE_URL overrides the site.
 import fs from 'node:fs'
 
-const site = (process.env.SITE_URL ?? 'https://quizspace.unknowniitians.com').replace(/\/$/, '')
+const site = (process.env.SITE_URL ?? 'https://quizspacee.com').replace(/\/$/, '')
 const keyFile = fs.readdirSync(new URL('../public/', import.meta.url)).find((name) => /^[0-9a-f]{32}\.txt$/.test(name))
 if (!keyFile) throw new Error('No IndexNow key file in public/ (a 32-hex-character name ending in .txt).')
 const key = keyFile.replace(/\.txt$/, '')

@@ -10,7 +10,7 @@ import { anyAffectsPublicPages } from './tags'
  * environment without it behave exactly as before. It never throws and never waits: saving always succeeds, the purge follows within
  * a moment (see purge-scheduler.ts for how bursts are gathered to stay inside Cloudflare's Free-plan limit).
  */
-const DEFAULT_ZONE = '3eb55ad2f6e9fecf61485bc5e84d48b1'
+const DEFAULT_ZONE = '464088c30e7b7cea874026b38bb34106'
 
 const settings = () => ({
   token: process.env.CLOUDFLARE_PURGE_TOKEN ?? '',

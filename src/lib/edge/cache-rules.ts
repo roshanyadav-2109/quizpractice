@@ -18,7 +18,7 @@
  *   2  also the Next.js navigation payloads (`?_rsc=`). These need the origin guard in deploy/vps/quizspace.caddy first.
  */
 
-export const HOST = 'quizspace.unknowniitians.com'
+export const HOST = 'quizspacee.com'
 
 export type Stage = 0 | 1 | 2
 

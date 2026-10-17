@@ -1,7 +1,12 @@
 # Quiz Space (a separate project: /srv/quizspace, service quizspace, port 3100). Added 2026-10-03.
 # Kept in its own file so the other sites in /etc/caddy/Caddyfile are never edited for it:
 # /etc/caddy/Caddyfile has one line, `import /etc/caddy/quizspace.caddy`.
-quizspace.unknowniitians.com {
+#
+# 2026-10-17: the site moved to quizspacee.com (docs/domain-move-quizspacee.md). The old address keeps working for good as a
+# permanent redirect, and for 30 days also answers what open tabs and teachers still need from it (see its block below).
+# The pieces both addresses share are snippets, so they can never drift apart.
+
+(qs_visitor) {
 	encode zstd gzip
 
 	# Behind Cloudflare the connection comes from a Cloudflare address and the visitor's own address is in
@@ -24,7 +29,7 @@ quizspace.unknowniitians.com {
 	# (A handle block, not a bare respond: Caddy runs handle blocks before bare respond lines, and the cache policy further down is in
 	# handle blocks, which would otherwise answer a direct connection before this lock could.)
 	handle @bypass {
-		respond "Use https://quizspace.unknowniitians.com" 403
+		respond "Use https://quizspacee.com" 403
 	}
 
 	# A connection that copied the question bank; the app also blocks by address and account.
@@ -44,6 +49,9 @@ quizspace.unknowniitians.com {
 		}
 		format json
 	}
+}
+
+(qs_headers) {
 	# Vercel added HSTS by itself; on the server it has to be said. Only for this host (no subdomains, no preload).
 	header {
 		Strict-Transport-Security "max-age=31536000"
@@ -53,10 +61,12 @@ quizspace.unknowniitians.com {
 		# REPORT-ONLY: the browser lists what this policy would block (to /csp-report, logged by the app) and blocks
 		# nothing. Tune the lists from those reports, then rename the header to Content-Security-Policy to enforce
 		# it. See docs/security-headers.md. Written without the header's own line breaks, as one long value.
-		Reporting-Endpoints `csp="https://quizspace.unknowniitians.com/csp-report"`
+		Reporting-Endpoints `csp="https://{host}/csp-report"`
 		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://www.googletagmanager.com https://www.google-analytics.com https://www.youtube.com https://s.ytimg.com https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://res.cloudinary.com https://img.unknowniitians.com https://lh3.googleusercontent.com https://i.ytimg.com https://www.google-analytics.com https://www.googletagmanager.com https://*.google-analytics.com; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://accounts.google.com; worker-src 'self' blob:; media-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com; report-uri /csp-report; report-to csp"
 	}
+}
 
+(qs_cache) {
 	# ---- What a cache in front of this site (Cloudflare) may keep: see deploy/cloudflare/README.md ----------------------------
 	# 1. Next.js marks its navigation requests with ?_rsc=<hash> AND the header "RSC: 1"; the page and its navigation payload share
 	#    one address apart from that. A request with the hash but without the header is not a navigation: it is a crawler that found
@@ -108,7 +118,9 @@ quizspace.unknowniitians.com {
 		header Cache-Control "public, max-age=31536000, immutable"
 		file_server
 	}
+}
 
+(qs_app) {
 	# The app reads the visitor address from X-Real-IP (its limits, blocks and the activity record), set above.
 	# Two copies of the app (A on 3100, B on 3101): each uses about one core, so two double what the site can serve.
 	# Least busy copy first; if one is restarting (a deploy) or down, the other takes the request.
@@ -118,5 +130,60 @@ quizspace.unknowniitians.com {
 		lb_try_interval 250ms
 		fail_duration 5s
 		max_fails 2
+	}
+}
+
+quizspacee.com {
+	import qs_visitor
+	import qs_headers
+	import qs_cache
+	import qs_app
+}
+
+# One address only: www goes to the bare domain.
+www.quizspacee.com {
+	header Cache-Control "no-store"
+	redir https://quizspacee.com{uri} 301
+}
+
+# The old address. Every page is a permanent (301) redirect to the same address on quizspacee.com, which is what moves
+# the site's standing in search to the new domain; keep it for good.
+quizspace.unknowniitians.com {
+	import qs_visitor
+	import qs_headers
+
+	# For 30 days after the move (remove after 2026-11-16, keep the redirect): what a tab left open across the move still
+	# asks this address for (its data calls, its script files, the pictures, the CSP reports), the sign-in return
+	# (/auth, for an email link sent before the move), and the teachers' studio and admin (a recording waiting to
+	# upload is kept by the browser for this address only). The app leaves these paths alone too (next.config.ts).
+	@stillHere path /api/* /_next/* /art/* /brand/* /showcase/* /promo/* /runtimes/* /favicon.ico /csp-report /auth/* /teach /teach/* /admin /admin/*
+	handle @stillHere {
+		import qs_cache
+		import qs_app
+	}
+
+	# A returning browser (it has the site's device cookie and has not been moved yet) goes through the one-time handover
+	# page, which takes its sign-in and saved work across, then on to the same page on the new address. Crawlers carry no
+	# cookies and a first visit has none: both get the plain 301 below.
+	@returning {
+		method GET
+		header Cookie *qs_did=*
+		not header Cookie *qs_moved=1*
+	}
+	handle @returning {
+		request_header X-Move-To {http.request.uri}
+		rewrite * /api/move/export
+		import qs_app
+	}
+
+	# Everything else: the same address on quizspacee.com, never kept by a cache (the handover above depends on cookies).
+	@notGet not method GET HEAD
+	handle @notGet {
+		header Cache-Control "no-store"
+		redir https://quizspacee.com{uri} 308
+	}
+	handle {
+		header Cache-Control "no-store"
+		redir https://quizspacee.com{uri} 301
 	}
 }

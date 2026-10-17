@@ -8,31 +8,11 @@ import type { NextConfig } from 'next'
 const indexable = process.env.VERCEL_ENV === undefined || process.env.VERCEL_ENV === 'production'
 
 /**
- * The one address the site answers on. In production any other host — the
- * project's *.vercel.app aliases — is sent here permanently, so links and
- * crawlers consolidate on a single domain. API routes are left alone: the
- * cron and OAuth callbacks must not be bounced.
+ * Which address the site answers on is decided by Caddy (deploy/vps/quizspace.caddy), not here: since the move to
+ * quizspacee.com (docs/domain-move-quizspacee.md) the old address and www are sent there by the server, with a one-time
+ * handover for returning browsers. The app used to redirect every other host itself (for Vercel's *.vercel.app aliases);
+ * during a move that fights the server's redirect, a copy built for one address bouncing visitors back to the other.
  */
-const canonical = (() => {
-  try {
-    return process.env.NEXT_PUBLIC_SITE_URL ? new URL(process.env.NEXT_PUBLIC_SITE_URL) : null
-  } catch {
-    return null
-  }
-})()
-const hostRedirects =
-  process.env.VERCEL_ENV === 'production' && canonical && !canonical.hostname.endsWith('localhost')
-    ? [
-        {
-          // The image folders are left alone too: Next's image optimiser fetches /art/... from itself with no Host
-          // header at all, so a host rule can never exempt it, and the redirect made every icon fail when self-hosted.
-          source: '/:path((?!api/|art/|brand/|showcase/).*)',
-          missing: [{ type: 'host' as const, value: canonical.host }],
-          destination: `${canonical.origin}/:path`,
-          permanent: true,
-        },
-      ]
-    : []
 
 const nextConfig: NextConfig = {
   // Development only: other devices on the network (a phone, to check the site
@@ -72,7 +52,6 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      ...hostRedirects,
       // The printable worksheet is gone. Old links and bookmarks land on the
       // paper's page instead of a 404. Temporary, so nothing caches it for
       // good in case a download ever comes back.

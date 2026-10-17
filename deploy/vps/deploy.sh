@@ -56,9 +56,9 @@ ssh_ "set -e
     unit=\${unit_port%%:*}; port=\${unit_port##*:}
     systemctl restart \$unit
     for i in \$(seq 1 30); do
-      code=\$(curl -s -o /dev/null -m 5 -w '%{http_code}' -H 'Host: quizspace.unknowniitians.com' http://127.0.0.1:\$port/ || true)
+      code=\$(curl -s -o /dev/null -m 5 -w '%{http_code}' -H 'Host: quizspacee.com' http://127.0.0.1:\$port/ || true)
       # The first music search of a copy reads the song catalogue (several seconds): done here, so no student waits for it.
-      [ \"\$code\" = 200 ] && { echo \"\$unit (port \$port) answers 200\"; curl -s -o /dev/null -m 90 -H 'Host: quizspace.unknowniitians.com' 'http://127.0.0.1:'\$port'/api/music/search?q=warm' || true; break; }
+      [ \"\$code\" = 200 ] && { echo \"\$unit (port \$port) answers 200\"; curl -s -o /dev/null -m 90 -H 'Host: quizspacee.com' 'http://127.0.0.1:'\$port'/api/music/search?q=warm' || true; break; }
       sleep 2
       if [ \$i = 30 ]; then
         echo \"the new release did not come up on \$unit: going back\"
@@ -82,4 +82,4 @@ fi
 if [ "$purged" = 0 ]; then
   echo "warning: Cloudflare was NOT purged (no token on the server or here, or it refused): its copies of pages expire by themselves, a day at the longest. Only matters once cache rules are on."
 fi
-echo "live: https://quizspace.unknowniitians.com (release $SHA)"
+echo "live: https://quizspacee.com (release $SHA)"
