@@ -101,6 +101,8 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: SESSION_SCRIPT }} />
         {/* For AI agents: the site described in plain text (llmstxt.org). */}
         <link rel="describedby" type="text/plain" href="/llms.txt" />
+        {/* Google Analytics 4, on production only: in the head, where Google's tag check looks for it. */}
+        <GoogleAnalytics />
       </head>
       <body
         className={`${lexend.variable} ${jetbrainsMono.variable} flex min-h-screen flex-col antialiased`}
@@ -134,8 +136,6 @@ export default function RootLayout({
         <OfflineBanner />
         {/* A one-time announcement of the study music, on public pages only. */}
         <MusicPromo />
-        {/* Google Analytics 4, on production only. */}
-        <GoogleAnalytics />
       </body>
     </html>
   )
