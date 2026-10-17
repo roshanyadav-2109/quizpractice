@@ -129,6 +129,13 @@ export async function pagesSitemap(extra: SitemapUrl[]): Promise<string> {
       changefreq: 'weekly',
       priority: 0.9,
     })
+    // The subject's paper guide: its papers' make-up, exam by exam.
+    urls.push({
+      loc: absolute(`${subject.path}/guide`),
+      lastmod: latest(subject.exams.flatMap((exam) => exam.papers.map((paper) => paper.updatedAt))),
+      changefreq: 'weekly',
+      priority: 0.7,
+    })
     for (const exam of subject.exams) {
       urls.push({
         loc: absolute(exam.path),

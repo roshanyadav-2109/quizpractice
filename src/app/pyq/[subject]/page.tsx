@@ -109,7 +109,12 @@ export default async function SubjectHub({ params }: { params: Params }) {
       from the IIT Madras BS {programLabel} programme — {breakdown} — sat {termRange(terms)}: the whole {short} question
       bank of {formatCount(node.questionCount)} questions, each with its solution from the answer key. Every paper shows
       its first questions to anyone; sign in with Google — it is free — to see whole papers with their answers, practise
-      them in learning mode or take them as timed mock tests on a screen laid out like the real exam.
+      them in learning mode or take them as timed mock tests on a screen laid out like the real exam. How the {short}{' '}
+      papers are set — questions, marks, time and question types, exam by exam — is in the{' '}
+      <Link href={`${node.path}/guide`} className="text-accent hover:underline">
+        {short} paper guide
+      </Link>
+      .
       {aliases.length > 0 ? (
         <span className="mt-2 block text-ui text-ink-muted">
           Also searched as {aliases.join(', ')}
