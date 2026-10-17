@@ -125,6 +125,15 @@ export default async function ExamHub({ params }: { params: Params }) {
       ),
     },
     {
+      q: `Can I get IITM BS ${examType.name} PYQ PDFs?`,
+      a: (
+        <>
+          Every {examType.name} paper is here in full, the same question paper with its answer key, to practise online, so
+          there is no PDF to hunt for. Each one can also be taken as a timed {examType.name} mock test.
+        </>
+      ),
+    },
+    {
       q: `Which subjects have ${examType.name} papers?`,
       a: <>{listOf([...new Set(papers.map((paper) => shortName(paper.subject)))].slice(0, 12))}{subjectIds.size > 12 ? `, and ${subjectIds.size - 12} more` : ''}.</>,
     },

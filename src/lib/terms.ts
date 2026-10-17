@@ -23,6 +23,8 @@ export interface Term {
   label: string
   /** "Jan 2026" */
   short: string
+  /** "T1 2026": the term's number in its year, as students write it (T1 January, T2 May, T3 September). */
+  nick: string
   /** Larger is later. */
   order: number
 }
@@ -41,6 +43,7 @@ function make(year: number, season: TermSeason): Term {
     season,
     label: `${name} ${year} term`,
     short: `${abbr} ${year}`,
+    nick: `T${rank} ${year}`,
     order: year * 10 + rank,
   }
 }

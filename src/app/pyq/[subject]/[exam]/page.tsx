@@ -76,6 +76,10 @@ export default async function SubjectExamHub({ params }: { params: Params }) {
   const { catalogue, node, exam } = data
   const { subject, level, program } = node
   const short = shortName(subject)
+  // Every other name the course goes by, as on the subject's own page, so this page matches however it is typed.
+  const aliases = [...new Set([subject.name, ...subject.aliases].map((name) => name.trim()))].filter(
+    (name) => name && name.toLowerCase() !== short.toLowerCase(),
+  )
   const examName = exam.examType.name
   const programLabel = program.short_name ?? program.name
   const programNode = catalogue.programs.find((entry) => entry.program.id === program.id)
@@ -151,6 +155,15 @@ export default async function SubjectExamHub({ params }: { params: Params }) {
         ]
       : []),
     {
+      q: `Can I get ${short} ${examName} PYQ PDFs?`,
+      a: (
+        <>
+          Every {short} {examName} paper is here in full, the same question paper with its answer key, to practise online,
+          so there is no PDF to hunt for. Each one can also be taken as a timed mock test.
+        </>
+      ),
+    },
+    {
       q: `Where are the ${short} ${examName} solutions?`,
       a: (
         <>
@@ -214,7 +227,14 @@ export default async function SubjectExamHub({ params }: { params: Params }) {
               <strong className="font-medium text-ink">{plural(papers.length, `${short} ${examName} paper`)}</strong> from the
               IIT Madras BS {programLabel} programme, {yearSpan(years)} — {formatCount(questions)} questions, each with its
               solution from the answer key. {fact ? `${fact.scope} ` : ''}Every paper shows its first questions; sign in
-              with Google to read it whole with solutions, or take it as a timed {examName} mock test.
+              with Google to read it whole with solutions, or take it as a timed {examName} mock test. How {short} papers
+              are set, exam by exam, is in the <Link href={`${paths.subject(subject.slug)}/guide`}>{short} paper guide</Link>.
+              {aliases.length > 0 ? (
+                <span className="mt-2 block text-ui text-ink-muted">
+                  Also searched as {aliases.map((name) => `${name} ${examName}`).join(', ')}
+                  {subject.code ? `, or by its course code, ${subject.code} ${examName}` : ''}.
+                </span>
+              ) : null}
             </p>
           }
           statsTitle={`${short} ${examName} PYQ at a glance`}

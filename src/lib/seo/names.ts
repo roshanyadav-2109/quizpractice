@@ -42,6 +42,11 @@ export function termName(term: Term | null): string {
   return term ? term.label : 'Undated'
 }
 
+/** "January 2025 term (T1 2025)": the term's name with the number students also call it by. */
+export function termNamed(term: Term | null): string {
+  return term ? `${term.label} (${term.nick})` : 'Undated'
+}
+
 /** "Jan 2025" */
 export function termShort(term: Term | null): string {
   return term ? term.short : ''
