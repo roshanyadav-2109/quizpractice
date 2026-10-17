@@ -6,7 +6,9 @@ import { getPublicSet } from '@/lib/queries'
 import { getSeoCatalogue, type PaperEntry, type SeoCatalogue } from '@/lib/seo/catalogue'
 import { pageMetadata } from '@/lib/seo/metadata'
 import { collectionPage, courseEntity, paperEntity } from '@/lib/seo/jsonld'
-import { listJoin, listOf, plural, shortName, sittingDate, termName } from '@/lib/seo/names'
+import { listJoin, listOf, plural, shortName, sittingDate, termName, termNamed } from '@/lib/seo/names'
+import { openDiscussion } from '@/lib/seo/discussion'
+import { OpenDiscussion } from '@/components/question/OpenDiscussion'
 import { dateFromSlug, paths } from '@/lib/seo/paths'
 import { absolute } from '@/lib/seo/site'
 import { toQuizQuestion, TYPE_NAME, titleText } from '@/lib/seo/question-view'
@@ -166,6 +168,8 @@ export default async function PaperPage({ params }: { params: Params }) {
   const questions = set.questions
   // What anyone sees of the paper: its first questions, without their answers.
   const preview = leadIn(questions)
+  // What students wrote under those open questions, in the page for search engines too (nothing when no one has).
+  const discussion = await openDiscussion(preview.map((question) => question.id))
   const marks = paper.totalMarks ?? questions.reduce((sum, question) => sum + Number(question.marks), 0)
   const penalised = questions.filter((question) => Number(question.negative_marks) > 0).length
   const typeCounts = Object.entries(
@@ -312,6 +316,9 @@ export default async function PaperPage({ params }: { params: Params }) {
           {preview.map((question) => (
             <PaperQuestion key={question.id} question={question} copies={copyLinks(question.id)} />
           ))}
+          <OpenDiscussion
+            questions={preview.map((question) => ({ number: question.number, comments: discussion.get(question.id) ?? [] }))}
+          />
           <PaperLock
             setId={paper.setId}
             shown={preview.length}
@@ -354,7 +361,7 @@ export default async function PaperPage({ params }: { params: Params }) {
           lead={
             <p>
               The IIT Madras BS {paper.subject.name} ({short}) {examName} paper sat on{' '}
-              {sittingDate(paper.sessionDate)}, in the {termName(paper.term)}
+              {sittingDate(paper.sessionDate)}, in the {termNamed(paper.term)}
               {paper.setsInSitting > 1 ? `, set ${paper.setCode}` : ''}:{' '}
               <strong>
                 {plural(questions.length, 'question')} for {formatCount(Number(marks))} marks
@@ -366,7 +373,7 @@ export default async function PaperPage({ params }: { params: Params }) {
           }
           statsTitle={`${paperName(paper)} at a glance`}
           stats={[
-            { label: 'Term', value: termName(paper.term) },
+            { label: 'Term', value: termNamed(paper.term) },
             { label: 'Subject', value: paper.subject.name },
             ...(paper.subject.code ? [{ label: 'Course code', value: paper.subject.code }] : []),
             ...facts,
