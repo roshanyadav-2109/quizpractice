@@ -54,7 +54,7 @@ const pathStarts = (...v: string[]): Match => ({ t: 'pathStarts', v })
 
 /** The public page families whose HTML (and navigation payload) is the same for every visitor. */
 export const PUBLIC_PAGE_PREFIXES = ['/pyq/', '/exam/', '/program/', '/year/'] as const
-export const PUBLIC_PAGE_EXACT = ['/', '/about'] as const
+export const PUBLIC_PAGE_EXACT = ['/', '/about', '/mock-test', '/quiz-practice', '/answer-key'] as const
 // Not /privacy, /terms or /refunds: they are built once and sent with s-maxage of a year, which a cache would keep for a year; they get almost no
 // traffic, so leaving them out costs nothing.
 /** Machine-read files. */

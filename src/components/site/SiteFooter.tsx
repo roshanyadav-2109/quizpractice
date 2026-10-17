@@ -93,6 +93,21 @@ export async function SiteFooter() {
                     All papers, newest first
                   </Link>
                 </li>
+                <li>
+                  <Link href="/mock-test" className={link}>
+                    IITM BS mock tests
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/quiz-practice" className={link}>
+                    IITM BS quiz practice
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/answer-key" className={link}>
+                    IITM BS answer keys
+                  </Link>
+                </li>
               </Group>
             ) : null}
 
