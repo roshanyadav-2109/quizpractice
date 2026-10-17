@@ -12,7 +12,19 @@ export const SITE = {
   /** The name on its own, where the publisher is already in view. */
   shortName: 'Quiz Space',
   /** What else people call it, so an assistant connects the spellings. */
-  alternateNames: ['QuizSpace', 'QuizSpace by Unknown IITians', 'Unknown IITians Quiz Space', 'Quiz Space IITM BS'],
+  // The spellings people type: one word or two, the new address, the publisher's short name (UI), the degree (IITM BS).
+  alternateNames: [
+    'QuizSpace',
+    'Quizspacee',
+    'QuizSpace by Unknown IITians',
+    'Quiz Space Unknown IITians',
+    'Unknown IITians Quiz Space',
+    'Quiz Space UI',
+    'UI Quiz Space',
+    'Quiz Space IITM',
+    'Quiz Space IITM BS',
+    'QuizSpace IITM BS',
+  ],
   publisher: 'Unknown IITians',
   publisherUrl: 'https://unknowniitians.com',
   /** One line, for descriptions that need to say what the whole site is. */

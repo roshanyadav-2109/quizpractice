@@ -116,6 +116,17 @@ export default async function HomePage() {
 
   const faq: FaqItem[] = [
     {
+      // The question people ask when they search the name: who this is, every way it is written, and the address.
+      q: 'What is Quiz Space (QuizSpace)?',
+      a: (
+        <>
+          Quiz Space, also written QuizSpace, is the free IITM BS practice site of Unknown IITians (UI), the YouTube
+          channel and community of IIT Madras BS degree students. Its address is quizspacee.com; it used to be
+          quizspace.unknowniitians.com, which now leads here. It is independent: it is not run by IIT Madras.
+        </>
+      ),
+    },
+    {
       q: 'What does Quiz Space have for IITM BS students?',
       a: (
         <>

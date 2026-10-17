@@ -68,7 +68,9 @@ export default async function AboutPage() {
             <a href="https://www.youtube.com/@UnknownIITians" className="text-accent hover:underline" rel="noopener">
               YouTube
             </a>
-            . Quiz Space is not connected with any other practice site of a similar name.
+            . Students often call it UI, so the site is also known as UI Quiz Space. Its address is quizspacee.com (until
+            October 2026 it was quizspace.unknowniitians.com, which now leads here). Quiz Space is not connected with any
+            other practice site of a similar name.
           </p>
         </div>
 
