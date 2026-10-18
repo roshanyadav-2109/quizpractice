@@ -11,6 +11,7 @@ import { SelectBox } from '@/components/site/FilterSelect'
 import { NavList, Panel, TitleCard, TwoPane } from '@/components/site/Page'
 import { artFor } from '@/lib/art'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { buttonClass } from '@/components/ui/primitives'
 
 export interface FinderSubject {
   id: string
@@ -276,12 +277,12 @@ function SubjectRow({ subject, context }: { subject: FinderSubject; context?: st
             {subject.hasProgramming ? <Badge>Programming</Badge> : null}
           </span>
           {context ? <span className="mt-0.5 block text-meta text-ink-faint">{context}</span> : null}
-          <span className="mt-2 flex flex-wrap gap-2">
-            {subject.modes.map((mode) => (
+          <span className="mt-3 flex flex-wrap gap-2">
+            {subject.modes.map((mode, index) => (
               <Link
                 key={mode.href}
                 href={mode.href}
-                className="inline-flex h-8 items-center rounded-control border border-rule px-3 text-meta text-ink transition-colors hover:border-ink"
+                className={buttonClass(index === 0 ? 'primary' : 'outline', 'md', index === 0 ? '' : '!border-ink')}
               >
                 {mode.label}
               </Link>
