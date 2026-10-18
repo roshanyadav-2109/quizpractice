@@ -42,7 +42,7 @@ export default async function WeekwiseHub({ params }: { params: Params }) {
         title={weekwiseTitles.hubHeading(subject)}
       />
 
-      <ol className="mt-6 grid gap-3 sm:grid-cols-2">
+      <ol className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
         {weeks.map((week) => (
           <li key={week.weekNo}>
             <Link
