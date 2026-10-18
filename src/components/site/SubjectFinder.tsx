@@ -11,6 +11,7 @@ import { SelectBox } from '@/components/site/FilterSelect'
 import { NavList, Panel, TitleCard, TwoPane } from '@/components/site/Page'
 import { artFor } from '@/lib/art'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { SubjectSheet } from '@/components/site/SubjectSheet'
 import { buttonClass } from '@/components/ui/primitives'
 
 export interface FinderSubject {
@@ -265,10 +266,36 @@ export function SubjectFinder({
  * two subjects often differ only in their last word), and what is in it.
  */
 function SubjectRow({ subject, context }: { subject: FinderSubject; context?: string }) {
+  const [sheet, setSheet] = useState(false)
   if (subject.modes && subject.modes.length > 1) {
-    // More than one way in: the tile itself goes nowhere, each way is a link of its own on it.
+    // More than one way in: the tile itself goes nowhere. On a phone it opens a panel from the bottom with each way; from
+    // `sm` up each way is a button of its own on the tile.
     return (
-      <div className="flex h-full items-center gap-3.5 rounded-card border border-rule bg-surface p-3.5">
+      <>
+        <button
+          type="button"
+          onClick={() => setSheet(true)}
+          className="flex h-full w-full items-center gap-3.5 rounded-card border border-rule bg-surface p-3.5 text-left sm:hidden"
+        >
+          <Art src={artFor('subjects', subject.slug)} size={52} alt={subject.name} />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[1.0625rem] leading-snug text-ink">{subject.name}</span>
+            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-faint tabular-nums">
+              {subject.code ? <span>{subject.code}</span> : null}
+              {subject.hasProgramming ? <Badge>Programming</Badge> : null}
+            </span>
+          </span>
+          <CaretRight size={16} aria-hidden="true" className="shrink-0 text-ink-faint" />
+        </button>
+        <SubjectSheet
+          open={sheet}
+          onClose={() => setSheet(false)}
+          title={subject.name}
+          caption={subject.code}
+          icon={artFor('subjects', subject.slug)}
+          options={subject.modes.map((mode) => ({ heading: mode.label, href: mode.href, links: [] }))}
+        />
+      <div className="hidden h-full items-center gap-3.5 rounded-card border border-rule bg-surface p-3.5 sm:flex">
         <Art src={artFor('subjects', subject.slug)} size={52} alt={subject.name} />
         <span className="min-w-0 flex-1">
           <span className="block text-[1.0625rem] leading-snug text-ink">{subject.name}</span>
@@ -290,6 +317,7 @@ function SubjectRow({ subject, context }: { subject: FinderSubject; context?: st
           </span>
         </span>
       </div>
+      </>
     )
   }
   return (

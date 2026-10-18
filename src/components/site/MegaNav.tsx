@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ArrowRight, Books, CaretDown, CaretRight, List, MagnifyingGlass, SquaresFour, Stack, X } from '@/components/ui/icons'
 import { Art } from '@/components/ui/Art'
 import { artFor } from '@/lib/art'
+import { SubjectSheet } from '@/components/site/SubjectSheet'
 
 export interface MenuLink {
   href: string
@@ -337,6 +338,7 @@ function NavIcon({ slug, icon: Icon }: { slug: string; icon: typeof Books }) {
 export function MobileMenu({ items }: { items: MenuItem[] }) {
   const [open, setOpen] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
+  const [sheet, setSheet] = useState<MenuLink | null>(null)
 
   useEffect(() => {
     if (!open) return
@@ -419,25 +421,17 @@ export function MobileMenu({ items }: { items: MenuItem[] }) {
                             <ul key={group.heading ?? index} className="grid grid-cols-2 gap-2 px-1 py-1">
                               {group.links.map((link) =>
                                 link.detail && link.detail.length > 1 ? (
-                                  // More than one way in: the subject is a block of its own, with a button for each way.
-                                  <li key={link.href} className="col-span-2">
-                                    <div className="rounded-card border border-rule bg-surface p-3">
-                                      <div className="flex items-center gap-2.5">
-                                        {link.icon !== undefined ? <Art src={link.icon} size={32} /> : null}
-                                        <span className="min-w-0 text-ui leading-snug text-ink">{link.title}</span>
-                                      </div>
-                                      <div className="mt-2.5 flex flex-wrap gap-2">
-                                        {link.detail.map((detail) => (
-                                          <Link
-                                            key={detail.href}
-                                            href={detail.href}
-                                            className="inline-flex h-10 items-center rounded-control border border-ink px-4 text-ui text-ink active:bg-surface-2"
-                                          >
-                                            {detail.heading === 'Week-wise questions' ? 'Week-wise' : detail.heading}
-                                          </Link>
-                                        ))}
-                                      </div>
-                                    </div>
+                                  // More than one way in: the tile opens a panel from the bottom with each way.
+                                  <li key={link.href}>
+                                    <button
+                                      type="button"
+                                      onClick={() => setSheet(link)}
+                                      className="flex h-full min-h-14 w-full items-center gap-2.5 rounded-card border border-rule bg-surface px-2.5 py-2 text-left transition-colors active:bg-surface-2"
+                                    >
+                                      {link.icon !== undefined ? <Art src={link.icon} size={30} /> : null}
+                                      <span className="min-w-0 flex-1 text-meta leading-snug text-ink">{link.title}</span>
+                                      <CaretRight size={12} aria-hidden="true" className="shrink-0 text-ink-faint" />
+                                    </button>
                                   </li>
                                 ) : (
                                 <li key={link.href}>
@@ -499,6 +493,19 @@ export function MobileMenu({ items }: { items: MenuItem[] }) {
           </ul>
         </nav>
       ) : null}
+
+      <SubjectSheet
+        open={sheet !== null}
+        onClose={() => setSheet(null)}
+        onNavigate={() => {
+          setSheet(null)
+          setOpen(false)
+        }}
+        title={sheet?.title ?? ''}
+        caption={sheet?.caption}
+        icon={sheet?.icon}
+        options={sheet?.detail ?? []}
+      />
     </div>
   )
 }
