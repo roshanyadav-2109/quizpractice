@@ -130,7 +130,7 @@ export default async function WeekReader({ params }: { params: Params }) {
               .map((question) => ({ number: question.number, title: readable(titleText(question, 140)).slice(0, 90), marks: null }))}
           />
 
-          <nav aria-label="Other weeks" className="mt-2 grid gap-3 sm:grid-cols-2">
+          <nav aria-label="Other weeks" className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
             {previous ? (
               <Link href={weekwisePaths.week(subject.slug, previous.weekNo)} className="flex items-center gap-3 rounded-card border border-rule bg-surface px-4 py-3 hover:border-rule-strong">
                 <ArrowLeft size={18} aria-hidden="true" className="shrink-0 text-ink-faint" />
