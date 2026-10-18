@@ -164,7 +164,7 @@ export function MegaNav({ items }: { items: MenuItem[] }) {
             if ((event.target as HTMLElement).closest('a')) close()
           }}
         >
-          <div className="mx-auto grid max-h-[70vh] w-full max-w-[85rem] grid-cols-[17.5rem_minmax(0,1fr)] gap-6 overflow-y-auto px-8 py-6">
+          <div className="mx-auto grid max-h-[80vh] w-full max-w-[85rem] grid-cols-[17.5rem_minmax(0,1fr)] gap-6 overflow-y-auto px-8 py-6">
             <ul className="flex flex-col gap-1 border-r border-rule pr-6">
               {item.columns.map((entry) => {
                 const active = entry.key === current?.key
@@ -263,8 +263,8 @@ function SubjectPane({ groups, subject, onSubject }: { groups: MenuGroup[]; subj
   const links = groups.flatMap((group) => group.links)
   const active = links.find((link) => link.href === subject) ?? links[0]
   return (
-    <div className="grid grid-cols-[16rem_minmax(0,1fr)] gap-6">
-      <ul className="flex flex-col gap-1">
+    <div className="grid grid-cols-[22rem_minmax(0,1fr)] gap-5">
+      <ul className="flex flex-col gap-0.5">
         {links.map((link) => {
           const on = link.href === active.href
           return (
@@ -274,37 +274,41 @@ function SubjectPane({ groups, subject, onSubject }: { groups: MenuGroup[]; subj
                 onMouseEnter={() => onSubject(link.href)}
                 onFocus={() => onSubject(link.href)}
                 aria-current={on ? 'true' : undefined}
-                className={`flex items-center gap-2.5 rounded-control px-3 py-2 text-ui transition-colors ${
+                className={`flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-ui transition-colors ${
                   on ? 'bg-surface-2 text-ink' : 'text-ink-muted hover:bg-surface-2 hover:text-ink'
                 }`}
               >
-                <Art src={link.icon ?? null} size={32} alt={link.title} />
-                <span className="min-w-0">
-                  <span className="block leading-snug">{link.title}</span>
-                  {link.caption ? <span className="block text-meta text-ink-faint">{link.caption}</span> : null}
-                </span>
+                <Art src={link.icon ?? null} size={28} alt="" />
+                <span className="min-w-0 flex-1 truncate">{link.title}</span>
+                <CaretRight size={12} aria-hidden="true" className={`shrink-0 ${on ? 'text-ink' : 'text-ink-faint'}`} />
               </Link>
             </li>
           )
         })}
       </ul>
-      <div className="min-w-0 border-l border-rule pl-6">
-        <Link href={active.href} className="text-card font-medium text-ink hover:underline">
-          {active.title}
-        </Link>
-        <div className="mt-4 flex flex-col gap-5">
+      <div className="min-w-0 rounded-card bg-surface-2 p-5">
+        <div className="flex items-center gap-3">
+          <Art src={active.icon ?? null} size={48} alt={active.title} />
+          <div className="min-w-0">
+            <Link href={active.href} className="block text-card leading-snug font-medium text-ink hover:underline">
+              {active.title}
+            </Link>
+            {active.caption ? <span className="block text-meta text-ink-faint">{active.caption}</span> : null}
+          </div>
+        </div>
+        <div className="mt-5 flex flex-col gap-5">
           {(active.detail ?? []).map((detail) => (
             <div key={detail.href}>
-              <Link href={detail.href} className="label inline-flex items-center gap-1.5 hover:text-ink">
+              <Link href={detail.href} className="inline-flex items-center gap-1.5 text-ui font-medium text-ink hover:underline">
                 {detail.heading}
-                <ArrowRight size={12} aria-hidden="true" />
+                <ArrowRight size={13} aria-hidden="true" />
               </Link>
-              <ul className="mt-2 flex flex-wrap gap-2">
+              <ul className="mt-2.5 flex flex-wrap gap-2">
                 {detail.links.map((link) => (
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className="inline-flex h-10 items-center rounded-control border border-rule px-4 text-ui text-ink transition-colors hover:border-rule-strong"
+                      className="inline-flex h-9 items-center rounded-control border border-rule bg-surface px-3.5 text-ui text-ink transition-colors hover:border-ink"
                     >
                       {link.title}
                     </Link>
