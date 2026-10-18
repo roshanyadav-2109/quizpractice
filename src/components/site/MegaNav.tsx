@@ -417,7 +417,29 @@ export function MobileMenu({ items }: { items: MenuItem[] }) {
                           ) : (
                             // Each choice a block to tap, two to a row, as on the desktop menu.
                             <ul key={group.heading ?? index} className="grid grid-cols-2 gap-2 px-1 py-1">
-                              {group.links.map((link) => (
+                              {group.links.map((link) =>
+                                link.detail && link.detail.length > 1 ? (
+                                  // More than one way in: the subject is a block of its own, with a button for each way.
+                                  <li key={link.href} className="col-span-2">
+                                    <div className="rounded-card border border-rule bg-surface p-3">
+                                      <div className="flex items-center gap-2.5">
+                                        {link.icon !== undefined ? <Art src={link.icon} size={32} /> : null}
+                                        <span className="min-w-0 text-ui leading-snug text-ink">{link.title}</span>
+                                      </div>
+                                      <div className="mt-2.5 flex flex-wrap gap-2">
+                                        {link.detail.map((detail) => (
+                                          <Link
+                                            key={detail.href}
+                                            href={detail.href}
+                                            className="inline-flex h-10 items-center rounded-control border border-ink px-4 text-ui text-ink active:bg-surface-2"
+                                          >
+                                            {detail.heading === 'Week-wise questions' ? 'Week-wise' : detail.heading}
+                                          </Link>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  </li>
+                                ) : (
                                 <li key={link.href}>
                                   <Link
                                     href={link.href}
@@ -427,7 +449,8 @@ export function MobileMenu({ items }: { items: MenuItem[] }) {
                                     <span className="min-w-0 text-meta leading-snug text-ink">{link.title}</span>
                                   </Link>
                                 </li>
-                              ))}
+                                ),
+                              )}
                             </ul>
                           ),
                         )}
