@@ -88,7 +88,7 @@ export default async function WeekReader({ params }: { params: Params }) {
         <aside className="rounded-card border border-rule bg-surface lg:sticky lg:top-20 lg:order-last">
           <div className="flex flex-col gap-2 p-4">
             <Link href={paths.practice(week.setId, 'learning')} prefetch={false} className={buttonClass('primary', 'lg', 'w-full justify-center')}>
-              Practise with answers
+              Start practising
             </Link>
             <p className="text-center text-micro text-ink-muted">One question at a time, with the solution after each answer.</p>
           </div>
