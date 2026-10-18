@@ -61,7 +61,7 @@ type SearchParams = Promise<{
 const PAGE_SIZE = 24
 
 /**
- * Every published sitting across every subject, newest first — the page to
+ * Every published sitting across every subject, Foundation papers first and then the higher levels, newest first within each — the page to
  * use when you know the exam you are preparing for but not yet the subject.
  * Exam, branch, level, subject, year and the term within it; twenty-four at a time.
  */
@@ -86,11 +86,14 @@ export default async function PapersPage({ searchParams }: { searchParams: Searc
   // Level slugs repeat across branches ("foundation" in each), so a level is
   // filtered by slug: with no branch chosen, Foundation means every branch's.
   const levelOf = new Map<string, string>()
+  // Foundation first, then the diploma levels, then the degree levels.
+  const levelRank = new Map<string, number>()
   for (const program of tree) {
     for (const level of program.levels) {
       for (const subject of level.subjects) {
         programOf.set(subject.id, program.slug)
         levelOf.set(subject.id, level.slug)
+        levelRank.set(subject.id, level.sort_order)
       }
     }
   }
@@ -172,6 +175,7 @@ export default async function PapersPage({ searchParams }: { searchParams: Searc
   const cards = inSubject
     .filter((paper) => filter.matches(paper.session_date))
     .flatMap((paper) => paper.sets.map((set) => ({ paper, set })))
+    .sort((a, b) => (levelRank.get(a.paper.subject_id) ?? 99) - (levelRank.get(b.paper.subject_id) ?? 99))
 
   const pages = Math.max(1, Math.ceil(cards.length / PAGE_SIZE))
   const page = Math.min(pages, Math.max(1, Number(query.page) || 1))
