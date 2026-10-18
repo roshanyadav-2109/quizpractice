@@ -13,6 +13,7 @@ import {
 import { isSupabaseConfigured } from '@/lib/env'
 import { artFor } from '@/lib/art'
 import { termsOf } from '@/lib/terms'
+import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
 import { SHELL } from '@/components/site/Page'
 import { BrandLogo } from '@/components/site/Brand'
 import { MagnifyingGlass } from '@/components/ui/icons'
@@ -94,7 +95,8 @@ export async function SiteHeader() {
     .filter((item) => item.columns.length > 0)
 
   const examItem = examMenu(examTypes, index, tree)
-  const items = examItem ? [...programItems, examItem] : programItems
+  const practiceItem = isSupabaseConfigured ? await practiceMenu() : null
+  const items = [...programItems, ...(examItem ? [examItem] : []), ...(practiceItem ? [practiceItem] : [])]
 
   return (
     <HeaderShell>
@@ -123,6 +125,36 @@ export async function SiteHeader() {
       </div>
     </HeaderShell>
   )
+}
+
+/**
+ * The ways of practising beyond the papers, as one menu: each way down the left (Week-wise today; chapter-wise and
+ * topic-wise would be more entries here), and on the right the courses it has. Only courses with something published.
+ */
+async function practiceMenu(): Promise<MenuItem | null> {
+  const courses = await getWeekwise()
+  if (courses.length === 0) return null
+  return {
+    key: 'practice',
+    label: 'Practice',
+    columns: [
+      {
+        key: 'weekwise',
+        name: 'Week-wise questions',
+        groups: [
+          {
+            links: courses.map(({ subject }) => ({
+              href: weekwisePaths.hub(subject.slug),
+              title: subject.name,
+              caption: subject.code,
+              icon: artFor('subjects', subject.slug),
+            })),
+          },
+        ],
+        more: { href: weekwisePaths.index, label: 'All week-wise courses' },
+      },
+    ],
+  }
 }
 
 /**

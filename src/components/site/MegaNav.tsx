@@ -127,9 +127,6 @@ export function MegaNav({ items }: { items: MenuItem[] }) {
             </button>
           )
         })}
-        <Link href="/weekwise" className="relative flex items-center px-3 text-ui text-ink-muted transition-colors hover:text-ink">
-          Week-wise
-        </Link>
       </nav>
 
       {item ? (
@@ -363,12 +360,6 @@ export function MobileMenu({ items }: { items: MenuItem[] }) {
               </li>
             ))}
             <li className="mt-2 border-t border-rule pt-2">
-              <Link href="/weekwise" className={`${row} justify-start text-ink`}>
-                <NavIcon slug="weekwise" icon={Stack} />
-                Week-wise questions
-              </Link>
-            </li>
-            <li>
               <Link href="/subjects" className={`${row} justify-start text-ink`}>
                 <NavIcon slug="subjects" icon={Books} />
                 All subjects
