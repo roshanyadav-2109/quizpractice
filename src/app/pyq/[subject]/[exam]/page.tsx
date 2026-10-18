@@ -20,6 +20,7 @@ import { SubjectPaperFinder } from '@/components/catalogue/SubjectPaperFinder'
 import { toFinderPapers } from '@/components/catalogue/finder-papers'
 import { ActiveCount } from '@/components/site/ActiveCount'
 import { Breadcrumb, SHELL, TitleCard } from '@/components/site/Page'
+import { SubjectModes } from '@/components/site/SubjectModes'
 import { Art } from '@/components/ui/Art'
 import { buttonClass } from '@/components/ui/primitives'
 
@@ -216,7 +217,9 @@ export default async function SubjectExamHub({ params }: { params: Params }) {
         title={titles.subjectExamHeading(subject, exam.examType)}
         subtitle={active[subject.id] ? <ActiveCount count={active[subject.id]} /> : undefined}
         share
-      />
+      >
+        <SubjectModes slug={subject.slug} active="pyq" />
+      </TitleCard>
 
       <SubjectPaperFinder papers={toFinderPapers(papers)} />
 

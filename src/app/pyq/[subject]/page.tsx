@@ -18,6 +18,7 @@ import { Faq, type FaqItem } from '@/components/seo/Faq'
 import { ArticleTable, SeoArticle, SeoHeading, SeoIntro } from '@/components/catalogue/SeoArticle'
 import { ActiveCount } from '@/components/site/ActiveCount'
 import { Breadcrumb, SHELL, TitleCard } from '@/components/site/Page'
+import { SubjectModes } from '@/components/site/SubjectModes'
 import { Art } from '@/components/ui/Art'
 import { CaretRight } from '@/components/ui/icons'
 
@@ -230,7 +231,9 @@ export default async function SubjectHub({ params }: { params: Params }) {
         title={titles.subjectHeading(subject)}
         subtitle={active[subject.id] ? <ActiveCount count={active[subject.id]} /> : undefined}
         share
-      />
+      >
+        <SubjectModes slug={subject.slug} active="pyq" />
+      </TitleCard>
 
       {/* The exams, as blocks to open. */}
       <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Exams">

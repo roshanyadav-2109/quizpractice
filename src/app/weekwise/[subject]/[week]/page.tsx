@@ -11,6 +11,7 @@ import { artFor } from '@/lib/art'
 import { PaperQuestion } from '@/components/seo/PaperQuestion'
 import { PaperLock } from '@/components/seo/PaperLock'
 import { Breadcrumb, SHELL, TitleCard } from '@/components/site/Page'
+import { SubjectModes } from '@/components/site/SubjectModes'
 import { Art } from '@/components/ui/Art'
 import { ArrowLeft, ArrowRight } from '@/components/ui/icons'
 import { buttonClass } from '@/components/ui/primitives'
@@ -82,7 +83,9 @@ export default async function WeekReader({ params }: { params: Params }) {
         icon={art ? <Art src={art} size={48} alt={short} /> : undefined}
         title={weekwiseTitles.weekHeading(subject, week.weekNo)}
         share
-      />
+      >
+        <SubjectModes slug={subject.slug} active="weekwise" />
+      </TitleCard>
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
         <aside className="rounded-card border border-rule bg-surface lg:sticky lg:top-20 lg:order-last">
