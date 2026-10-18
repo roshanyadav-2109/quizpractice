@@ -7,7 +7,6 @@ import { paths } from '@/lib/seo/paths'
 import { shortName } from '@/lib/seo/names'
 import { artFor } from '@/lib/art'
 import { Breadcrumb, SHELL, TitleCard } from '@/components/site/Page'
-import { SubjectModes } from '@/components/site/SubjectModes'
 import { Art } from '@/components/ui/Art'
 import { CaretRight } from '@/components/ui/icons'
 
@@ -41,9 +40,7 @@ export default async function WeekwiseHub({ params }: { params: Params }) {
         back={weekwisePaths.index}
         icon={art ? <Art src={art} size={48} alt={short} /> : undefined}
         title={weekwiseTitles.hubHeading(subject)}
-      >
-        <SubjectModes slug={subject.slug} active="weekwise" />
-      </TitleCard>
+      />
 
       <ol className="mt-6 grid gap-3 sm:grid-cols-2">
         {weeks.map((week) => (
