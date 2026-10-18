@@ -23,6 +23,8 @@ export interface FinderSubject {
   hasProgramming: boolean
   paperCount: number
   questionCount: number
+  /** The ways of practising it beyond opening its page (PYQs, Week-wise questions): shown as links on its tile when there is more than one. */
+  modes?: { label: string; href: string }[]
 }
 
 export interface FinderLevel {
@@ -262,6 +264,39 @@ export function SubjectFinder({
  * two subjects often differ only in their last word), and what is in it.
  */
 function SubjectRow({ subject, context }: { subject: FinderSubject; context?: string }) {
+  if (subject.modes && subject.modes.length > 1) {
+    // More than one way in: the tile opens the subject page, and each way is a link of its own on the tile.
+    return (
+      <div className="group relative flex h-full items-center gap-3.5 rounded-card border border-rule bg-surface p-3.5 transition-colors hover:border-rule-strong">
+        <Art src={artFor('subjects', subject.slug)} size={52} alt={subject.name} />
+        <span className="min-w-0 flex-1">
+          <Link
+            href={subject.href ?? paths.subject(subject.slug)}
+            className="block text-[1.0625rem] leading-snug text-ink after:absolute after:inset-0 after:content-['']"
+          >
+            {subject.name}
+          </Link>
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-faint tabular-nums">
+            {subject.code ? <span>{subject.code}</span> : null}
+            {subject.hasProgramming ? <Badge>Programming</Badge> : null}
+          </span>
+          {context ? <span className="mt-0.5 block text-meta text-ink-faint">{context}</span> : null}
+          <span className="relative z-10 mt-2 flex flex-wrap gap-2">
+            {subject.modes.map((mode) => (
+              <Link
+                key={mode.href}
+                href={mode.href}
+                className="inline-flex h-8 items-center rounded-control border border-rule px-3 text-meta text-ink transition-colors hover:border-ink"
+              >
+                {mode.label}
+              </Link>
+            ))}
+          </span>
+        </span>
+        <CaretRight size={16} aria-hidden="true" className="shrink-0 text-ink-faint" />
+      </div>
+    )
+  }
   return (
     <Link
       href={subject.href ?? paths.subject(subject.slug)}

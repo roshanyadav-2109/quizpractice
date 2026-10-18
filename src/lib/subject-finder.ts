@@ -1,6 +1,7 @@
 import 'server-only'
 import { paths } from '@/lib/seo/paths'
 import { getBrowseTree, getCatalogueCounts, getQualifierSubjectIds } from '@/lib/queries'
+import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
 import type { FinderProgram } from '@/components/site/SubjectFinder'
 
 /**
@@ -10,7 +11,11 @@ import type { FinderProgram } from '@/components/site/SubjectFinder'
  * that open on it can all be rendered once for everyone.
  */
 export async function getFinderPrograms(): Promise<FinderProgram[]> {
-  const [tree, counts, qualifierIds] = await Promise.all([getBrowseTree(), getCatalogueCounts(), getQualifierSubjectIds()])
+  const [tree, counts, qualifierIds, weekwise] = await Promise.all([getBrowseTree(), getCatalogueCounts(), getQualifierSubjectIds(), getWeekwise()])
+  // A subject with Week-wise questions offers them beside its PYQs; the other ways of practising are added here the same way.
+  const weekwiseOf = new Set(weekwise.map((entry) => entry.subject.slug))
+  const modesOf = (slug: string) =>
+    weekwiseOf.has(slug) ? [{ label: 'PYQs', href: paths.subject(slug) }, { label: 'Week-wise', href: weekwisePaths.hub(slug) }] : undefined
 
   return tree.map((program) => ({
     id: program.id,
@@ -60,6 +65,7 @@ export async function getFinderPrograms(): Promise<FinderProgram[]> {
               hasProgramming: subject.has_programming,
               paperCount: count.papers,
               questionCount: count.questions,
+              modes: modesOf(subject.slug),
             },
           ]
         }),
