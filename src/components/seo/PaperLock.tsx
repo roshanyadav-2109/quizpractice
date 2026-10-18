@@ -22,7 +22,7 @@ export interface LockedQuestion {
   marks: number | null
 }
 
-export function PaperLock({ setId, shown, total, locked = [] }: { setId: string; shown: number; total: number; locked?: LockedQuestion[] }) {
+export function PaperLock({ setId, shown, total, locked = [], unit = 'paper' }: { setId: string; shown: number; total: number; locked?: LockedQuestion[]; unit?: string }) {
   const { status } = useViewer()
   const rest = total - shown
   if (rest <= 0) return null
@@ -34,12 +34,14 @@ export function PaperLock({ setId, shown, total, locked = [] }: { setId: string;
         <LockSimple size={22} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-muted" />
         <div className="min-w-0">
           <h2 id="paper-locked" className="text-card font-medium text-ink">
-            {rest === 1 ? 'One more question' : `${rest} more questions`} in this paper
+            {unit !== 'paper' ? 'More questions' : rest === 1 ? 'One more question' : `${rest} more questions`} in this {unit}
           </h2>
           <p className="mt-1 max-w-[62ch] text-ui leading-relaxed text-ink-muted">
             {status === 'signed-in'
-              ? 'Open the whole paper in learning mode, with every answer and explanation, or take it as a timed mock test.'
-              : 'Sign in with Google — it is free — to see every question with its answer and explanation, practise it in learning mode, or take it as a timed mock test.'}
+              ? `Open the whole ${unit} in learning mode, with every answer and explanation${unit === 'paper' ? ', or take it as a timed mock test' : ''}.`
+              : (unit === 'paper'
+                ? 'Sign in with Google — it is free — to see every question with its answer and explanation, practise it in learning mode, or take it as a timed mock test.'
+                : 'Authorise with Google to see every question with its answer and explanation and practise it in learning mode.')}
           </p>
           {locked.length ? (
             <ol className="mt-4 flex flex-col gap-2">
@@ -55,7 +57,7 @@ export function PaperLock({ setId, shown, total, locked = [] }: { setId: string;
                         {question.marks} {question.marks === 1 ? 'mark' : 'marks'}
                       </span>
                     ) : null}
-                    <LockSimple size={16} aria-label="Locked until you sign in" className="shrink-0 text-ink-faint" />
+                    <LockSimple size={16} aria-label={unit === 'paper' ? 'Locked until you sign in' : 'Locked until you authorise'} className="shrink-0 text-ink-faint" />
                   </>
                 )
                 return (
@@ -87,7 +89,7 @@ export function PaperLock({ setId, shown, total, locked = [] }: { setId: string;
               </>
             ) : (
               <SignInButton next={learning} className={buttonClass('primary', 'md', 'h-auto min-h-10 max-w-full py-2 text-center whitespace-normal')}>
-                Sign in with Google to see all {total}
+                {unit === 'paper' ? `Sign in with Google to see all ${total}` : 'Authorise with Google to see all the questions'}
               </SignInButton>
             )}
           </div>
