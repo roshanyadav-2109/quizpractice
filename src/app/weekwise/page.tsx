@@ -24,7 +24,7 @@ export default async function WeekwiseIndex() {
   return (
     <div className={`${SHELL} py-6`}>
       <Breadcrumb crumbs={[{ label: 'Home', href: '/' }, { label: 'Week-wise questions' }]} />
-      <TitleCard title={weekwiseTitles.indexHeading} />
+      <TitleCard title={weekwiseTitles.indexHeading} share />
 
       {subjects.length === 0 ? (
         <p className="mt-6 max-w-[60ch] text-ui text-ink-muted">The first courses are being added. Please come back soon.</p>
