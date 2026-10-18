@@ -40,6 +40,7 @@ export default async function WeekwiseHub({ params }: { params: Params }) {
         back={weekwisePaths.index}
         icon={art ? <Art src={art} size={48} alt={short} /> : undefined}
         title={weekwiseTitles.hubHeading(subject)}
+        share
       />
 
       <ol className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
