@@ -37,11 +37,14 @@ export function QuestionWithAnswer({
   question,
   showAnswer = true,
   hideLabels = false,
+  hideMarks = false,
   className = '',
 }: {
   question: QuestionWithAnswerData
   showAnswer?: boolean
   hideLabels?: boolean
+  /** Practice questions carry no marks: the badge is left out. */
+  hideMarks?: boolean
   className?: string
 }) {
   const marks = Number(question.marks)
@@ -54,10 +57,12 @@ export function QuestionWithAnswer({
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-rule pb-2">
         <h2 className="shrink-0 text-card font-medium whitespace-nowrap text-ink tabular-nums">Question {question.number}</h2>
         <span className="flex flex-wrap items-center gap-2 text-meta">
-          <span className="rounded-md bg-correct-soft px-2 py-0.5 whitespace-nowrap text-correct tabular-nums">
-            +{marks} mark{marks === 1 ? '' : 's'}
-          </span>
-          {negative > 0 ? (
+          {hideMarks ? null : (
+            <span className="rounded-md bg-correct-soft px-2 py-0.5 whitespace-nowrap text-correct tabular-nums">
+              +{marks} mark{marks === 1 ? '' : 's'}
+            </span>
+          )}
+          {negative > 0 && !hideMarks ? (
             <span className="rounded-md bg-incorrect-soft px-2 py-0.5 whitespace-nowrap text-incorrect tabular-nums">−{negative} if wrong</span>
           ) : null}
           <span className="whitespace-nowrap text-ink-faint">{TYPE_LABELS[question.type]}</span>
