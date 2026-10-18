@@ -20,7 +20,8 @@ import { MistakesCta } from '@/components/home/MistakesCta'
 import { AnnouncementBar } from '@/components/home/AnnouncementBar'
 import { FreeBanner } from '@/components/home/FreeBanner'
 import { getAnnouncements } from '@/lib/announcements'
-import { getWeekwise } from '@/lib/weekwise'
+import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
+import { QUALIFIER_WEEKS } from '@/lib/subject-finder'
 import { WeekwiseShowcase } from '@/components/home/WeekwiseShowcase'
 import { WhyPractise } from '@/components/home/WhyPractise'
 import { ProductShowcase } from '@/components/home/ProductShowcase'
@@ -72,6 +73,18 @@ export default async function HomePage() {
     .map((exam) => ({ exam, papers: papers.filter((paper) => paper.examType.id === exam.id) }))
     .filter((entry) => entry.papers.length > 0)
 
+  // The ways of practising a subject, for the panel that opens on a tap (a subject with Week-wise questions offers both).
+  const weekwise = await getWeekwise()
+  const weeksOf = new Map(weekwise.map((entry) => [entry.subject.slug, entry.weeks]))
+  const modesOf = (slug: string, qualifier = false) => {
+    const weeks = weeksOf.get(slug) ?? []
+    if (!weeks.some((week) => !qualifier || week.weekNo <= QUALIFIER_WEEKS)) return undefined
+    return [
+      { label: 'PYQs', href: qualifier ? paths.subjectExam(slug, 'qualifier') : paths.subject(slug) },
+      { label: 'Week-wise', href: weekwisePaths.hub(slug) },
+    ]
+  }
+
   // Each branch and its stages: the qualifier (the stage before Foundation) first, then its levels.
   const branches: Branch[] = programs
     .map((program) => ({
@@ -92,6 +105,7 @@ export default async function HomePage() {
                 name: node.subject.name,
                 href: paths.subjectExam(node.subject.slug, 'qualifier'),
                 icon: artFor('subjects', node.subject.slug),
+                modes: modesOf(node.subject.slug, true),
               })),
           ),
         },
@@ -107,6 +121,7 @@ export default async function HomePage() {
               name: node.subject.name,
               href: node.path,
               icon: artFor('subjects', node.subject.slug),
+              modes: modesOf(node.subject.slug),
             })),
         })),
       ].filter((stage) => stage.subjects.length > 0),
@@ -115,7 +130,6 @@ export default async function HomePage() {
 
   const latest = papers.filter((paper) => paper.questionCount > 0).slice(0, LATEST)
   const announcements = await getAnnouncements(papers)
-  const weekwise = await getWeekwise()
 
   const faq: FaqItem[] = [
     {

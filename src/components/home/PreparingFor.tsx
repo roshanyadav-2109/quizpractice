@@ -5,12 +5,15 @@ import Link from 'next/link'
 import { Art } from '@/components/ui/Art'
 import { buttonClass } from '@/components/ui/primitives'
 import { ArrowRight, CaretRight } from '@/components/ui/icons'
+import { SubjectSheet } from '@/components/site/SubjectSheet'
 
 export interface StageSubject {
   slug: string
   name: string
   href: string
   icon: string | null
+  /** The ways of practising it (PYQs, Week-wise questions…): with more than one, a tap opens a panel to choose; the link stays for crawlers and no-JS. */
+  modes?: { label: string; href: string }[]
 }
 
 export interface Stage {
@@ -36,6 +39,7 @@ export interface Branch {
  */
 export function PreparingFor({ branches }: { branches: Branch[] }) {
   const [slug, setSlug] = useState(branches[0]?.slug ?? '')
+  const [chosen, setChosen] = useState<StageSubject | null>(null)
   const branch = branches.find((b) => b.slug === slug) ?? branches[0]
   if (!branch) return null
 
@@ -72,13 +76,22 @@ export function PreparingFor({ branches }: { branches: Branch[] }) {
           and anyone without JavaScript — reaches every subject from here, not
           only the first branch's. */}
       {branches.map((b) => (
-        <BranchPanel key={b.slug} branch={b} hidden={b.slug !== branch.slug} first={branches[0]?.slug === b.slug} />
+        <BranchPanel key={b.slug} branch={b} hidden={b.slug !== branch.slug} first={branches[0]?.slug === b.slug} onChoose={setChosen} />
       ))}
+
+      <SubjectSheet
+        desktop
+        open={chosen !== null}
+        onClose={() => setChosen(null)}
+        title={chosen?.name ?? ''}
+        icon={chosen?.icon}
+        options={(chosen?.modes ?? []).map((mode) => ({ heading: mode.label, href: mode.href, links: [] }))}
+      />
     </div>
   )
 }
 
-function BranchPanel({ branch, hidden, first }: { branch: Branch; hidden: boolean; first: boolean }) {
+function BranchPanel({ branch, hidden, first, onChoose }: { branch: Branch; hidden: boolean; first: boolean; onChoose: (subject: StageSubject) => void }) {
   const [one, two, ...rest] = branch.stages
   const large = [one, two].filter((stage): stage is Stage => Boolean(stage))
   return (
@@ -93,14 +106,14 @@ function BranchPanel({ branch, hidden, first }: { branch: Branch; hidden: boolea
       {large.length > 0 ? (
         <div className={`grid gap-4 ${large.length > 1 ? 'lg:grid-cols-2' : ''}`}>
           {large.map((stage) => (
-            <StageCard key={stage.slug} stage={stage} branch={branch.label} large wide={large.length === 1} />
+            <StageCard key={stage.slug} stage={stage} branch={branch.label} onChoose={onChoose} large wide={large.length === 1} />
           ))}
         </div>
       ) : null}
       {rest.length > 0 ? (
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {rest.map((stage) => (
-            <StageCard key={stage.slug} stage={stage} branch={branch.label} />
+            <StageCard key={stage.slug} stage={stage} branch={branch.label} onChoose={onChoose} />
           ))}
         </div>
       ) : null}
@@ -111,12 +124,14 @@ function BranchPanel({ branch, hidden, first }: { branch: Branch; hidden: boolea
 function StageCard({
   stage,
   branch,
+  onChoose,
   large = false,
   wide = false,
 }: {
   stage: Stage
   /** Both branches have a Foundation, a Qualifier…: the branch keeps each card's words its own. */
   branch: string
+  onChoose: (subject: StageSubject) => void
   large?: boolean
   /** The only large card in its row, with the width to use. */
   wide?: boolean
@@ -136,6 +151,13 @@ function StageCard({
           <li key={subject.slug} className="max-w-full">
             <Link
               href={subject.href}
+              onClick={(event) => {
+                // More than one way in: choose in a panel; without JavaScript the link still opens the subject.
+                if (subject.modes && subject.modes.length > 1) {
+                  event.preventDefault()
+                  onChoose(subject)
+                }
+              }}
               className="inline-flex max-w-full rounded-control border border-rule px-2.5 py-1 text-meta leading-snug text-ink-muted transition-colors hover:border-rule-strong hover:text-ink"
             >
               {subject.name}

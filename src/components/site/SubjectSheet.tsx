@@ -18,6 +18,7 @@ export function SubjectSheet({
   caption,
   icon,
   options,
+  desktop = false,
 }: {
   open: boolean
   onClose: () => void
@@ -27,6 +28,8 @@ export function SubjectSheet({
   caption?: string | null
   icon?: string | null
   options: MenuDetail[]
+  /** Also on a wide screen, as a panel in the middle (otherwise phones only). */
+  desktop?: boolean
 }) {
   useEffect(() => {
     if (!open) return
@@ -44,10 +47,10 @@ export function SubjectSheet({
 
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-[80] flex items-end lg:hidden" role="dialog" aria-modal="true" aria-label={`${title}: ways to practise`}>
+    <div className={`fixed inset-0 z-[80] flex items-end ${desktop ? 'lg:items-center lg:justify-center' : 'lg:hidden'}`} role="dialog" aria-modal="true" aria-label={`${title}: ways to practise`}>
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/40" />
       <div
-        className="relative max-h-[85dvh] w-full overflow-y-auto rounded-t-2xl bg-surface px-4 pt-4 shadow-xl"
+        className={`relative max-h-[85dvh] w-full overflow-y-auto rounded-t-2xl bg-surface px-4 pt-4 shadow-xl ${desktop ? 'lg:max-w-md lg:rounded-2xl lg:px-5' : ''}`}
         style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom, 0px))' }}
         onClick={(event) => {
           if ((event.target as HTMLElement).closest('a')) (onNavigate ?? onClose)()
