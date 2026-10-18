@@ -68,7 +68,7 @@ export default async function WeekReader({ params }: { params: Params }) {
   const next = index >= 0 && index < allWeeks.length - 1 ? allWeeks[index + 1] : null
 
   return (
-    <div className={`${SHELL} py-6`}>
+    <div className={`${SHELL} py-6 max-lg:pb-24`}>
       <Breadcrumb
         crumbs={[
           { label: 'Home', href: '/' },
@@ -85,12 +85,11 @@ export default async function WeekReader({ params }: { params: Params }) {
       />
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
-        <aside className="rounded-card border border-rule bg-surface lg:sticky lg:top-20 lg:order-last">
-          <div className="flex flex-col gap-2 p-4">
+        <aside className="hidden rounded-card border border-rule bg-surface lg:sticky lg:top-20 lg:order-last lg:block">
+          <div className="p-4">
             <Link href={paths.practice(week.setId, 'learning')} prefetch={false} className={buttonClass('primary', 'lg', 'w-full justify-center')}>
               Start practising
             </Link>
-            <p className="text-center text-micro text-ink-muted">One question at a time, with the solution after each answer.</p>
           </div>
 
           <div className="hidden border-t border-rule p-4 lg:block">
@@ -154,6 +153,16 @@ export default async function WeekReader({ params }: { params: Params }) {
             ) : null}
           </nav>
         </div>
+      </div>
+
+      {/* On a phone the button stays at the bottom of the screen, not of the page. */}
+      <div
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-rule bg-surface px-4 pt-3 lg:hidden"
+        style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }}
+      >
+        <Link href={paths.practice(week.setId, 'learning')} prefetch={false} className={buttonClass('primary', 'lg', 'w-full justify-center')}>
+          Start practising
+        </Link>
       </div>
     </div>
   )
