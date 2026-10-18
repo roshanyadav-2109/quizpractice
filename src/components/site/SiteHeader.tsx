@@ -13,11 +13,13 @@ import {
 import { isSupabaseConfigured } from '@/lib/env'
 import { artFor } from '@/lib/art'
 import { termsOf } from '@/lib/terms'
+import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
+import { QUALIFIER_WEEKS } from '@/lib/subject-finder'
 import { SHELL } from '@/components/site/Page'
 import { BrandLogo } from '@/components/site/Brand'
 import { MagnifyingGlass } from '@/components/ui/icons'
 import type { ExamType } from '@/types/db'
-import { MegaNav, MobileMenu, type MenuItem } from './MegaNav'
+import { MegaNav, MobileMenu, type MenuDetail, type MenuItem } from './MegaNav'
 import { AccountSlot } from './AccountSlot'
 import { ThemeToggle } from './ThemeToggle'
 import { HeaderShell } from '@/components/site/HeaderShell'
@@ -43,6 +45,35 @@ export async function SiteHeader() {
       ])
     : [[], null, [], [], new Set<string>()]
 
+  // What can be done with a subject, beyond its page: its PYQs with each exam it has, its Week-wise questions with each week.
+  // A new way of practising is one more entry here and shows in every subject that has it.
+  const weekwise = new Map((isSupabaseConfigured ? await getWeekwise() : []).map((entry) => [entry.subject.slug, entry.weeks]))
+  const examsOf = new Map<string, Set<string>>()
+  for (const row of index) examsOf.set(row.subject_id, (examsOf.get(row.subject_id) ?? new Set()).add(row.exam_type_id))
+  const detailOf = (subject: { id: string; slug: string }): MenuDetail[] => {
+    const exams = examTypes.filter((exam) => examsOf.get(subject.id)?.has(exam.id))
+    const weeks = weekwise.get(subject.slug) ?? []
+    return [
+      ...(exams.length
+        ? [{ heading: 'PYQs', href: paths.subject(subject.slug), links: exams.map((exam) => ({ href: paths.subjectExam(subject.slug, exam.slug), title: exam.name, icon: artFor('exams', exam.slug) })) }]
+        : []),
+      ...(weeks.length
+        ? [{ heading: 'Week-wise questions', href: weekwisePaths.hub(subject.slug), links: weeks.map((week) => ({ href: weekwisePaths.week(subject.slug, week.weekNo), title: `Week ${week.weekNo}`, icon: `/weekwise/week-${week.weekNo}.png` })) }]
+        : []),
+    ]
+  }
+
+  // The Qualifier covers the first four weeks of a course: its menu offers the qualifier papers and only those weeks.
+  const qualifierDetailOf = (subject: { slug: string }): MenuDetail[] => {
+    const weeks = (weekwise.get(subject.slug) ?? []).filter((week) => week.weekNo <= QUALIFIER_WEEKS)
+    return [
+      { heading: 'PYQs', href: paths.subjectExam(subject.slug, 'qualifier'), links: [{ href: paths.subjectExam(subject.slug, 'qualifier'), title: 'Qualifier', icon: artFor('exams', 'qualifier') }] },
+      ...(weeks.length
+        ? [{ heading: 'Week-wise questions', href: weekwisePaths.hub(subject.slug), links: weeks.map((week) => ({ href: weekwisePaths.week(subject.slug, week.weekNo), title: `Week ${week.weekNo}`, icon: `/weekwise/week-${week.weekNo}.png` })) }]
+        : []),
+    ]
+  }
+
   const programItems: MenuItem[] = tree
     .map((program) => ({
       key: program.slug,
@@ -65,6 +96,7 @@ export async function SiteHeader() {
                     title: subject.name,
                     caption: subject.code,
                     icon: artFor('subjects', subject.slug),
+                    detail: qualifierDetailOf(subject),
                   })),
               ),
             },
@@ -84,6 +116,7 @@ export async function SiteHeader() {
                   title: subject.name,
                   caption: subject.code,
                   icon: artFor('subjects', subject.slug),
+                  detail: detailOf(subject),
                 })),
             },
           ],

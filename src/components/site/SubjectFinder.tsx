@@ -11,6 +11,7 @@ import { SelectBox } from '@/components/site/FilterSelect'
 import { NavList, Panel, TitleCard, TwoPane } from '@/components/site/Page'
 import { artFor } from '@/lib/art'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { buttonClass } from '@/components/ui/primitives'
 
 export interface FinderSubject {
   id: string
@@ -23,6 +24,8 @@ export interface FinderSubject {
   hasProgramming: boolean
   paperCount: number
   questionCount: number
+  /** The ways of practising it beyond opening its page (PYQs, Week-wise questions): shown as links on its tile when there is more than one. */
+  modes?: { label: string; href: string }[]
 }
 
 export interface FinderLevel {
@@ -262,6 +265,33 @@ export function SubjectFinder({
  * two subjects often differ only in their last word), and what is in it.
  */
 function SubjectRow({ subject, context }: { subject: FinderSubject; context?: string }) {
+  if (subject.modes && subject.modes.length > 1) {
+    // More than one way in: the tile itself goes nowhere, each way is a link of its own on it.
+    return (
+      <div className="flex h-full items-center gap-3.5 rounded-card border border-rule bg-surface p-3.5">
+        <Art src={artFor('subjects', subject.slug)} size={52} alt={subject.name} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[1.0625rem] leading-snug text-ink">{subject.name}</span>
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-faint tabular-nums">
+            {subject.code ? <span>{subject.code}</span> : null}
+            {subject.hasProgramming ? <Badge>Programming</Badge> : null}
+          </span>
+          {context ? <span className="mt-0.5 block text-meta text-ink-faint">{context}</span> : null}
+          <span className="mt-3 flex flex-wrap gap-2">
+            {subject.modes.map((mode) => (
+              <Link
+                key={mode.href}
+                href={mode.href}
+                className={buttonClass('outline', 'md', '!border-ink')}
+              >
+                {mode.label}
+              </Link>
+            ))}
+          </span>
+        </span>
+      </div>
+    )
+  }
   return (
     <Link
       href={subject.href ?? paths.subject(subject.slug)}
