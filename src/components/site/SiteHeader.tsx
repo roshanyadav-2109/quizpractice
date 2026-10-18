@@ -14,6 +14,7 @@ import { isSupabaseConfigured } from '@/lib/env'
 import { artFor } from '@/lib/art'
 import { termsOf } from '@/lib/terms'
 import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
+import { QUALIFIER_WEEKS } from '@/lib/subject-finder'
 import { SHELL } from '@/components/site/Page'
 import { BrandLogo } from '@/components/site/Brand'
 import { MagnifyingGlass } from '@/components/ui/icons'
@@ -62,6 +63,17 @@ export async function SiteHeader() {
     ]
   }
 
+  // The Qualifier covers the first four weeks of a course: its menu offers the qualifier papers and only those weeks.
+  const qualifierDetailOf = (subject: { slug: string }): MenuDetail[] => {
+    const weeks = (weekwise.get(subject.slug) ?? []).filter((week) => week.weekNo <= QUALIFIER_WEEKS)
+    return [
+      { heading: 'PYQs', href: paths.subjectExam(subject.slug, 'qualifier'), links: [{ href: paths.subjectExam(subject.slug, 'qualifier'), title: 'Qualifier', icon: artFor('exams', 'qualifier') }] },
+      ...(weeks.length
+        ? [{ heading: 'Week-wise questions', href: weekwisePaths.hub(subject.slug), links: weeks.map((week) => ({ href: weekwisePaths.week(subject.slug, week.weekNo), title: `Week ${week.weekNo}`, icon: `/weekwise/week-${week.weekNo}.png` })) }]
+        : []),
+    ]
+  }
+
   const programItems: MenuItem[] = tree
     .map((program) => ({
       key: program.slug,
@@ -84,6 +96,7 @@ export async function SiteHeader() {
                     title: subject.name,
                     caption: subject.code,
                     icon: artFor('subjects', subject.slug),
+                    detail: qualifierDetailOf(subject),
                   })),
               ),
             },

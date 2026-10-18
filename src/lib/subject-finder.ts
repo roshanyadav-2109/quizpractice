@@ -4,6 +4,9 @@ import { getBrowseTree, getCatalogueCounts, getQualifierSubjectIds } from '@/lib
 import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
 import type { FinderProgram } from '@/components/site/SubjectFinder'
 
+/** The weeks of a course the Qualifier covers. */
+export const QUALIFIER_WEEKS = 4
+
 /**
  * Every programme as the subject finder shows it: the Qualifier stage first,
  * then each level with the subjects that have papers. Built from shared,
@@ -13,9 +16,14 @@ import type { FinderProgram } from '@/components/site/SubjectFinder'
 export async function getFinderPrograms(): Promise<FinderProgram[]> {
   const [tree, counts, qualifierIds, weekwise] = await Promise.all([getBrowseTree(), getCatalogueCounts(), getQualifierSubjectIds(), getWeekwise()])
   // A subject with Week-wise questions offers them beside its PYQs; the other ways of practising are added here the same way.
-  const weekwiseOf = new Set(weekwise.map((entry) => entry.subject.slug))
+  const weeksOf = new Map(weekwise.map((entry) => [entry.subject.slug, entry.weeks]))
   const modesOf = (slug: string) =>
-    weekwiseOf.has(slug) ? [{ label: 'PYQs', href: paths.subject(slug) }, { label: 'Week-wise', href: weekwisePaths.hub(slug) }] : undefined
+    weeksOf.has(slug) ? [{ label: 'PYQs', href: paths.subject(slug) }, { label: 'Week-wise', href: weekwisePaths.hub(slug) }] : undefined
+  // The Qualifier covers the first four weeks of a course, so only a course with one of those weeks shows Week-wise there.
+  const qualifierModesOf = (slug: string) =>
+    weeksOf.get(slug)?.some((week) => week.weekNo <= QUALIFIER_WEEKS)
+      ? [{ label: 'PYQs', href: paths.subjectExam(slug, 'qualifier') }, { label: 'Week-wise', href: weekwisePaths.hub(slug) }]
+      : undefined
 
   return tree.map((program) => ({
     id: program.id,
@@ -43,6 +51,7 @@ export async function getFinderPrograms(): Promise<FinderProgram[]> {
               hasProgramming: subject.has_programming,
               paperCount: counts.bySubject.get(subject.id)?.papers ?? 0,
               questionCount: counts.bySubject.get(subject.id)?.questions ?? 0,
+              modes: qualifierModesOf(subject.slug),
             })),
         ),
       },
