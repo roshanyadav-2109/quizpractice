@@ -278,11 +278,11 @@ function SubjectRow({ subject, context }: { subject: FinderSubject; context?: st
           </span>
           {context ? <span className="mt-0.5 block text-meta text-ink-faint">{context}</span> : null}
           <span className="mt-3 flex flex-wrap gap-2">
-            {subject.modes.map((mode, index) => (
+            {subject.modes.map((mode) => (
               <Link
                 key={mode.href}
                 href={mode.href}
-                className={buttonClass(index === 0 ? 'primary' : 'outline', 'md', index === 0 ? '' : '!border-ink')}
+                className={buttonClass('outline', 'md', '!border-ink')}
               >
                 {mode.label}
               </Link>
