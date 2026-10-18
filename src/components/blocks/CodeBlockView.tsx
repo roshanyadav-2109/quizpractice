@@ -15,7 +15,7 @@ export function CodeBlockView({ block }: { block: CodeBlock }) {
   const source = block.source.replace(/\s+$/, '')
 
   return (
-    <figure className="my-2 overflow-hidden rounded-md bg-surface-2">
+    <figure className="my-2 overflow-hidden rounded-md bg-surface-2 [[data-theme=dark]_&]:border [[data-theme=dark]_&]:border-rule [[data-theme=dark]_&]:bg-surface">
       {block.filename ? (
         <figcaption className="truncate px-3 pt-2 text-meta text-ink-muted">{block.filename}</figcaption>
       ) : null}
