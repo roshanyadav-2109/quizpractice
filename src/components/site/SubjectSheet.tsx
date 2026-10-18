@@ -69,20 +69,20 @@ export function SubjectSheet({
           </button>
         </div>
 
-        <div className="mt-4 flex flex-col gap-3">
+        <div className="mt-5 flex flex-col gap-5">
           {options.map((option) => (
-            <div key={option.href} className="rounded-card border border-rule p-3.5">
+            <div key={option.href}>
               <Link href={option.href} className="flex items-center justify-between gap-2 text-ui font-medium text-ink">
                 {option.heading}
                 <ArrowRight size={16} aria-hidden="true" className="shrink-0 text-ink-faint" />
               </Link>
               {option.links.length > 0 ? (
-                <ul className="mt-3 flex flex-wrap gap-2">
+                <ul className="mt-3 grid grid-cols-2 gap-2">
                   {option.links.map((link) => (
                     <li key={link.href}>
                       <Link
                         href={link.href}
-                        className="inline-flex h-10 items-center gap-2 rounded-control border border-rule px-3 text-ui text-ink active:bg-surface-2"
+                        className="flex h-11 w-full items-center justify-start gap-2.5 rounded-control border border-rule px-3 text-left text-ui text-ink active:bg-surface-2"
                       >
                         {link.icon ? <Art src={link.icon} size={24} /> : null}
                         {link.title}
