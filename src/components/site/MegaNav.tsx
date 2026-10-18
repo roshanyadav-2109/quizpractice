@@ -20,7 +20,7 @@ export interface MenuLink {
 export interface MenuDetail {
   heading: string
   href: string
-  links: { href: string; title: string }[]
+  links: { href: string; title: string; icon?: string | null }[]
 }
 
 /** A run of links under one heading. Compact groups are short values, such as years. */
@@ -308,8 +308,9 @@ function SubjectPane({ groups, subject, onSubject }: { groups: MenuGroup[]; subj
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className="inline-flex h-9 items-center rounded-control border border-rule bg-surface px-3.5 text-ui text-ink transition-colors hover:border-ink"
+                      className="inline-flex h-10 items-center gap-2 rounded-control border border-rule bg-surface px-3 text-ui text-ink transition-colors hover:border-ink"
                     >
+                      {link.icon ? <Art src={link.icon} size={26} /> : null}
                       {link.title}
                     </Link>
                   </li>

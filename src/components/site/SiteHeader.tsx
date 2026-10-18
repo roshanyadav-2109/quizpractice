@@ -54,10 +54,10 @@ export async function SiteHeader() {
     const weeks = weekwise.get(subject.slug) ?? []
     return [
       ...(exams.length
-        ? [{ heading: 'PYQs', href: paths.subject(subject.slug), links: exams.map((exam) => ({ href: paths.subjectExam(subject.slug, exam.slug), title: exam.name })) }]
+        ? [{ heading: 'PYQs', href: paths.subject(subject.slug), links: exams.map((exam) => ({ href: paths.subjectExam(subject.slug, exam.slug), title: exam.name, icon: artFor('exams', exam.slug) })) }]
         : []),
       ...(weeks.length
-        ? [{ heading: 'Week-wise questions', href: weekwisePaths.hub(subject.slug), links: weeks.map((week) => ({ href: weekwisePaths.week(subject.slug, week.weekNo), title: `Week ${week.weekNo}` })) }]
+        ? [{ heading: 'Week-wise questions', href: weekwisePaths.hub(subject.slug), links: weeks.map((week) => ({ href: weekwisePaths.week(subject.slug, week.weekNo), title: `Week ${week.weekNo}`, icon: `/weekwise/week-${week.weekNo}.png` })) }]
         : []),
     ]
   }
