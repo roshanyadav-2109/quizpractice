@@ -15,19 +15,14 @@ export function CodeBlockView({ block }: { block: CodeBlock }) {
   const source = block.source.replace(/\s+$/, '')
 
   return (
-    <figure className="my-2 overflow-hidden rounded-control border border-rule">
-      <div className="flex items-center justify-between gap-3 border-b border-rule bg-surface-2 px-3 py-1.5">
-        <span className="truncate text-meta text-ink-muted">
-          {block.filename ?? block.language}
-        </span>
-        {block.filename ? (
-          <span className="shrink-0 text-meta text-ink-faint">{block.language}</span>
-        ) : null}
-      </div>
+    <figure className="my-2 overflow-hidden rounded-md bg-surface-2 [[data-theme=dark]_&]:bg-[#2a2a2a]">
+      {block.filename ? (
+        <figcaption className="truncate px-3 pt-2 text-meta text-ink-muted">{block.filename}</figcaption>
+      ) : null}
 
       <Highlight code={source} language={block.language}>
         {({ tokens }) => (
-          <pre className="overflow-x-auto bg-surface p-3 font-mono text-[0.875rem] leading-[1.6]">
+          <pre className="overflow-x-auto p-3 font-mono text-[0.875rem] leading-[1.6]">
             <code>
               {tokens.map((line, lineIndex) => (
                 <div

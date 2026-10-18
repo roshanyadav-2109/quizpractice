@@ -44,11 +44,25 @@ export interface PageMeta {
   modified?: string | null
 }
 
+/**
+ * The card a shared link shows. The home page and any page without a card of its own show the site's, so a link never goes out
+ * without a picture; the pages that have an opengraph-image file of their own (an exam, a subject, a subject's exam, a paper or
+ * year, a Week-wise week) show that one, so a shared sub page carries its own picture.
+ */
+function cardPath(path: string): string {
+  const parts = path.split('/').filter(Boolean)
+  const own =
+    (parts[0] === 'exam' && parts.length === 2) ||
+    (parts[0] === 'pyq' && parts.length >= 2 && parts.length <= 4 && parts[2] !== 'guide') ||
+    (parts[0] === 'weekwise' && (parts.length === 2 || parts.length === 3))
+  return own ? `${path.replace(/\/$/, '')}/opengraph-image` : '/opengraph-image'
+}
+
 export function pageMetadata({ title, description, path, index = true, image, type = 'website', modified }: PageMeta): Metadata {
   const fullTitle = withBrand(title)
   const desc = clipDescription(description)
   const url = absolute(path)
-  const images = image ? [{ url: absolute(image), width: 1200, height: 630, alt: title }] : undefined
+  const images = [{ url: absolute(image ?? cardPath(path)), width: 1200, height: 630, alt: title }]
   return {
     // `absolute`: the brand is already in, the root template must not add it again.
     title: { absolute: fullTitle },
@@ -65,14 +79,14 @@ export function pageMetadata({ title, description, path, index = true, image, ty
       description: desc,
       siteName: SITE.name,
       locale: SITE.locale,
-      ...(images ? { images } : {}),
+      images,
       ...(type === 'article' && modified ? { modifiedTime: modified } : {}),
     },
     twitter: {
       card: 'summary_large_image',
       title: fullTitle,
       description: desc,
-      ...(images ? { images: images.map((img) => img.url) } : {}),
+      images: images.map((img) => img.url),
     },
   }
 }
