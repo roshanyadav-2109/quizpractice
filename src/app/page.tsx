@@ -20,6 +20,8 @@ import { MistakesCta } from '@/components/home/MistakesCta'
 import { AnnouncementBar } from '@/components/home/AnnouncementBar'
 import { FreeBanner } from '@/components/home/FreeBanner'
 import { getAnnouncements } from '@/lib/announcements'
+import { getWeekwise } from '@/lib/weekwise'
+import { WeekwiseShowcase } from '@/components/home/WeekwiseShowcase'
 import { WhyPractise } from '@/components/home/WhyPractise'
 import { ProductShowcase } from '@/components/home/ProductShowcase'
 import { RotatingWords } from '@/components/home/RotatingWords'
@@ -113,6 +115,7 @@ export default async function HomePage() {
 
   const latest = papers.filter((paper) => paper.questionCount > 0).slice(0, LATEST)
   const announcements = await getAnnouncements(papers)
+  const weekwise = await getWeekwise()
 
   const faq: FaqItem[] = [
     {
@@ -266,6 +269,13 @@ export default async function HomePage() {
           ))}
         </ul>
       </Section>
+
+      {/* ------------------------------------------- Week-wise important questions */}
+      {weekwise.length > 0 ? (
+        <Section title="Week-wise important questions" link={{ href: '/weekwise', label: 'All courses' }}>
+          <WeekwiseShowcase subjects={weekwise} />
+        </Section>
+      ) : null}
 
       {/* ----------------------------------------------------- Latest papers */}
       <Section title="Latest papers" link={{ href: '/papers', label: 'All papers' }}>
