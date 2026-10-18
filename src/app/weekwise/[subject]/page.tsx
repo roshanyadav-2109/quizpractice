@@ -52,7 +52,7 @@ export default async function WeekwiseHub({ params }: { params: Params }) {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={`/weekwise/week-${week.weekNo}.png`} alt="" width={48} height={48} className="h-12 w-12 shrink-0" />
               <span className="min-w-0 flex-1">
-                <span className="block text-ui font-medium text-ink">Week {week.weekNo}: {week.topic}</span>
+                <span className="block text-ui font-medium text-ink">Week {week.weekNo}</span>
               </span>
               <CaretRight size={16} aria-hidden="true" className="shrink-0 text-ink-faint" />
             </Link>
