@@ -12,6 +12,15 @@ export interface MenuLink {
   caption?: string | null
   /** Its icon, when one has been made. */
   icon?: string | null
+  /** What can be done under it (a subject's PYQs, its Week-wise questions, whatever is added): shown beside the list when it is pointed at. */
+  detail?: MenuDetail[]
+}
+
+/** One way of practising a subject, with its own page and the pages under it (the exams, the weeks). */
+export interface MenuDetail {
+  heading: string
+  href: string
+  links: { href: string; title: string }[]
 }
 
 /** A run of links under one heading. Compact groups are short values, such as years. */
@@ -53,12 +62,14 @@ export interface MenuItem {
 export function MegaNav({ items }: { items: MenuItem[] }) {
   const [open, setOpen] = useState<string | null>(null)
   const [column, setColumn] = useState<string | null>(null)
+  const [subject, setSubject] = useState<string | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   function show(key: string) {
     const item = items.find((entry) => entry.key === key)
     setOpen(key)
+    setSubject(null)
     setColumn((item?.columns.find((entry) => !entry.virtual) ?? item?.columns[0])?.key ?? null)
   }
 
@@ -161,9 +172,9 @@ export function MegaNav({ items }: { items: MenuItem[] }) {
                   <li key={entry.key}>
                     <button
                       type="button"
-                      onClick={() => setColumn(entry.key)}
-                      onMouseEnter={() => setColumn(entry.key)}
-                      onFocus={() => setColumn(entry.key)}
+                      onClick={() => { setColumn(entry.key); setSubject(null) }}
+                      onMouseEnter={() => { setColumn(entry.key); setSubject(null) }}
+                      onFocus={() => { setColumn(entry.key); setSubject(null) }}
                       aria-pressed={active}
                       className={`flex w-full items-center justify-between gap-3 rounded-control px-3.5 py-3 text-left text-ui transition-colors ${
                         active ? 'bg-surface-2 text-ink' : 'text-ink-muted hover:bg-surface-2 hover:text-ink'
@@ -183,7 +194,10 @@ export function MegaNav({ items }: { items: MenuItem[] }) {
             <div className="min-w-0">
               {current ? (
                 <>
-                  {current.groups.map((group, index) => (
+                  {current.groups.some((group) => group.links.some((link) => link.detail)) ? (
+                    <SubjectPane groups={current.groups} subject={subject} onSubject={setSubject} />
+                  ) : null}
+                  {current.groups.some((group) => group.links.some((link) => link.detail)) ? null : current.groups.map((group, index) => (
                     <div key={group.heading ?? index} className={index > 0 ? 'mt-6' : ''}>
                       {group.heading ? <p className="label mb-3">{group.heading}</p> : null}
                       {group.compact ? (
@@ -236,6 +250,71 @@ export function MegaNav({ items }: { items: MenuItem[] }) {
           </div>
         </div>
       ) : null}
+    </div>
+  )
+}
+
+/**
+ * A level's subjects down the left and, for the one pointed at, what can be done with it on the right: its PYQs with each exam
+ * under them, its Week-wise questions with each week, and any other way of practising that is added. Each name goes to that
+ * way's own page.
+ */
+function SubjectPane({ groups, subject, onSubject }: { groups: MenuGroup[]; subject: string | null; onSubject: (href: string) => void }) {
+  const links = groups.flatMap((group) => group.links)
+  const active = links.find((link) => link.href === subject) ?? links[0]
+  return (
+    <div className="grid grid-cols-[16rem_minmax(0,1fr)] gap-6">
+      <ul className="flex flex-col gap-1">
+        {links.map((link) => {
+          const on = link.href === active.href
+          return (
+            <li key={link.href}>
+              <Link
+                href={link.href}
+                onMouseEnter={() => onSubject(link.href)}
+                onFocus={() => onSubject(link.href)}
+                aria-current={on ? 'true' : undefined}
+                className={`flex items-center gap-2.5 rounded-control px-3 py-2 text-ui transition-colors ${
+                  on ? 'bg-surface-2 text-ink' : 'text-ink-muted hover:bg-surface-2 hover:text-ink'
+                }`}
+              >
+                <Art src={link.icon ?? null} size={32} alt={link.title} />
+                <span className="min-w-0">
+                  <span className="block leading-snug">{link.title}</span>
+                  {link.caption ? <span className="block text-meta text-ink-faint">{link.caption}</span> : null}
+                </span>
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+      <div className="min-w-0 border-l border-rule pl-6">
+        <Link href={active.href} className="text-card font-medium text-ink hover:underline">
+          {active.title}
+        </Link>
+        <div className="mt-4 flex flex-col gap-5">
+          {(active.detail ?? []).map((detail) => (
+            <div key={detail.href}>
+              <Link href={detail.href} className="label inline-flex items-center gap-1.5 hover:text-ink">
+                {detail.heading}
+                <ArrowRight size={12} aria-hidden="true" />
+              </Link>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {detail.links.map((link) => (
+                  <li key={link.href}>
+                    <Link
+                      href={link.href}
+                      className="inline-flex h-10 items-center rounded-control border border-rule px-4 text-ui text-ink transition-colors hover:border-rule-strong"
+                    >
+                      {link.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }
@@ -360,6 +439,12 @@ export function MobileMenu({ items }: { items: MenuItem[] }) {
               </li>
             ))}
             <li className="mt-2 border-t border-rule pt-2">
+              <Link href="/weekwise" className={`${row} justify-start text-ink`}>
+                <NavIcon slug="weekwise" icon={Stack} />
+                Week-wise questions
+              </Link>
+            </li>
+            <li>
               <Link href="/subjects" className={`${row} justify-start text-ink`}>
                 <NavIcon slug="subjects" icon={Books} />
                 All subjects

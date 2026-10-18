@@ -18,7 +18,7 @@ import { SHELL } from '@/components/site/Page'
 import { BrandLogo } from '@/components/site/Brand'
 import { MagnifyingGlass } from '@/components/ui/icons'
 import type { ExamType } from '@/types/db'
-import { MegaNav, MobileMenu, type MenuItem } from './MegaNav'
+import { MegaNav, MobileMenu, type MenuDetail, type MenuItem } from './MegaNav'
 import { AccountSlot } from './AccountSlot'
 import { ThemeToggle } from './ThemeToggle'
 import { HeaderShell } from '@/components/site/HeaderShell'
@@ -43,6 +43,24 @@ export async function SiteHeader() {
         getQualifierSubjectIds(),
       ])
     : [[], null, [], [], new Set<string>()]
+
+  // What can be done with a subject, beyond its page: its PYQs with each exam it has, its Week-wise questions with each week.
+  // A new way of practising is one more entry here and shows in every subject that has it.
+  const weekwise = new Map((isSupabaseConfigured ? await getWeekwise() : []).map((entry) => [entry.subject.slug, entry.weeks]))
+  const examsOf = new Map<string, Set<string>>()
+  for (const row of index) examsOf.set(row.subject_id, (examsOf.get(row.subject_id) ?? new Set()).add(row.exam_type_id))
+  const detailOf = (subject: { id: string; slug: string }): MenuDetail[] => {
+    const exams = examTypes.filter((exam) => examsOf.get(subject.id)?.has(exam.id))
+    const weeks = weekwise.get(subject.slug) ?? []
+    return [
+      ...(exams.length
+        ? [{ heading: 'PYQs', href: paths.subject(subject.slug), links: exams.map((exam) => ({ href: paths.subjectExam(subject.slug, exam.slug), title: exam.name })) }]
+        : []),
+      ...(weeks.length
+        ? [{ heading: 'Week-wise questions', href: weekwisePaths.hub(subject.slug), links: weeks.map((week) => ({ href: weekwisePaths.week(subject.slug, week.weekNo), title: `Week ${week.weekNo}` })) }]
+        : []),
+    ]
+  }
 
   const programItems: MenuItem[] = tree
     .map((program) => ({
@@ -85,6 +103,7 @@ export async function SiteHeader() {
                   title: subject.name,
                   caption: subject.code,
                   icon: artFor('subjects', subject.slug),
+                  detail: detailOf(subject),
                 })),
             },
           ],
@@ -95,8 +114,7 @@ export async function SiteHeader() {
     .filter((item) => item.columns.length > 0)
 
   const examItem = examMenu(examTypes, index, tree)
-  const practiceItem = isSupabaseConfigured ? await practiceMenu() : null
-  const items = [...programItems, ...(examItem ? [examItem] : []), ...(practiceItem ? [practiceItem] : [])]
+  const items = examItem ? [...programItems, examItem] : programItems
 
   return (
     <HeaderShell>
@@ -125,36 +143,6 @@ export async function SiteHeader() {
       </div>
     </HeaderShell>
   )
-}
-
-/**
- * The ways of practising beyond the papers, as one menu: each way down the left (Week-wise today; chapter-wise and
- * topic-wise would be more entries here), and on the right the courses it has. Only courses with something published.
- */
-async function practiceMenu(): Promise<MenuItem | null> {
-  const courses = await getWeekwise()
-  if (courses.length === 0) return null
-  return {
-    key: 'practice',
-    label: 'Practice',
-    columns: [
-      {
-        key: 'weekwise',
-        name: 'Week-wise questions',
-        groups: [
-          {
-            links: courses.map(({ subject }) => ({
-              href: weekwisePaths.hub(subject.slug),
-              title: subject.name,
-              caption: subject.code,
-              icon: artFor('subjects', subject.slug),
-            })),
-          },
-        ],
-        more: { href: weekwisePaths.index, label: 'All week-wise courses' },
-      },
-    ],
-  }
 }
 
 /**
