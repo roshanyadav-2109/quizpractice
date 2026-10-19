@@ -19,7 +19,9 @@ import { ArticleTable, SeoArticle, SeoHeading, SeoIntro } from '@/components/cat
 import { SubjectPaperFinder } from '@/components/catalogue/SubjectPaperFinder'
 import { toFinderPapers } from '@/components/catalogue/finder-papers'
 import { ActiveCount } from '@/components/site/ActiveCount'
-import { Breadcrumb, SHELL, TitleCard } from '@/components/site/Page'
+import { SHELL, TitleCard } from '@/components/site/Page'
+import { BranchBreadcrumb } from '@/components/site/BranchBreadcrumb'
+import { branchCrumbs, subjectFrames } from '@/lib/branches'
 import { Art } from '@/components/ui/Art'
 import { buttonClass } from '@/components/ui/primitives'
 
@@ -209,7 +211,7 @@ export default async function SubjectExamHub({ params }: { params: Params }) {
         })}
       />
 
-      <Breadcrumb crumbs={crumbs} />
+      <BranchBreadcrumb crumbs={crumbs} alts={branchCrumbs(await subjectFrames(subject.slug), crumbs.slice(3))} subject={subject.slug} />
       <TitleCard
         back={node.path}
         icon={art ? <Art src={art} size={48} alt={short} /> : undefined}

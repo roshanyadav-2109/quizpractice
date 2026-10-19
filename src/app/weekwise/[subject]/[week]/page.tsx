@@ -10,7 +10,9 @@ import { leadIn } from '@/lib/access'
 import { artFor } from '@/lib/art'
 import { PaperQuestion } from '@/components/seo/PaperQuestion'
 import { PaperLock } from '@/components/seo/PaperLock'
-import { Breadcrumb, SHELL, TitleCard } from '@/components/site/Page'
+import { SHELL, TitleCard } from '@/components/site/Page'
+import { BranchBreadcrumb } from '@/components/site/BranchBreadcrumb'
+import { branchCrumbs, subjectFrames } from '@/lib/branches'
 import { Art } from '@/components/ui/Art'
 import { ArrowLeft, ArrowRight } from '@/components/ui/icons'
 import { buttonClass } from '@/components/ui/primitives'
@@ -59,6 +61,8 @@ export default async function WeekReader({ params }: { params: Params }) {
   const { subject, week, allWeeks, questions } = data
   const short = shortName(subject)
   const art = artFor('subjects', subject.slug)
+  const frames = await subjectFrames(subject.slug)
+  const alts = branchCrumbs(frames, [{ label: `${short} week-wise`, href: weekwisePaths.hub(subject.slug) }, { label: `Week ${week.weekNo}` }])
 
   // What anyone sees of the week: its first questions, without their answers. The rest, and every solution, open after a sign-in.
   const preview = leadIn(questions)
@@ -69,13 +73,10 @@ export default async function WeekReader({ params }: { params: Params }) {
 
   return (
     <div className={`${SHELL} py-6 max-lg:pb-24`}>
-      <Breadcrumb
-        crumbs={[
-          { label: 'Home', href: '/' },
-          { label: 'Week-wise questions', href: weekwisePaths.index },
-          { label: short, href: weekwisePaths.hub(subject.slug) },
-          { label: `Week ${week.weekNo}` },
-        ]}
+      <BranchBreadcrumb
+        crumbs={frames.length ? alts[frames[0].slug] : [{ label: 'Home', href: '/' }, { label: 'Week-wise questions', href: weekwisePaths.index }, { label: short, href: weekwisePaths.hub(subject.slug) }, { label: `Week ${week.weekNo}` }]}
+        alts={alts}
+        subject={subject.slug}
       />
       <TitleCard
         back={weekwisePaths.hub(subject.slug)}

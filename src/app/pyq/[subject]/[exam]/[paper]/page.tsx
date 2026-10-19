@@ -23,6 +23,8 @@ import { PaperQuestion, type CopyLink } from '@/components/seo/PaperQuestion'
 import { PaperLock } from '@/components/seo/PaperLock'
 import { BestScore } from '@/components/seo/BestScore'
 import { Breadcrumb, SHELL, TitleCard } from '@/components/site/Page'
+import { BranchBreadcrumb } from '@/components/site/BranchBreadcrumb'
+import { branchCrumbs, subjectFrames } from '@/lib/branches'
 import { SeoArticle, SeoHeading, SeoIntro } from '@/components/catalogue/SeoArticle'
 import { SubjectPaperFinder } from '@/components/catalogue/SubjectPaperFinder'
 import { toFinderPapers } from '@/components/catalogue/finder-papers'
@@ -253,7 +255,7 @@ export default async function PaperPage({ params }: { params: Params }) {
         })}
       />
 
-      <Breadcrumb crumbs={crumbs} />
+      <BranchBreadcrumb crumbs={crumbs} alts={branchCrumbs(await subjectFrames(paper.subject.slug), crumbs.slice(2))} subject={paper.subject.slug} />
       <TitleCard back={examNode.path} icon={art ? <Art src={art} size={48} alt={short} /> : undefined} title={titles.paperHeading(paper)} share />
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">

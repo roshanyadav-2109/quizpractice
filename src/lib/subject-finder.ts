@@ -1,7 +1,8 @@
 import 'server-only'
-import { paths } from '@/lib/seo/paths'
+import { paths, programSlug } from '@/lib/seo/paths'
 import { getBrowseTree, getCatalogueCounts, getQualifierSubjectIds } from '@/lib/queries'
 import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
+import { inBranch, sharedCourseSlugs } from '@/lib/branches'
 import type { FinderProgram } from '@/components/site/SubjectFinder'
 
 /** The weeks of a course the Qualifier covers. */
@@ -15,15 +16,25 @@ export const QUALIFIER_WEEKS = 4
  */
 // Shared courses too: Management's Foundation lists the Data Science courses it takes, as its menu does.
 export async function getFinderPrograms(): Promise<FinderProgram[]> {
-  const [tree, counts, qualifierIds, weekwise] = await Promise.all([getBrowseTree({ shared: true }), getCatalogueCounts(), getQualifierSubjectIds(), getWeekwise()])
+  const [tree, counts, qualifierIds, weekwise, sharedSlugs] = await Promise.all([getBrowseTree({ shared: true }), getCatalogueCounts(), getQualifierSubjectIds(), getWeekwise(), sharedCourseSlugs()])
   // A subject with Week-wise questions offers them beside its PYQs; the other ways of practising are added here the same way.
   const weeksOf = new Map(weekwise.map((entry) => [entry.subject.slug, entry.weeks]))
-  const modesOf = (slug: string) =>
-    weeksOf.has(slug) ? [{ label: 'PYQs', href: paths.subject(slug) }, { label: 'Week-wise', href: weekwisePaths.hub(slug) }] : undefined
+  // A course two branches both take is opened through the branch the visitor is in, so its page shows that branch.
+  const through = (href: string, slug: string, branch: string) => (sharedSlugs.has(slug) ? inBranch(href, branch) : href)
+  const modesOf = (slug: string, branch: string) =>
+    weeksOf.has(slug)
+      ? [
+          { label: 'PYQs', href: through(paths.subject(slug), slug, branch) },
+          { label: 'Week-wise', href: through(weekwisePaths.hub(slug), slug, branch) },
+        ]
+      : undefined
   // The Qualifier covers the first four weeks of a course, so only a course with one of those weeks shows Week-wise there.
-  const qualifierModesOf = (slug: string) =>
+  const qualifierModesOf = (slug: string, branch: string) =>
     weeksOf.get(slug)?.some((week) => week.weekNo <= QUALIFIER_WEEKS)
-      ? [{ label: 'PYQs', href: paths.subjectExam(slug, 'qualifier') }, { label: 'Week-wise', href: weekwisePaths.hub(slug) }]
+      ? [
+          { label: 'PYQs', href: through(paths.subjectExam(slug, 'qualifier'), slug, branch) },
+          { label: 'Week-wise', href: through(weekwisePaths.hub(slug), slug, branch) },
+        ]
       : undefined
 
   return tree.map((program) => ({
@@ -45,14 +56,14 @@ export async function getFinderPrograms(): Promise<FinderProgram[]> {
             .map((subject) => ({
               id: subject.id,
               slug: subject.slug,
-              href: paths.subjectExam(subject.slug, 'qualifier'),
+              href: through(paths.subjectExam(subject.slug, 'qualifier'), subject.slug, programSlug(program)),
               name: subject.name,
               code: subject.code,
               aliases: subject.aliases,
               hasProgramming: subject.has_programming,
               paperCount: counts.bySubject.get(subject.id)?.papers ?? 0,
               questionCount: counts.bySubject.get(subject.id)?.questions ?? 0,
-              modes: qualifierModesOf(subject.slug),
+              modes: qualifierModesOf(subject.slug, programSlug(program)),
             })),
         ),
       },
@@ -75,7 +86,8 @@ export async function getFinderPrograms(): Promise<FinderProgram[]> {
               hasProgramming: subject.has_programming,
               paperCount: count.papers,
               questionCount: count.questions,
-              modes: modesOf(subject.slug),
+              href: sharedSlugs.has(subject.slug) ? inBranch(paths.subject(subject.slug), programSlug(program)) : undefined,
+              modes: modesOf(subject.slug, programSlug(program)),
             },
           ]
         }),

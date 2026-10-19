@@ -17,7 +17,9 @@ import { PaperTable } from '@/components/seo/PaperTable'
 import { Faq, type FaqItem } from '@/components/seo/Faq'
 import { ArticleTable, SeoArticle, SeoHeading, SeoIntro } from '@/components/catalogue/SeoArticle'
 import { ActiveCount } from '@/components/site/ActiveCount'
-import { Breadcrumb, SHELL, TitleCard } from '@/components/site/Page'
+import { SHELL, TitleCard } from '@/components/site/Page'
+import { BranchBreadcrumb } from '@/components/site/BranchBreadcrumb'
+import { branchCrumbs, subjectFrames } from '@/lib/branches'
 import { Art } from '@/components/ui/Art'
 import { CaretRight } from '@/components/ui/icons'
 
@@ -223,7 +225,7 @@ export default async function SubjectHub({ params }: { params: Params }) {
         })}
       />
 
-      <Breadcrumb crumbs={crumbs} />
+      <BranchBreadcrumb crumbs={crumbs} alts={branchCrumbs(await subjectFrames(subject.slug), crumbs.slice(3))} subject={subject.slug} />
       <TitleCard
         back={levelNode?.path ?? '/subjects'}
         icon={art ? <Art src={art} size={48} alt={short} /> : undefined}
