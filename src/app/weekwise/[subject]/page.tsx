@@ -7,6 +7,7 @@ import { paths } from '@/lib/seo/paths'
 import { shortName } from '@/lib/seo/names'
 import { artFor } from '@/lib/art'
 import { Breadcrumb, SHELL, TitleCard } from '@/components/site/Page'
+import { ProgressBar } from '@/components/seo/ProgressBar'
 import { Art } from '@/components/ui/Art'
 import { CaretRight } from '@/components/ui/icons'
 
@@ -54,6 +55,7 @@ export default async function WeekwiseHub({ params }: { params: Params }) {
               <img src={`/weekwise/week-${week.weekNo}.png`} alt="" width={48} height={48} className="h-12 w-12 shrink-0" />
               <span className="min-w-0 flex-1">
                 <span className="block text-ui font-medium text-ink">Week {week.weekNo}</span>
+                <ProgressBar setId={week.setId} className="mt-2" />
               </span>
               <CaretRight size={16} aria-hidden="true" className="shrink-0 text-ink-faint" />
             </Link>

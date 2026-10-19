@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { progressBody } from '@/lib/learning-progress'
+import { isAnswered } from '@/lib/scoring'
 
 /**
  * Saves, and clears, a signed-in student's place in a paper in learning mode. The row is the student's own (row-level
@@ -21,7 +22,16 @@ export async function PUT(request: NextRequest) {
 
   const { error } = await supabase
     .from('learning_progress')
-    .upsert({ user_id: user.id, set_id: setId, responses, marked, checked, position, updated_at: new Date().toISOString() })
+    .upsert({
+      user_id: user.id,
+      set_id: setId,
+      responses,
+      marked,
+      checked,
+      position,
+      answered: Object.values(responses).filter((response) => isAnswered(response)).length,
+      updated_at: new Date().toISOString(),
+    })
   if (error) return Response.json({ error: 'Your progress could not be saved.' }, { status: 500 })
   return Response.json({ saved: true })
 }
