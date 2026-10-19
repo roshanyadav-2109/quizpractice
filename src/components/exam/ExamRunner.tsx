@@ -648,7 +648,7 @@ export function ExamRunner(props: ExamRunnerProps) {
             </button>
           </div>
         ) : learning ? (
-          review || (Object.keys(responses).length === 0 && checked.size === 0) ? null : (
+          review || !isSignedIn || (Object.keys(responses).length === 0 && checked.size === 0) ? null : (
             <button type="button" onClick={startFresh} className={buttonClass('outline', 'md', 'w-full')}>
               Start fresh
             </button>
