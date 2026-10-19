@@ -5,7 +5,6 @@ import { shortName, sittingDate, termName } from '@/lib/seo/names'
 import { ArrowRight } from '@/components/ui/icons'
 import { buttonClass } from '@/components/ui/primitives'
 import { BestScore } from './BestScore'
-import { ProgressBar } from './ProgressBar'
 
 /**
  * Papers as a table: when it was sat, which set, how long it is, and the two
@@ -72,7 +71,6 @@ export function PaperTable({
                   {paper.setsInSitting > 1 ? <span className="text-ink-muted"> (Set {paper.setCode})</span> : null}
                 </Link>
                 <BestScore setId={paper.setId} className="mt-0.5 block" />
-                <ProgressBar setId={paper.setId} className="mt-1" />
               </td>
               {/* Plain text: the date in this row already links to the paper. */}
               {showSubject ? <td className="px-2 py-2.5 sm:px-3 sm:py-3 text-ink-muted">{shortName(paper.subject)}</td> : null}
@@ -145,7 +143,6 @@ function ArticleTable({
                   {paper.setsInSitting > 1 ? ` (Set ${paper.setCode})` : ''}
                 </Link>
                 <BestScore setId={paper.setId} className="mt-0.5 block" />
-                <ProgressBar setId={paper.setId} className="mt-1" />
               </td>
               {showSubject ? <td className={cell}>{shortName(paper.subject)}</td> : null}
               {showExam ? <td className={cell}>{paper.examType.name}</td> : null}
