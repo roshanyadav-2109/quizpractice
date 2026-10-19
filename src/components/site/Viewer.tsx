@@ -38,11 +38,18 @@ export interface BestScore {
   maxScore: number
 }
 
+export interface SetProgress {
+  answered: number
+  total: number
+}
+
 interface ViewerState {
   /** `loading` until the browser has checked for a session. */
   status: 'loading' | 'signed-out' | 'signed-in'
   profile: ViewerProfile | null
   best: Record<string, BestScore>
+  /** Questions answered in learning mode, by set. */
+  progress: Record<string, SetProgress>
   mistakesDue: number
 }
 
@@ -50,8 +57,8 @@ interface ViewerContext extends ViewerState {
   reload: () => void
 }
 
-const EMPTY: ViewerState = { status: 'loading', profile: null, best: {}, mistakesDue: 0 }
-const SIGNED_OUT: ViewerState = { status: 'signed-out', profile: null, best: {}, mistakesDue: 0 }
+const EMPTY: ViewerState = { status: 'loading', profile: null, best: {}, progress: {}, mistakesDue: 0 }
+const SIGNED_OUT: ViewerState = { status: 'signed-out', profile: null, best: {}, progress: {}, mistakesDue: 0 }
 
 /** Held for the tab, so a full page load paints the account at once instead of after a round trip. */
 const STORAGE_KEY = 'qs:viewer'
@@ -104,10 +111,11 @@ export function ViewerProvider({ children }: { children: ReactNode }) {
       const body = (await response.json()) as {
         profile: ViewerProfile | null
         best?: Record<string, BestScore>
+        progress?: Record<string, SetProgress>
         mistakesDue?: number
       }
       const next: ViewerState = body.profile
-        ? { status: 'signed-in', profile: body.profile, best: body.best ?? {}, mistakesDue: body.mistakesDue ?? 0 }
+        ? { status: 'signed-in', profile: body.profile, best: body.best ?? {}, progress: body.progress ?? {}, mistakesDue: body.mistakesDue ?? 0 }
         : SIGNED_OUT
       signedIn.current = next.status === 'signed-in'
       setState(next)

@@ -29,6 +29,7 @@ import { RotatingWords } from '@/components/home/RotatingWords'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { Faq, type FaqItem } from '@/components/seo/Faq'
 import { BestScore } from '@/components/seo/BestScore'
+import { ProgressBar } from '@/components/seo/ProgressBar'
 import { Art } from '@/components/ui/Art'
 import { buttonClass } from '@/components/ui/primitives'
 import { ArrowRight, MagnifyingGlass } from '@/components/ui/icons'
@@ -364,6 +365,7 @@ function LatestCard({ paper }: { paper: PaperEntry }) {
         </div>
       </Link>
       <BestScore setId={paper.setId} className="mt-1 px-1" />
+      <ProgressBar setId={paper.setId} className="mt-1 px-1" />
     </li>
   )
 }

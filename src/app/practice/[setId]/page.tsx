@@ -4,7 +4,8 @@ import { paperPathForSet } from '@/lib/seo/catalogue'
 import { absolute } from '@/lib/seo/site'
 import type { Metadata } from 'next'
 import { getSetContext, getSetOverview } from '@/lib/queries'
-import { getCurrentProfile } from '@/lib/supabase/server'
+import { createClient, getCurrentProfile } from '@/lib/supabase/server'
+import { parseProgress } from '@/lib/learning-progress'
 import { isSupabaseConfigured } from '@/lib/env'
 import { SetupNotice } from '@/components/site/SetupNotice'
 import { SHELL } from '@/components/site/Page'
@@ -96,6 +97,19 @@ export default async function PracticePage({
     getCodeTitles(setId, lockedCodeIds),
   ])
 
+  // A signed-in student's saved place in a learning-mode paper, to continue from.
+  let saved = null
+  if (mode === 'learning' && profile) {
+    const supabase = await createClient()
+    const { data } = await supabase
+      .from('learning_progress')
+      .select('responses, marked, checked, position, updated_at')
+      .eq('user_id', profile.id)
+      .eq('set_id', setId)
+      .maybeSingle()
+    saved = data ? parseProgress(data) : null
+  }
+
   const totalMarks = context.questions.reduce(
     (sum, question) => sum + Number(question.marks),
     0,
@@ -124,6 +138,7 @@ export default async function PracticePage({
         }
         isSignedIn={Boolean(profile)}
         startAt={q ? Number(q) : undefined}
+        saved={saved}
         meta={{
           examTypeName: context.examType.name,
           subjectName: context.subject.name,
