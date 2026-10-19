@@ -13,8 +13,9 @@ export const QUALIFIER_WEEKS = 4
  * cookie-free caches, so the /subjects page and the programme and level pages
  * that open on it can all be rendered once for everyone.
  */
+// Shared courses too: Management's Foundation lists the Data Science courses it takes, as its menu does.
 export async function getFinderPrograms(): Promise<FinderProgram[]> {
-  const [tree, counts, qualifierIds, weekwise] = await Promise.all([getBrowseTree(), getCatalogueCounts(), getQualifierSubjectIds(), getWeekwise()])
+  const [tree, counts, qualifierIds, weekwise] = await Promise.all([getBrowseTree({ shared: true }), getCatalogueCounts(), getQualifierSubjectIds(), getWeekwise()])
   // A subject with Week-wise questions offers them beside its PYQs; the other ways of practising are added here the same way.
   const weeksOf = new Map(weekwise.map((entry) => [entry.subject.slug, entry.weeks]))
   const modesOf = (slug: string) =>
