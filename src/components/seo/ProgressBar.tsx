@@ -31,7 +31,7 @@ export function ProgressBar({ setId, className = '' }: { setId: string; classNam
             <span key={i} className="h-2 min-w-0 flex-1 overflow-hidden rounded-[2px] bg-surface-3">
               {share > 0 ? (
                 <span
-                  className="block h-full bg-accent"
+                  className="block h-full bg-correct"
                   style={{ width: `${share * 100}%`, opacity: 0.3 + 0.7 * (i / (BLOCKS - 1)) }}
                 />
               ) : null}
