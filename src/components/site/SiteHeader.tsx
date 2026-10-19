@@ -51,7 +51,8 @@ export async function SiteHeader() {
   const examsOf = new Map<string, Set<string>>()
   for (const row of index) examsOf.set(row.subject_id, (examsOf.get(row.subject_id) ?? new Set()).add(row.exam_type_id))
   const detailOf = (subject: { id: string; slug: string }): MenuDetail[] => {
-    const exams = examTypes.filter((exam) => examsOf.get(subject.id)?.has(exam.id))
+    // The Qualifier is the stage before Foundation, with its own column in the menu: it is not one of a level's exams.
+    const exams = examTypes.filter((exam) => exam.slug !== 'qualifier' && examsOf.get(subject.id)?.has(exam.id))
     const weeks = weekwise.get(subject.slug) ?? []
     return [
       ...(exams.length
