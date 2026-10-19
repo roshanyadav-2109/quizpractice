@@ -29,6 +29,7 @@ import { ReportButton } from '@/components/question/ReportButton'
 import { gradeQuestion, isAnswered } from '@/lib/scoring'
 import type { QuestionResult } from '@/lib/scoring'
 import type { AnswerResponse, QuestionWithOptions } from '@/types/db'
+import type { LearningProgress } from '@/lib/learning-progress'
 import { buttonClass } from '@/components/ui/primitives'
 import { PaletteLegend, QuestionPalette } from './QuestionPalette'
 import { PALETTE_LEGEND, PALETTE_ORDER, legendClasses, paletteStateFor, type PaletteState } from './palette-state'
@@ -81,6 +82,8 @@ export interface ExamRunnerProps {
   locked?: { total: number; items?: { number: number; title: string | null; section: string | null }[] }
   /** Question number to open on — "Solution →" in a result lands here. */
   startAt?: number
+  /** A signed-in student's saved place in this paper in learning mode: they continue from it, or start fresh. */
+  saved?: LearningProgress | null
   /**
    * A submitted attempt, read back: the learning-mode screen opened already
    * marked, with the answers the student gave and the marks they were given.
@@ -144,7 +147,7 @@ const TYPE_LABEL: Record<QuestionWithOptions['type'], string> = {
  * nobody has to scroll past the question to find it.
  */
 export function ExamRunner(props: ExamRunnerProps) {
-  const { setId, mode, questions, meta, isSignedIn, startAt, review, locked, attempt } = props
+  const { setId, mode, questions, meta, isSignedIn, startAt, review, locked, attempt, saved } = props
   // Picking and typing answers is open to all; seeing an answer and submitting ask for a Google sign-in.
   const { openSignIn } = useSignIn()
   const router = useRouter()
@@ -168,7 +171,9 @@ export function ExamRunner(props: ExamRunnerProps) {
    */
   const draftJson = useSyncExternalStore(subscribeToDraft, () => readDraft(storageKey), () => EMPTY_DRAFT)
   const draft = useMemo(() => parseDraft(draftJson), [draftJson])
-  const [edits, setEdits] = useState<Draft | null>(null)
+  // A saved place (signed-in, learning mode) takes the place of the browser's draft: its answers, flags, checked questions and position.
+  const resumable = Boolean(saved && learning && !review && !attempt)
+  const [edits, setEdits] = useState<Draft | null>(() => (resumable && saved ? { responses: saved.responses, marked: saved.marked } : null))
 
   const responses = attempt?.responses ?? edits?.responses ?? draft.responses
   const markedIds = edits?.marked ?? draft.marked
@@ -191,7 +196,7 @@ export function ExamRunner(props: ExamRunnerProps) {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [index, setIndex] = useState(() =>
-    Math.max(0, questions.findIndex((q) => q.number === startAt)),
+    Math.max(0, questions.findIndex((q) => q.number === (startAt ?? (resumable ? saved?.position : undefined)))),
   )
   const [drawerOpen, setDrawerOpen] = useState(false)
   // Where the small now-playing card of the study music shows while its panel is closed: in the free strip beside the
@@ -203,7 +208,13 @@ export function ExamRunner(props: ExamRunnerProps) {
   const [discussionOpen, setDiscussionOpen] = useState(false)
   const [discussionCounts, setDiscussionCounts] = useState<Record<string, number>>({})
   // Learning mode keeps the key back until asked: the questions checked so far.
-  const [checked, setChecked] = useState<Set<string>>(() => new Set())
+  const [checked, setChecked] = useState<Set<string>>(
+    () => new Set(resumable && saved ? saved.checked.filter((id) => questions.some((q) => q.id === id)) : []),
+  )
+  // "Continuing where you left off", shown once on arrival when there is something saved to continue.
+  const [resumeNote, setResumeNote] = useState(
+    () => resumable && Boolean(saved && (Object.keys(saved.responses).length > 0 || saved.checked.length > 0 || (saved.position ?? 1) > 1)),
+  )
   const elapsedRef = useRef(0)
   // An OPPE paper in an exam, as on the OPPE exam: it can be submitted once 1 hr 30 min have gone
   // (or its time is up), not before. Checked every few seconds against the clock, and the screen
@@ -252,6 +263,43 @@ export function ExamRunner(props: ExamRunnerProps) {
       // Not being able to persist is not worth interrupting the attempt.
     }
   }, [edits, storageKey, graded])
+
+  // A signed-in student's place in a learning-mode paper is saved a moment after each change, and the moment the page is left.
+  const saveProgress = learning && isSignedIn && !review && !attempt
+  const pendingSave = useRef<string | null>(null)
+  const firstRun = useRef(true)
+  useEffect(() => {
+    if (!saveProgress) return
+    // The first run is the page just opening: nothing has changed yet.
+    if (firstRun.current) {
+      firstRun.current = false
+      return
+    }
+    pendingSave.current = JSON.stringify({
+      setId,
+      responses: edits?.responses ?? draft.responses,
+      marked: edits?.marked ?? draft.marked,
+      checked: [...checked],
+      position: questions[index]?.number ?? null,
+    })
+    const send = () => {
+      const body = pendingSave.current
+      if (!body) return
+      pendingSave.current = null
+      void fetch('/api/learning-progress', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {})
+    }
+    const timer = window.setTimeout(send, 1200)
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') send()
+    }
+    document.addEventListener('visibilitychange', onHide)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onHide)
+      // Leaving the screen with a change not yet sent (another question, another page): send it now.
+      send()
+    }
+  }, [saveProgress, edits, checked, index, setId, questions, draft])
 
   const answersVisible = graded !== null || learning
 
@@ -465,6 +513,23 @@ export function ExamRunner(props: ExamRunnerProps) {
     }
   }
 
+  /** Learning mode: forget the answers, the checks and the place, here and (signed in) on the account, and begin again at question 1. */
+  function startFresh() {
+    if (!window.confirm('Clear your answers and start this paper again from question 1?')) return
+    pendingSave.current = null
+    setEdits({ responses: {}, marked: [] })
+    setChecked(new Set())
+    setResumeNote(false)
+    setError(null)
+    try {
+      localStorage.removeItem(storageKey)
+    } catch {
+      // Ignored.
+    }
+    if (saveProgress) void fetch(`/api/learning-progress?setId=${setId}`, { method: 'DELETE', keepalive: true }).catch(() => {})
+    goTo(0)
+  }
+
   function reset() {
     if (!window.confirm('Clear every answer and start this paper again?')) return
     setEdits({ responses: {}, marked: [] })
@@ -582,7 +647,13 @@ export function ExamRunner(props: ExamRunnerProps) {
               Try again
             </button>
           </div>
-        ) : learning ? null : (
+        ) : learning ? (
+          review || (Object.keys(responses).length === 0 && checked.size === 0) ? null : (
+            <button type="button" onClick={startFresh} className={buttonClass('outline', 'md', 'w-full')}>
+              Start fresh
+            </button>
+          )
+        ) : (
           <div className="flex flex-col gap-2">
             {error ? (
               <p className="flex items-start gap-2 rounded-control bg-incorrect-soft px-3 py-2 text-meta text-incorrect">
@@ -792,6 +863,28 @@ export function ExamRunner(props: ExamRunnerProps) {
           <div ref={scroller} className="h-full overflow-y-auto">
             <div ref={questionColumn} className={`mx-auto max-w-4xl px-4 py-5 sm:px-8 sm:py-6 ${revealed && learning ? 'pb-36 sm:pb-36' : 'max-md:pb-20'}`}>
               {graded && !attempt ? <GradedBanner graded={graded} isSignedIn={isSignedIn} /> : null}
+
+              {resumeNote ? (
+                <div className="mb-4 flex items-center justify-between gap-3 rounded-control bg-surface-2 px-3.5 py-2.5 text-meta text-ink-muted">
+                  <span className="min-w-0">
+                    Continuing where you left off
+                    {saved && Object.keys(saved.responses).length > 0 ? `, ${Object.keys(saved.responses).length} answered` : ''}.
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1">
+                    <button type="button" onClick={startFresh} className="rounded-control px-2 py-1 text-ink underline-offset-4 hover:underline">
+                      Start fresh
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setResumeNote(false)}
+                      aria-label="Dismiss"
+                      className="flex h-7 w-7 items-center justify-center rounded-control hover:bg-surface-3"
+                    >
+                      <X size={14} />
+                    </button>
+                  </span>
+                </div>
+              ) : null}
 
               {questionHeader}
 
