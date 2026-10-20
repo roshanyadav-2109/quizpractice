@@ -20,7 +20,7 @@ export function FreeBanner() {
         <div className="relative z-10 px-6 pt-7 pb-2 sm:py-10 sm:pr-[20rem] sm:pl-10 lg:pr-[28rem]">
           <div className="min-w-0 max-w-[34rem]">
             <p className="max-w-[31ch] text-[1.375rem] leading-snug font-medium sm:text-[1.625rem]">
-              Learn with the leading EdTech platform, trusted by millions of students.
+              From the leading EdTech platform, trusted by millions of students.
             </p>
           </div>
           <hr className="my-6 border-(--promo-rule)" />
