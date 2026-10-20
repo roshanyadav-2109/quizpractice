@@ -18,18 +18,23 @@ export function FreeBanner() {
         style={{ backgroundImage: 'linear-gradient(100deg, var(--promo-from) 0%, var(--promo-to) 100%)' }}
       >
         <div className="relative z-10 px-6 pt-7 pb-2 sm:py-10 sm:pr-[20rem] sm:pl-10 lg:pr-[28rem]">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3">
             <p className="text-[4.5rem] leading-none font-medium tracking-[-0.04em] sm:text-[5.5rem]">₹0</p>
-            <p className="max-w-[18rem] text-[1.375rem] leading-snug font-medium sm:text-[1.625rem]">
+            <div className="min-w-0 max-w-[24rem]">
+            <p className="text-[1.375rem] leading-snug font-medium sm:text-[1.625rem]">
               for every IITM BS PYQ, with video solutions
             </p>
+            <p className="mt-2 max-w-[31ch] text-[0.9375rem] leading-snug text-(--promo-muted)">
+              Learn with the leading EdTech platform, trusted by millions of students.
+            </p>
+            </div>
           </div>
           <hr className="my-6 border-(--promo-rule)" />
-          <ul className="flex flex-wrap gap-x-7 gap-y-3 text-[0.9375rem] text-(--promo-muted)">
+          <ul className="grid min-w-0 gap-y-3 text-[0.9375rem] text-(--promo-muted) sm:flex sm:flex-wrap sm:gap-x-7">
             {POINTS.map((point) => (
-              <li key={point} className="flex items-center gap-2">
+              <li key={point} className="flex min-w-0 items-start gap-2">
                 <Check className="h-5 w-5 shrink-0 text-(--promo-ink)" aria-hidden />
-                {point}
+                <span className="min-w-0 break-words">{point}</span>
               </li>
             ))}
           </ul>

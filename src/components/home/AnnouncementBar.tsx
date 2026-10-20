@@ -60,8 +60,8 @@ export function AnnouncementBar({ items }: { items: Announcement[] }) {
         </span>
         <div
           ref={viewport}
-          className="min-w-0 flex-1 overflow-hidden"
-          style={moving ? { maskImage: 'linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent)' } : undefined}
+          className="relative min-w-0 flex-1 overflow-hidden"
+          style={moving ? { maskImage: 'linear-gradient(90deg, #000 0, #000 24px, #000 calc(100% - 24px), transparent)' } : undefined}
         >
           <div
             ref={track}

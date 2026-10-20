@@ -17,7 +17,6 @@ import { BlockRenderer } from '@/components/blocks/BlockRenderer'
 import { AnswerInput } from './AnswerInput'
 import type { CodeSection, CodeSpec } from '@/lib/code/types'
 import { CodeQuestion } from '@/components/code/CodeQuestion'
-import { Calculator } from './Calculator'
 import { ExamTimer } from './ExamTimer'
 import { FocusMusic } from '@/components/music/FocusMusic'
 import { LazySolutionPanel } from '@/components/question/LazySolutionPanel'
@@ -29,7 +28,6 @@ import { ReportButton } from '@/components/question/ReportButton'
 import { gradeQuestion, isAnswered } from '@/lib/scoring'
 import type { QuestionResult } from '@/lib/scoring'
 import type { AnswerResponse, QuestionWithOptions } from '@/types/db'
-import type { LearningProgress } from '@/lib/learning-progress'
 import { buttonClass } from '@/components/ui/primitives'
 import { PaletteLegend, QuestionPalette } from './QuestionPalette'
 import { PALETTE_LEGEND, PALETTE_ORDER, legendClasses, paletteStateFor, type PaletteState } from './palette-state'
@@ -82,8 +80,6 @@ export interface ExamRunnerProps {
   locked?: { total: number; items?: { number: number; title: string | null; section: string | null }[] }
   /** Question number to open on — "Solution →" in a result lands here. */
   startAt?: number
-  /** A signed-in student's saved place in this paper in learning mode: they continue from it, or start fresh. */
-  saved?: LearningProgress | null
   /**
    * A submitted attempt, read back: the learning-mode screen opened already
    * marked, with the answers the student gave and the marks they were given.
@@ -107,6 +103,10 @@ export interface ExamRunnerProps {
     subtitle: string
     /** Where each question came from, keyed by question id. */
     sources: Record<string, string>
+    /** What the back arrow says: "Back to the mistake bank" unless the list is something else. */
+    backLabel?: string
+    /** The mode's name beside the palette on a phone: "Mistakes" unless the list is something else. */
+    label?: string
   }
 }
 
@@ -147,7 +147,7 @@ const TYPE_LABEL: Record<QuestionWithOptions['type'], string> = {
  * nobody has to scroll past the question to find it.
  */
 export function ExamRunner(props: ExamRunnerProps) {
-  const { setId, mode, questions, meta, isSignedIn, startAt, review, locked, attempt, saved } = props
+  const { setId, mode, questions, meta, isSignedIn, startAt, review, locked, attempt } = props
   // Picking and typing answers is open to all; seeing an answer and submitting ask for a Google sign-in.
   const { openSignIn } = useSignIn()
   const router = useRouter()
@@ -157,7 +157,9 @@ export function ExamRunner(props: ExamRunnerProps) {
   const storageKey = attempt
     ? `qp:review:${attempt.id}`
     : review
-      ? 'qp:mistakes'
+      ? setId === 'mistakes'
+        ? 'qp:mistakes'
+        : `qp:review:${setId}`
       : learning
         ? `qp:learning:${setId}`
         : `qp:attempt:${setId}`
@@ -171,9 +173,7 @@ export function ExamRunner(props: ExamRunnerProps) {
    */
   const draftJson = useSyncExternalStore(subscribeToDraft, () => readDraft(storageKey), () => EMPTY_DRAFT)
   const draft = useMemo(() => parseDraft(draftJson), [draftJson])
-  // A saved place (signed-in, learning mode) takes the place of the browser's draft: its answers, flags, checked questions and position.
-  const resumable = Boolean(saved && learning && !review && !attempt)
-  const [edits, setEdits] = useState<Draft | null>(() => (resumable && saved ? { responses: saved.responses, marked: saved.marked } : null))
+  const [edits, setEdits] = useState<Draft | null>(null)
 
   const responses = attempt?.responses ?? edits?.responses ?? draft.responses
   const markedIds = edits?.marked ?? draft.marked
@@ -196,7 +196,7 @@ export function ExamRunner(props: ExamRunnerProps) {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [index, setIndex] = useState(() =>
-    Math.max(0, questions.findIndex((q) => q.number === (startAt ?? (resumable ? saved?.position : undefined)))),
+    Math.max(0, questions.findIndex((q) => q.number === startAt)),
   )
   const [drawerOpen, setDrawerOpen] = useState(false)
   // Where the small now-playing card of the study music shows while its panel is closed: in the free strip beside the
@@ -208,13 +208,7 @@ export function ExamRunner(props: ExamRunnerProps) {
   const [discussionOpen, setDiscussionOpen] = useState(false)
   const [discussionCounts, setDiscussionCounts] = useState<Record<string, number>>({})
   // Learning mode keeps the key back until asked: the questions checked so far.
-  const [checked, setChecked] = useState<Set<string>>(
-    () => new Set(resumable && saved ? saved.checked.filter((id) => questions.some((q) => q.id === id)) : []),
-  )
-  // "Continuing where you left off", shown once on arrival when there is something saved to continue.
-  const [resumeNote, setResumeNote] = useState(
-    () => resumable && Boolean(saved && (Object.keys(saved.responses).length > 0 || saved.checked.length > 0 || (saved.position ?? 1) > 1)),
-  )
+  const [checked, setChecked] = useState<Set<string>>(() => new Set())
   const elapsedRef = useRef(0)
   // An OPPE paper in an exam, as on the OPPE exam: it can be submitted once 1 hr 30 min have gone
   // (or its time is up), not before. Checked every few seconds against the clock, and the screen
@@ -263,43 +257,6 @@ export function ExamRunner(props: ExamRunnerProps) {
       // Not being able to persist is not worth interrupting the attempt.
     }
   }, [edits, storageKey, graded])
-
-  // A signed-in student's place in a learning-mode paper is saved a moment after each change, and the moment the page is left.
-  const saveProgress = learning && isSignedIn && !review && !attempt
-  const pendingSave = useRef<string | null>(null)
-  const firstRun = useRef(true)
-  useEffect(() => {
-    if (!saveProgress) return
-    // The first run is the page just opening: nothing has changed yet.
-    if (firstRun.current) {
-      firstRun.current = false
-      return
-    }
-    pendingSave.current = JSON.stringify({
-      setId,
-      responses: edits?.responses ?? draft.responses,
-      marked: edits?.marked ?? draft.marked,
-      checked: [...checked],
-      position: questions[index]?.number ?? null,
-    })
-    const send = () => {
-      const body = pendingSave.current
-      if (!body) return
-      pendingSave.current = null
-      void fetch('/api/learning-progress', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {})
-    }
-    const timer = window.setTimeout(send, 1200)
-    const onHide = () => {
-      if (document.visibilityState === 'hidden') send()
-    }
-    document.addEventListener('visibilitychange', onHide)
-    return () => {
-      window.clearTimeout(timer)
-      document.removeEventListener('visibilitychange', onHide)
-      // Leaving the screen with a change not yet sent (another question, another page): send it now.
-      send()
-    }
-  }, [saveProgress, edits, checked, index, setId, questions, draft])
 
   const answersVisible = graded !== null || learning
 
@@ -513,23 +470,6 @@ export function ExamRunner(props: ExamRunnerProps) {
     }
   }
 
-  /** Learning mode: forget the answers, the checks and the place, here and (signed in) on the account, and begin again at question 1. */
-  function startFresh() {
-    if (!window.confirm('Clear your answers and start this paper again from question 1?')) return
-    pendingSave.current = null
-    setEdits({ responses: {}, marked: [] })
-    setChecked(new Set())
-    setResumeNote(false)
-    setError(null)
-    try {
-      localStorage.removeItem(storageKey)
-    } catch {
-      // Ignored.
-    }
-    if (saveProgress) void fetch(`/api/learning-progress?setId=${setId}`, { method: 'DELETE', keepalive: true }).catch(() => {})
-    goTo(0)
-  }
-
   function reset() {
     if (!window.confirm('Clear every answer and start this paper again?')) return
     setEdits({ responses: {}, marked: [] })
@@ -647,13 +587,7 @@ export function ExamRunner(props: ExamRunnerProps) {
               Try again
             </button>
           </div>
-        ) : learning ? (
-          review || !isSignedIn || (Object.keys(responses).length === 0 && checked.size === 0) ? null : (
-            <button type="button" onClick={startFresh} className={buttonClass('outline', 'md', 'w-full')}>
-              Start fresh
-            </button>
-          )
-        ) : (
+        ) : learning ? null : (
           <div className="flex flex-col gap-2">
             {error ? (
               <p className="flex items-start gap-2 rounded-control bg-incorrect-soft px-3 py-2 text-meta text-incorrect">
@@ -720,23 +654,20 @@ export function ExamRunner(props: ExamRunnerProps) {
     // 100dvh disagree (Windows display scaling with a browser zoom, mobile
     // toolbars) an h-dvh runner would sit shorter than the body and leave a gap
     // with a page scrollbar. Fixed inset-0 always fills the real viewport.
-    <div className="fixed inset-0 flex flex-col bg-surface">
+    <div className="fixed inset-0 flex min-h-0 flex-col overscroll-none bg-surface">
       {/* Header: the paper, the logo, the mode, and the clock. On a wide screen it is three columns, so the logo sits
-          in the very middle and a long paper name is cut short before it, never under it. On a phone the two groups give
-          up their boxes (contents) and the keys are put in order: back and music on the left, the logo in the middle,
-          instructions and the palette on the right, two a side, so the logo is in the very middle there too. */}
-      <header className="relative flex h-14 shrink-0 items-center gap-2 border-b border-rule px-3 sm:h-16 sm:gap-3 sm:px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-1 items-center gap-3 max-sm:contents">
+          in the very middle and a long paper name is cut short before it, never under it. */}
+      <header className="relative flex h-16 shrink-0 items-center gap-3 border-b border-rule px-3 sm:px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
           <BackLink
             href={review?.backHref ?? `/paper/${setId}`}
-            aria-label={review ? 'Back to the mistake bank' : 'Leave the paper'}
-            title={review ? 'Back to the mistake bank' : 'Leave the paper — your answers stay saved on this device'}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-ink hover:bg-surface-2 max-sm:order-1"
+            aria-label={review ? (review.backLabel ?? 'Back to the mistake bank') : 'Leave the paper'}
+            title={review ? (review.backLabel ?? 'Back to the mistake bank') : 'Leave the paper — your answers stay saved on this device'}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-ink hover:bg-surface-2"
           >
             <ArrowLeft size={20} />
           </BackLink>
-          {/* On a phone there is no room for the paper's name beside the controls: the back arrow alone on the left. */}
-          <div className="hidden min-w-0 flex-1 sm:block">
+          <div className="min-w-0 flex-1">
             {review ? (
               <>
                 <p className="truncate text-ui font-medium text-ink">{review.title}</p>
@@ -767,27 +698,22 @@ export function ExamRunner(props: ExamRunnerProps) {
         </div>
 
         {/* The site's logo, shown only: not a link, so a tap in the middle of a timed paper cannot leave it. */}
-        <div className="hidden max-sm:order-3 max-sm:flex max-sm:min-w-0 max-sm:flex-1 max-sm:justify-center lg:flex">
+        <div className="hidden lg:flex">
           <BrandLogo />
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3 max-sm:contents lg:justify-self-end">
+        <div className="flex shrink-0 items-center gap-3 lg:justify-self-end">
           {review || attempt ? null : <ModeSwitch setId={setId} mode={mode} isSignedIn={isSignedIn} className="hidden md:flex" />}
 
           {/* Optional study music: closed and silent until the student opens it. */}
-          <div className="flex shrink-0 max-sm:order-2">
-            <FocusMusic
-              hint={learning}
-              slot={oppeList ? sideSlot : stripRoom ? stripSlot : null}
-              slotLayout={oppeList ? 'row' : 'strip'}
-            />
-          </div>
-
-          {/* A scientific calculator, in every paper, closed until asked for. On a phone its button is at the bottom right. */}
-          <Calculator phoneButton={oppeList ? 'corner' : 'above-bar'} />
+          <FocusMusic
+            hint={learning}
+            slot={oppeList ? sideSlot : stripRoom ? stripSlot : null}
+            slotLayout={oppeList ? 'row' : 'strip'}
+          />
 
           {learning ? (
-            <span className={`flex h-10 items-center rounded-control bg-surface-2 px-3 text-meta text-ink-muted max-sm:hidden ${attempt ? '' : 'md:hidden'}`}>
+            <span className={`rounded-control bg-surface-2 px-3 py-2 text-meta text-ink-muted ${attempt ? '' : 'md:hidden'}`}>
               {attempt ? 'Your answers' : 'Learning mode'}
             </span>
           ) : (
@@ -799,7 +725,7 @@ export function ExamRunner(props: ExamRunnerProps) {
             onClick={() => instructionsDialog.current?.showModal()}
             aria-label="Instructions"
             title="Instructions"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-ink transition-colors hover:bg-surface-2 max-sm:order-4 md:hidden"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-ink transition-colors hover:bg-surface-2 md:hidden"
           >
             <Info size={22} />
           </button>
@@ -808,9 +734,9 @@ export function ExamRunner(props: ExamRunnerProps) {
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-label="Open the question palette"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-ink transition-colors hover:bg-surface-2 max-sm:order-5 lg:hidden"
+            className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-ink transition-colors hover:bg-surface-2 lg:hidden"
           >
-            <SquaresFour size={22} />
+            <SquaresFour size={24} />
           </button>
         </div>
       </header>
@@ -861,30 +787,8 @@ export function ExamRunner(props: ExamRunnerProps) {
             </div>
           ) : (
           <div ref={scroller} className="h-full overflow-y-auto">
-            <div ref={questionColumn} className={`mx-auto max-w-4xl px-4 py-5 sm:px-8 sm:py-6 ${revealed && learning ? 'pb-36 sm:pb-36' : 'max-md:pb-20'}`}>
+            <div ref={questionColumn} className={`mx-auto max-w-4xl px-4 py-5 sm:px-8 sm:py-6 ${revealed && learning ? 'pb-36 sm:pb-36' : ''}`}>
               {graded && !attempt ? <GradedBanner graded={graded} isSignedIn={isSignedIn} /> : null}
-
-              {resumeNote ? (
-                <div className="mb-4 flex items-center justify-between gap-3 rounded-control bg-surface-2 px-3.5 py-2.5 text-meta text-ink-muted">
-                  <span className="min-w-0">
-                    Continuing where you left off
-                    {saved && Object.keys(saved.responses).length > 0 ? `, ${Object.keys(saved.responses).length} answered` : ''}.
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1">
-                    <button type="button" onClick={startFresh} className="rounded-control px-2 py-1 text-ink underline-offset-4 hover:underline">
-                      Start fresh
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setResumeNote(false)}
-                      aria-label="Dismiss"
-                      className="flex h-7 w-7 items-center justify-center rounded-control hover:bg-surface-3"
-                    >
-                      <X size={14} />
-                    </button>
-                  </span>
-                </div>
-              ) : null}
 
               {questionHeader}
 
@@ -985,7 +889,7 @@ export function ExamRunner(props: ExamRunnerProps) {
               so "Save & Next" advances — but the label is what students' hands
               expect. */}
           {oppeList ? null : (
-          <div className="shrink-0 border-t border-rule bg-surface px-3 py-3 sm:px-5">
+          <div className="shrink-0 border-t border-rule bg-surface px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:px-5 sm:pb-3">
             <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-2">
               <ReportButton questionId={question.id} isSignedIn={isSignedIn} />
               {!graded && !learning ? (
@@ -1068,7 +972,7 @@ export function ExamRunner(props: ExamRunnerProps) {
           type="button"
           aria-label="Close the discussion"
           onClick={() => setDiscussionOpen(false)}
-          className="fixed inset-x-0 top-14 bottom-0 z-30 bg-ink/10 sm:top-16 lg:hidden"
+          className="fixed inset-x-0 top-16 bottom-0 z-30 bg-ink/10 lg:hidden"
         />
       ) : null}
       {showAnswers ? (
@@ -1076,7 +980,7 @@ export function ExamRunner(props: ExamRunnerProps) {
           id="discussion-panel"
           aria-label={`Discussion on question ${question.number}`}
           inert={!discussionOpen}
-          className={`fixed top-14 right-0 bottom-0 z-40 flex w-full flex-col sm:top-16 border-l border-rule bg-surface transition-transform duration-200 ease-out sm:w-[26.25rem] lg:w-[21.25rem] ${
+          className={`fixed top-16 right-0 bottom-0 z-40 flex w-full flex-col border-l border-rule bg-surface transition-transform duration-200 ease-out sm:w-[26.25rem] lg:w-[21.25rem] ${
             discussionOpen ? 'translate-x-0' : 'translate-x-full'
           }`}
         >
@@ -1113,7 +1017,7 @@ export function ExamRunner(props: ExamRunnerProps) {
           />
           <div className="absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-card bg-surface">
             <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-3">
-              {review ? <span className="text-ui text-ink">Mistakes</span> : <ModeSwitch setId={setId} mode={mode} isSignedIn={isSignedIn} className="flex" />}
+              {review ? <span className="text-ui text-ink">{review.label ?? 'Mistakes'}</span> : <ModeSwitch setId={setId} mode={mode} isSignedIn={isSignedIn} className="flex" />}
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
