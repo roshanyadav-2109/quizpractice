@@ -10,6 +10,7 @@ import { cloudinaryOriginUrl, cloudinaryUrl } from '@/lib/cloudinary'
 import { publicEnv } from '@/lib/env'
 import { FigureImg } from './FigureImage'
 import { joinBrokenRows } from '@/lib/blocks/join-rows'
+import { restoreEscapedInlineMath } from '@/lib/blocks/math-markdown'
 import type { BlockContext } from './BlockRenderer'
 
 /** A picture's own address is kept as written; every other URL goes through react-markdown's usual check. */
@@ -63,7 +64,9 @@ export function TextBlockView({
   const size = context === 'question' ? 'paper' : 'paper-sm'
   // Pictures that belong inside the prose are written into it here, and only here (see inline-figures.ts).
   // Stored figure places count the characters of the prose as written, so its rows are joined only when there are none.
-  const { md, placed } = placeInlineFigures(block.inline_figures?.length ? block.md : joinBrokenRows(block.md), block.inline_figures)
+  const source = block.inline_figures?.length ? block.md : joinBrokenRows(block.md)
+  const { md: placedMarkdown, placed } = placeInlineFigures(source, block.inline_figures)
+  const md = restoreEscapedInlineMath(placedMarkdown)
 
   // Prose is held to a readable measure. Tables, diagrams and charts are not —
   // they keep the full column, because a relation with six attributes needs it.
