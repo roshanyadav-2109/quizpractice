@@ -1,5 +1,6 @@
 import type { TableBlock } from '@/lib/blocks/schema'
 import { FigureCaption } from './BlockRenderer'
+import { TextBlockView } from './TextBlockView'
 
 /**
  * Generic tabular data: truth tables, K-maps, data sets, comparison tables.
@@ -55,7 +56,10 @@ export function TableBlockView({ block }: { block: TableBlock }) {
                       {cell === null || cell === undefined ? (
                         <span className="text-ink-faint">—</span>
                       ) : (
-                        String(cell)
+                        <TextBlockView
+                          block={{ type: 'text', md: String(cell) }}
+                          context="compact"
+                        />
                       )}
                     </td>
                   )
