@@ -27,6 +27,7 @@ import { DiscussionThread, countDiscussion } from '@/components/question/Discuss
 import { ReportButton } from '@/components/question/ReportButton'
 import { gradeQuestion, isAnswered } from '@/lib/scoring'
 import type { QuestionResult } from '@/lib/scoring'
+import type { LearningProgress } from '@/lib/learning-progress'
 import type { AnswerResponse, QuestionWithOptions } from '@/types/db'
 import { buttonClass } from '@/components/ui/primitives'
 import { PaletteLegend, QuestionPalette } from './QuestionPalette'
@@ -80,6 +81,8 @@ export interface ExamRunnerProps {
   locked?: { total: number; items?: { number: number; title: string | null; section: string | null }[] }
   /** Question number to open on — "Solution →" in a result lands here. */
   startAt?: number
+  /** A saved learning-mode place, loaded by the paper page. */
+  saved?: LearningProgress | null
   /**
    * A submitted attempt, read back: the learning-mode screen opened already
    * marked, with the answers the student gave and the marks they were given.
