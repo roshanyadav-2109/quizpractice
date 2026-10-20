@@ -10,6 +10,11 @@ test('restores LaTeX command slashes inside the formula', () => {
   assert.equal(restoreEscapedInlineMath(String.raw`\$x \\to -\\infty\$`), '$x \\to -\\infty$')
 })
 
+test('restores formulas when only one delimiter was escaped', () => {
+  assert.equal(restoreEscapedInlineMath(String.raw`\$p+q = 2x^5 - 3x^2 + 101x + 4$`), '$p+q = 2x^5 - 3x^2 + 101x + 4$')
+  assert.equal(restoreEscapedInlineMath(String.raw`$p+q = 2x^5 - 3x^2 + 101x + 4\$`), '$p+q = 2x^5 - 3x^2 + 101x + 4$')
+})
+
 test('leaves unpaired escaped dollar signs alone', () => {
   assert.equal(restoreEscapedInlineMath(String.raw`Price: \$25`), String.raw`Price: \$25`)
 })
