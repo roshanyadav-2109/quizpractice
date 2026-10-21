@@ -21,10 +21,8 @@ export async function getFinderPrograms(): Promise<FinderProgram[]> {
   const weeksOf = new Map(weekwise.map((entry) => [entry.subject.slug, entry.weeks]))
   // A course two branches both take is opened through the branch the visitor is in, so its page shows that branch.
   const through = (href: string, slug: string, branch: string) => (sharedSlugs.has(slug) ? inBranch(href, branch) : href)
-  // The branch a shared course belongs to is the first one that lists it; the others get the course's own page in their name.
-  const own = new Map<string, string>()
-  for (const program of tree) for (const level of program.levels) for (const subject of level.subjects) if (!own.has(subject.slug)) own.set(subject.slug, programSlug(program))
-  const subjectLink = (slug: string, branch: string, level: string) => courseHref(sharedSlugs, branch, own.get(slug) ?? branch, level, slug)
+  // A course two branches take has a page in each branch, so a branch's list links to that branch's page for it.
+  const subjectLink = (slug: string, branch: string, level: string) => courseHref(sharedSlugs, branch, level, slug)
   const modesOf = (slug: string, branch: string, level: string) =>
     weeksOf.has(slug)
       ? [

@@ -61,9 +61,8 @@ export function branchCrumbs(frames: BranchFrame[], tail: Crumb[]): Record<strin
  * (/program/<branch>/<level>/<course>), any other course its usual page. One place decides, so every list that links to
  * courses (menus, finder, level pages, sitemap) treats a shared course the same way.
  */
-export function courseHref(sharedSlugs: ReadonlySet<string>, branch: string, ownBranch: string, level: string, slug: string, base: string = paths.subject(slug)): string {
-  if (!sharedSlugs.has(slug) || branch === ownBranch) return base
-  return paths.branchSubject(branch, level, slug)
+export function courseHref(sharedSlugs: ReadonlySet<string>, branch: string, level: string, slug: string, base: string = paths.subject(slug)): string {
+  return sharedSlugs.has(slug) ? paths.branchSubject(branch, level, slug) : base
 }
 
 /** An address that says which branch the visitor came through. */
@@ -77,22 +76,29 @@ export function branchWords(frames: BranchFrame[]): Record<string, { label: stri
   return Object.fromEntries(frames.map((frame) => [frame.slug, { label: frame.label, name: frame.name, level: frame.level }]))
 }
 
-/** Every (branch, level, course) where a course is listed by a branch that is not its own: the branch pages to build. */
+/** Every (branch, level, course) where a branch lists a course two or more branches take: the branch pages to build, the course's first branch included. */
 export async function branchCoursePages(): Promise<{ program: string; level: string; subject: string; own: string }[]> {
   const tree = await getBrowseTree({ shared: true })
   const home = new Map<string, string>()
   for (const program of tree) {
     for (const level of program.levels) for (const subject of level.subjects) if (!home.has(subject.slug)) home.set(subject.slug, programSlug(program))
   }
+  const shared = await sharedCourseSlugs()
   const out: { program: string; level: string; subject: string; own: string }[] = []
   for (const program of tree) {
     const slug = programSlug(program)
     for (const level of program.levels) {
       for (const subject of level.subjects) {
-        const own = home.get(subject.slug)!
-        if (own !== slug) out.push({ program: slug, level: level.slug, subject: subject.slug, own })
+        if (shared.has(subject.slug)) out.push({ program: slug, level: level.slug, subject: subject.slug, own: home.get(subject.slug)! })
       }
     }
   }
   return out
+}
+
+/** The page a shared course lives at in the branch it belongs to; null for a course only one branch takes. */
+export async function homeBranchPath(subjectSlug: string): Promise<string | null> {
+  const pages = await branchCoursePages()
+  const home = pages.find((page) => page.subject === subjectSlug && page.program === page.own)
+  return home ? paths.branchSubject(home.program, home.level, home.subject) : null
 }

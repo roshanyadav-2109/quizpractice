@@ -122,7 +122,7 @@ export async function pagesSitemap(extra: SitemapUrl[]): Promise<string> {
     }
   }
 
-  // A course two branches take has a page in each branch that is not its own.
+  // A course two or more branches take has a page in each of those branches.
   for (const page of await branchCoursePages()) {
     const node = catalogue.subjectBySlug.get(page.subject)
     if (!node || node.paperCount === 0) continue
@@ -134,14 +134,18 @@ export async function pagesSitemap(extra: SitemapUrl[]): Promise<string> {
     })
   }
 
+  const sharedHere = new Set((await branchCoursePages()).map((page) => page.subject))
   for (const subject of catalogue.subjects) {
     if (subject.paperCount === 0) continue
-    urls.push({
-      loc: absolute(subject.path),
-      lastmod: latest(subject.exams.flatMap((exam) => exam.papers.map((paper) => paper.updatedAt))),
-      changefreq: 'weekly',
-      priority: 0.9,
-    })
+    // A course two or more branches take is listed through its branch pages above; its old address only redirects there.
+    if (!sharedHere.has(subject.subject.slug)) {
+      urls.push({
+        loc: absolute(subject.path),
+        lastmod: latest(subject.exams.flatMap((exam) => exam.papers.map((paper) => paper.updatedAt))),
+        changefreq: 'weekly',
+        priority: 0.9,
+      })
+    }
     // The subject's paper guide: its papers' make-up, exam by exam.
     urls.push({
       loc: absolute(`${subject.path}/guide`),

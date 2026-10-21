@@ -3,6 +3,8 @@ import { titles } from '@/lib/seo/titles'
 import { pageMetadata } from '@/lib/seo/metadata'
 import { listOf, plural, shortName, yearSpan } from '@/lib/seo/names'
 import { getSeoCatalogue } from '@/lib/seo/catalogue'
+import { permanentRedirect } from 'next/navigation'
+import { homeBranchPath } from '@/lib/branches'
 import { SubjectHubView, load } from '@/components/catalogue/SubjectHubView'
 
 /** Rendered once, served to everyone from the CDN, refreshed within the hour. */
@@ -48,5 +50,9 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
  * session, so it is one copy for everyone from the CDN.
  */
 export default async function SubjectHub({ params }: { params: Params }) {
-  return <SubjectHubView slug={(await params).subject} />
+  const slug = (await params).subject
+  // A course two or more branches take lives at a page in each branch (/program/<branch>/<level>/<course>); this old address goes to its first branch's.
+  const home = await homeBranchPath(slug)
+  if (home) permanentRedirect(home)
+  return <SubjectHubView slug={slug} />
 }
