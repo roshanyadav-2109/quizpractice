@@ -101,6 +101,16 @@ export const titles = {
       `${short} PYQ | IITM BS`,
     ])
   },
+  /** A shared course's page in the branch that is not its own: the branch is in the title, so the page is its own result. */
+  subjectInBranch(subject: Named, exams: Pick<ExamType, 'name'>[], branch: string): string {
+    const short = shortName(subject)
+    return fit([
+      `${short} PYQ with Solutions: IITM BS ${branch} ${examList(exams)}`,
+      `${short} PYQ with Solutions | IITM BS ${branch}`,
+      `${short} PYQ | IITM BS ${branch}`,
+      `${short} PYQ | ${branch}`,
+    ])
+  },
   subjectHeading(subject: Named): string {
     const short = shortName(subject)
     return fit(

@@ -142,6 +142,8 @@ export const paths = {
   subjects: () => '/subjects',
   search: () => '/search',
   subject: (subject: string) => `/pyq/${subject}`,
+  /** A course two branches both take, in the branch that is not its own: /program/aeronautics/foundation/estc. */
+  branchSubject: (program: string, level: string, subject: string) => `/program/${program}/${level}/${subject}`,
   subjectExam: (subject: string, exam: string) => `/pyq/${subject}/${exam}`,
   paper: (subject: string, exam: string, paper: string) => `/pyq/${subject}/${exam}/${paper}`,
   question: (subject: string, exam: string, paper: string, question: string) =>

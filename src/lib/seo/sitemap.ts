@@ -2,6 +2,7 @@ import 'server-only'
 import { getSeoCatalogue } from './catalogue'
 import { paths } from './paths'
 import { absolute } from './site'
+import { branchCoursePages } from '../branches'
 
 /**
  * The sitemaps. One index at /sitemap.xml pointing at:
@@ -119,6 +120,18 @@ export async function pagesSitemap(extra: SitemapUrl[]): Promise<string> {
         priority: 0.7,
       })
     }
+  }
+
+  // A course two branches take has a page in each branch that is not its own.
+  for (const page of await branchCoursePages()) {
+    const node = catalogue.subjectBySlug.get(page.subject)
+    if (!node || node.paperCount === 0) continue
+    urls.push({
+      loc: absolute(paths.branchSubject(page.program, page.level, page.subject)),
+      lastmod: latest(node.exams.flatMap((exam) => exam.papers.map((paper) => paper.updatedAt))),
+      changefreq: 'weekly',
+      priority: 0.8,
+    })
   }
 
   for (const subject of catalogue.subjects) {

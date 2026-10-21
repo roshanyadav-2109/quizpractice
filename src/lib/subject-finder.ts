@@ -2,7 +2,7 @@ import 'server-only'
 import { paths, programSlug } from '@/lib/seo/paths'
 import { getBrowseTree, getCatalogueCounts, getQualifierSubjectIds } from '@/lib/queries'
 import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
-import { inBranch, sharedCourseSlugs } from '@/lib/branches'
+import { courseHref, inBranch, sharedCourseSlugs } from '@/lib/branches'
 import type { FinderProgram } from '@/components/site/SubjectFinder'
 
 /** The weeks of a course the Qualifier covers. */
@@ -21,10 +21,14 @@ export async function getFinderPrograms(): Promise<FinderProgram[]> {
   const weeksOf = new Map(weekwise.map((entry) => [entry.subject.slug, entry.weeks]))
   // A course two branches both take is opened through the branch the visitor is in, so its page shows that branch.
   const through = (href: string, slug: string, branch: string) => (sharedSlugs.has(slug) ? inBranch(href, branch) : href)
-  const modesOf = (slug: string, branch: string) =>
+  // The branch a shared course belongs to is the first one that lists it; the others get the course's own page in their name.
+  const own = new Map<string, string>()
+  for (const program of tree) for (const level of program.levels) for (const subject of level.subjects) if (!own.has(subject.slug)) own.set(subject.slug, programSlug(program))
+  const subjectLink = (slug: string, branch: string, level: string) => courseHref(sharedSlugs, branch, own.get(slug) ?? branch, level, slug)
+  const modesOf = (slug: string, branch: string, level: string) =>
     weeksOf.has(slug)
       ? [
-          { label: 'PYQs', href: through(paths.subject(slug), slug, branch) },
+          { label: 'PYQs', href: subjectLink(slug, branch, level) },
           { label: 'Week-wise', href: through(weekwisePaths.hub(slug), slug, branch) },
         ]
       : undefined
@@ -86,8 +90,8 @@ export async function getFinderPrograms(): Promise<FinderProgram[]> {
               hasProgramming: subject.has_programming,
               paperCount: count.papers,
               questionCount: count.questions,
-              href: sharedSlugs.has(subject.slug) ? inBranch(paths.subject(subject.slug), programSlug(program)) : undefined,
-              modes: modesOf(subject.slug, programSlug(program)),
+              href: sharedSlugs.has(subject.slug) ? subjectLink(subject.slug, programSlug(program), level.slug) : undefined,
+              modes: modesOf(subject.slug, programSlug(program), level.slug),
             },
           ]
         }),

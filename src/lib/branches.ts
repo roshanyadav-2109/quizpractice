@@ -56,6 +56,16 @@ export function branchCrumbs(frames: BranchFrame[], tail: Crumb[]): Record<strin
   )
 }
 
+/**
+ * Where a link to a course goes from a branch's own page: a course the branch shares gets the branch's own page for it
+ * (/program/<branch>/<level>/<course>), any other course its usual page. One place decides, so every list that links to
+ * courses (menus, finder, level pages, sitemap) treats a shared course the same way.
+ */
+export function courseHref(sharedSlugs: ReadonlySet<string>, branch: string, ownBranch: string, level: string, slug: string, base: string = paths.subject(slug)): string {
+  if (!sharedSlugs.has(slug) || branch === ownBranch) return base
+  return paths.branchSubject(branch, level, slug)
+}
+
 /** An address that says which branch the visitor came through. */
 export function inBranch(href: string, branch: string): string {
   const [path, hash] = href.split('#')
@@ -65,4 +75,24 @@ export function inBranch(href: string, branch: string): string {
 /** What the body of a course's page needs to name each branch: the short label, the full name and the level. */
 export function branchWords(frames: BranchFrame[]): Record<string, { label: string; name: string; level: string }> {
   return Object.fromEntries(frames.map((frame) => [frame.slug, { label: frame.label, name: frame.name, level: frame.level }]))
+}
+
+/** Every (branch, level, course) where a course is listed by a branch that is not its own: the branch pages to build. */
+export async function branchCoursePages(): Promise<{ program: string; level: string; subject: string; own: string }[]> {
+  const tree = await getBrowseTree({ shared: true })
+  const home = new Map<string, string>()
+  for (const program of tree) {
+    for (const level of program.levels) for (const subject of level.subjects) if (!home.has(subject.slug)) home.set(subject.slug, programSlug(program))
+  }
+  const out: { program: string; level: string; subject: string; own: string }[] = []
+  for (const program of tree) {
+    const slug = programSlug(program)
+    for (const level of program.levels) {
+      for (const subject of level.subjects) {
+        const own = home.get(subject.slug)!
+        if (own !== slug) out.push({ program: slug, level: level.slug, subject: subject.slug, own })
+      }
+    }
+  }
+  return out
 }
