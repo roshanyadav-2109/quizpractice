@@ -13,6 +13,7 @@ import type { Crumb } from '@/components/site/Page'
 export interface BranchFrame {
   slug: string
   label: string
+  name: string
   path: string
   level: string
   levelPath: string
@@ -26,7 +27,7 @@ export async function subjectFrames(subjectSlug: string): Promise<BranchFrame[]>
     const slug = programSlug(program)
     for (const level of program.levels) {
       if (!level.subjects.some((subject) => subject.slug === subjectSlug)) continue
-      frames.push({ slug, label: program.short_name ?? program.name, path: paths.program(slug), level: level.name, levelPath: paths.level(slug, level.slug) })
+      frames.push({ slug, label: program.short_name ?? program.name, name: program.name, path: paths.program(slug), level: level.name, levelPath: paths.level(slug, level.slug) })
       break
     }
   }
@@ -59,4 +60,9 @@ export function branchCrumbs(frames: BranchFrame[], tail: Crumb[]): Record<strin
 export function inBranch(href: string, branch: string): string {
   const [path, hash] = href.split('#')
   return `${path}${path.includes('?') ? '&' : '?'}branch=${encodeURIComponent(branch)}${hash ? `#${hash}` : ''}`
+}
+
+/** What the body of a course's page needs to name each branch: the short label, the full name and the level. */
+export function branchWords(frames: BranchFrame[]): Record<string, { label: string; name: string; level: string }> {
+  return Object.fromEntries(frames.map((frame) => [frame.slug, { label: frame.label, name: frame.name, level: frame.level }]))
 }

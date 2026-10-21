@@ -21,7 +21,8 @@ import { toFinderPapers } from '@/components/catalogue/finder-papers'
 import { ActiveCount } from '@/components/site/ActiveCount'
 import { SHELL, TitleCard } from '@/components/site/Page'
 import { BranchBreadcrumb } from '@/components/site/BranchBreadcrumb'
-import { branchCrumbs, subjectFrames } from '@/lib/branches'
+import { branchCrumbs, branchWords, subjectFrames } from '@/lib/branches'
+import { BranchText } from '@/components/site/BranchText'
 import { Art } from '@/components/ui/Art'
 import { buttonClass } from '@/components/ui/primitives'
 
@@ -84,6 +85,9 @@ export default async function SubjectExamHub({ params }: { params: Params }) {
   )
   const examName = exam.examType.name
   const programLabel = program.short_name ?? program.name
+  const frames = await subjectFrames(subject.slug)
+  const words = branchWords(frames)
+  const inBody = (field: 'label' | 'name' | 'level', fallback: string) => <BranchText subject={subject.slug} words={words} field={field} fallback={fallback} />
   const programNode = catalogue.programs.find((entry) => entry.program.id === program.id)
   const levelNode = programNode?.levels.find((entry) => entry.level.id === level.id)
   const fact = examFact(exam.examType.slug)
@@ -211,7 +215,7 @@ export default async function SubjectExamHub({ params }: { params: Params }) {
         })}
       />
 
-      <BranchBreadcrumb crumbs={crumbs} alts={branchCrumbs(await subjectFrames(subject.slug), crumbs.slice(3))} subject={subject.slug} />
+      <BranchBreadcrumb crumbs={crumbs} alts={branchCrumbs(frames, crumbs.slice(3))} subject={subject.slug} />
       <TitleCard
         back={node.path}
         icon={art ? <Art src={art} size={48} alt={short} /> : undefined}
@@ -227,7 +231,7 @@ export default async function SubjectExamHub({ params }: { params: Params }) {
           lead={
             <p>
               <strong className="font-medium text-ink">{plural(papers.length, `${short} ${examName} paper`)}</strong> from the
-              IIT Madras BS {programLabel} programme, {yearSpan(years)} — {formatCount(questions)} questions, each with its
+              IIT Madras BS {inBody('label', programLabel)} programme, {yearSpan(years)} — {formatCount(questions)} questions, each with its
               solution from the answer key. {fact ? `${fact.scope} ` : ''}Every paper shows its first questions; sign in
               with Google to read it whole with solutions, or take it as a timed {examName} mock test. How {short} papers
               are set, exam by exam, is in the <Link href={`${paths.subject(subject.slug)}/guide`}>{short} paper guide</Link>.
@@ -349,7 +353,7 @@ export default async function SubjectExamHub({ params }: { params: Params }) {
         <Faq className="mt-12" items={faq} variant="accordion" />
 
         <p className="mt-12 text-ui text-ink-muted">
-          {listOf([subject.name, subject.code ?? ''].filter(Boolean))} — {level.name}, IIT Madras {program.name}.{' '}
+          {listOf([subject.name, subject.code ?? ''].filter(Boolean))} — {inBody('level', level.name)}, IIT Madras {inBody('name', program.name)}.{' '}
           <Link href={paths.exam(exam.examType.slug)}>Every {examName} paper, all subjects</Link>.
         </p>
       </SeoArticle>

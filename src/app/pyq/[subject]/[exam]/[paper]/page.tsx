@@ -24,7 +24,8 @@ import { PaperLock } from '@/components/seo/PaperLock'
 import { BestScore } from '@/components/seo/BestScore'
 import { Breadcrumb, SHELL, TitleCard } from '@/components/site/Page'
 import { BranchBreadcrumb } from '@/components/site/BranchBreadcrumb'
-import { branchCrumbs, subjectFrames } from '@/lib/branches'
+import { branchCrumbs, branchWords, subjectFrames } from '@/lib/branches'
+import { BranchText } from '@/components/site/BranchText'
 import { SeoArticle, SeoHeading, SeoIntro } from '@/components/catalogue/SeoArticle'
 import { SubjectPaperFinder } from '@/components/catalogue/SubjectPaperFinder'
 import { toFinderPapers } from '@/components/catalogue/finder-papers'
@@ -164,6 +165,8 @@ export default async function PaperPage({ params }: { params: Params }) {
   const short = shortName(paper.subject)
   const examName = paper.examType.name
   const programLabel = paper.program.short_name ?? paper.program.name
+  const frames = await subjectFrames(paper.subject.slug)
+  const words = branchWords(frames)
   const programNode = catalogue.programs.find((entry) => entry.program.id === paper.program.id)
   const levelNode = programNode?.levels.find((entry) => entry.level.id === paper.level.id)
 
@@ -255,7 +258,7 @@ export default async function PaperPage({ params }: { params: Params }) {
         })}
       />
 
-      <BranchBreadcrumb crumbs={crumbs} alts={branchCrumbs(await subjectFrames(paper.subject.slug), crumbs.slice(2))} subject={paper.subject.slug} />
+      <BranchBreadcrumb crumbs={crumbs} alts={branchCrumbs(frames, crumbs.slice(2))} subject={paper.subject.slug} />
       <TitleCard back={examNode.path} icon={art ? <Art src={art} size={48} alt={short} /> : undefined} title={titles.paperHeading(paper)} share />
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
@@ -434,7 +437,7 @@ export default async function PaperPage({ params }: { params: Params }) {
               ))}
             {levelNode ? (
               <li>
-                <Link href={levelNode.path}>{paper.level.name} subjects</Link>
+                <Link href={levelNode.path}><BranchText subject={paper.subject.slug} words={words} field="level" fallback={paper.level.name} /> subjects</Link>
               </li>
             ) : null}
           </ul>

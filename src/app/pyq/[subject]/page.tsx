@@ -19,7 +19,8 @@ import { ArticleTable, SeoArticle, SeoHeading, SeoIntro } from '@/components/cat
 import { ActiveCount } from '@/components/site/ActiveCount'
 import { SHELL, TitleCard } from '@/components/site/Page'
 import { BranchBreadcrumb } from '@/components/site/BranchBreadcrumb'
-import { branchCrumbs, subjectFrames } from '@/lib/branches'
+import { branchCrumbs, branchWords, subjectFrames } from '@/lib/branches'
+import { BranchText } from '@/components/site/BranchText'
 import { Art } from '@/components/ui/Art'
 import { CaretRight } from '@/components/ui/icons'
 
@@ -77,6 +78,9 @@ export default async function SubjectHub({ params }: { params: Params }) {
   const programNode = catalogue.programs.find((entry) => entry.program.id === program.id)
   const levelNode = programNode?.levels.find((entry) => entry.level.id === level.id)
   const programLabel = program.short_name ?? program.name
+  const frames = await subjectFrames(subject.slug)
+  const words = branchWords(frames)
+  const inBody = (field: 'label' | 'name' | 'level', fallback: string) => <BranchText subject={subject.slug} words={words} field={field} fallback={fallback} />
 
   const allPapers = node.exams.flatMap((exam) => exam.papers)
   const terms = [...new Map(allPapers.flatMap((paper) => (paper.term ? [[paper.term.key, paper.term]] : []))).values()].sort(
@@ -108,7 +112,7 @@ export default async function SubjectHub({ params }: { params: Params }) {
   const lead = (
     <p>
       Quiz Space has <strong className="font-medium text-ink">{plural(node.paperCount, `${short} previous year paper`)}</strong>{' '}
-      from the IIT Madras BS {programLabel} programme — {breakdown} — sat {termRange(terms)}: the whole {short} question
+      from the IIT Madras BS {inBody('label', programLabel)} programme — {breakdown} — sat {termRange(terms)}: the whole {short} question
       bank of {formatCount(node.questionCount)} questions, each with its solution from the answer key. Every paper shows
       its first questions to anyone; sign in with Google — it is free — to see whole papers with their answers, practise
       them in learning mode or take them as timed mock tests on a screen laid out like the real exam. How the {short}{' '}
@@ -225,7 +229,7 @@ export default async function SubjectHub({ params }: { params: Params }) {
         })}
       />
 
-      <BranchBreadcrumb crumbs={crumbs} alts={branchCrumbs(await subjectFrames(subject.slug), crumbs.slice(3))} subject={subject.slug} />
+      <BranchBreadcrumb crumbs={crumbs} alts={branchCrumbs(frames, crumbs.slice(3))} subject={subject.slug} />
       <TitleCard
         back={levelNode?.path ?? '/subjects'}
         icon={art ? <Art src={art} size={48} alt={short} /> : undefined}
@@ -260,8 +264,8 @@ export default async function SubjectHub({ params }: { params: Params }) {
           statsTitle={`${short} PYQ at a glance`}
           stats={[
             ...(subject.code ? [{ label: 'Course code', value: subject.code }] : []),
-            { label: 'Programme', value: programLabel },
-            { label: 'Level', value: level.name },
+            { label: 'Programme', value: inBody('label', programLabel) },
+            { label: 'Level', value: inBody('level', level.name) },
             { label: 'Papers', value: formatCount(node.paperCount) },
             { label: 'Questions', value: formatCount(node.questionCount) },
             { label: 'Terms', value: String(terms.length) },
@@ -332,7 +336,7 @@ export default async function SubjectHub({ params }: { params: Params }) {
         ) : null}
 
         <p className="mt-12 text-ui text-ink-muted">
-          {subject.name} is a {level.name} course of the IIT Madras {program.name} programme
+          {subject.name} is a {inBody('level', level.name)} course of the IIT Madras {inBody('name', program.name)} programme
           {subject.code ? ` (course code ${subject.code})` : ''}. Also see{' '}
           <Link href={paths.exam(node.exams[0]?.examType.slug ?? 'quiz-1')}>
             every {node.exams[0]?.examType.name ?? 'Quiz 1'} paper across subjects
