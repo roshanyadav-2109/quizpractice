@@ -10,6 +10,8 @@ import { listOf, plural, shortName, sittingDate, yearSpan, listJoin } from '@/li
 import { formatCount } from '@/lib/format'
 import { artFor } from '@/lib/art'
 import { getFinderPrograms } from '@/lib/subject-finder'
+import { branchCoursePages } from '@/lib/branches'
+import { paths } from '@/lib/seo/paths'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { ArticleTable, SeoArticle, SeoHeading, SeoIntro } from '@/components/catalogue/SeoArticle'
 import { SubjectFinder } from '@/components/site/SubjectFinder'
@@ -64,7 +66,17 @@ export default async function LevelHub({ params }: { params: Params }) {
   if (programSlug !== program.slug) permanentRedirect(level.path)
 
   const name = program.program.short_name ?? program.program.name
-  const subjects = level.subjects.filter((subject) => subject.paperCount > 0)
+  // A course two or more branches take is listed with this branch's own page for it, wherever it belongs.
+  const catalogue = await getSeoCatalogue()
+  const branchPages = new Map(
+    (await branchCoursePages()).filter((page) => page.program === program.slug && page.level === levelSlug).map((page) => [page.subject, paths.branchSubject(page.program, page.level, page.subject)]),
+  )
+  const own = level.subjects.filter((subject) => subject.paperCount > 0).map((subject) => ({ ...subject, path: branchPages.get(subject.subject.slug) ?? subject.path }))
+  const takenFromOthers = [...branchPages].flatMap(([slug, path]) => {
+    const node = catalogue.subjectBySlug.get(slug)
+    return node && node.paperCount > 0 && !own.some((subject) => subject.subject.slug === slug) ? [{ ...node, path }] : []
+  })
+  const subjects = [...own, ...takenFromOthers]
   const papers = subjects.reduce((sum, subject) => sum + subject.paperCount, 0)
   const questions = subjects.reduce((sum, subject) => sum + subject.questionCount, 0)
   const finderPrograms = await getFinderPrograms()

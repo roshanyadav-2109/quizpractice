@@ -6,7 +6,9 @@ import { pageMetadata } from '@/lib/seo/metadata'
 import { paths } from '@/lib/seo/paths'
 import { shortName } from '@/lib/seo/names'
 import { artFor } from '@/lib/art'
-import { Breadcrumb, SHELL, TitleCard } from '@/components/site/Page'
+import { SHELL, TitleCard } from '@/components/site/Page'
+import { BranchBreadcrumb } from '@/components/site/BranchBreadcrumb'
+import { branchCrumbs, subjectFrames } from '@/lib/branches'
 import { ProgressBar } from '@/components/seo/ProgressBar'
 import { Art } from '@/components/ui/Art'
 import { CaretRight } from '@/components/ui/icons'
@@ -33,10 +35,16 @@ export default async function WeekwiseHub({ params }: { params: Params }) {
   const { subject, weeks } = data
   const short = shortName(subject)
   const art = artFor('subjects', subject.slug)
+  const frames = await subjectFrames(subject.slug)
+  const alts = branchCrumbs(frames, [{ label: `${short} week-wise` }])
 
   return (
     <div className={`${SHELL} py-6`}>
-      <Breadcrumb crumbs={[{ label: 'Home', href: '/' }, { label: 'Week-wise questions', href: weekwisePaths.index }, { label: short }]} />
+      <BranchBreadcrumb
+        crumbs={frames.length ? alts[frames[0].slug] : [{ label: 'Home', href: '/' }, { label: 'Week-wise questions', href: weekwisePaths.index }, { label: short }]}
+        alts={alts}
+        subject={subject.slug}
+      />
       <TitleCard
         back={weekwisePaths.index}
         icon={art ? <Art src={art} size={48} alt={short} /> : undefined}

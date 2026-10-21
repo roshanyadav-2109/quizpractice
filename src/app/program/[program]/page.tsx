@@ -10,6 +10,8 @@ import { plural, shortName, yearSpan } from '@/lib/seo/names'
 import { formatCount } from '@/lib/format'
 import { artFor } from '@/lib/art'
 import { getFinderPrograms, openingLevel } from '@/lib/subject-finder'
+import { branchCoursePages } from '@/lib/branches'
+import { paths } from '@/lib/seo/paths'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { ArticleTable, SeoArticle, SeoHeading, SeoIntro } from '@/components/catalogue/SeoArticle'
 import { SubjectFinder } from '@/components/site/SubjectFinder'
@@ -55,7 +57,13 @@ export default async function ProgramHub({ params }: { params: Params }) {
 
   const name = program.program.short_name ?? program.program.name
   const levels = program.levels.filter((level) => level.subjects.some((subject) => subject.paperCount > 0))
-  const subjects = levels.flatMap((level) => level.subjects.filter((subject) => subject.paperCount > 0))
+  // A course two or more branches take links to this branch's own page for it.
+  const branchPages = new Map(
+    (await branchCoursePages()).filter((page) => page.program === program.slug).map((page) => [`${page.level}/${page.subject}`, paths.branchSubject(page.program, page.level, page.subject)]),
+  )
+  const subjects = levels.flatMap((level) =>
+    level.subjects.filter((subject) => subject.paperCount > 0).map((subject) => ({ ...subject, path: branchPages.get(`${level.level.slug}/${subject.subject.slug}`) ?? subject.path })),
+  )
   const papers = subjects.reduce((sum, subject) => sum + subject.paperCount, 0)
   const questions = subjects.reduce((sum, subject) => sum + subject.questionCount, 0)
   const allYears = [...new Set(subjects.flatMap((subject) => subject.years))]

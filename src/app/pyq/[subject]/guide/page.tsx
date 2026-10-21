@@ -46,7 +46,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     description: `How IITM BS ${short} papers are set, from ${plural(data.node.paperCount, 'real paper')}, ${yearSpan(
       data.node.years,
     )}: questions, marks, time, question types and negative marking for every exam.`,
-    path: `${data.node.path}/guide`,
+    path: `${data.node.base}/guide`,
   })
 }
 
@@ -61,7 +61,7 @@ export default async function SubjectGuide({ params }: { params: Params }) {
   const { node } = data
   const { subject } = node
   const short = shortName(subject)
-  const path = `${node.path}/guide`
+  const path = `${node.base}/guide`
   const papers = node.exams.flatMap((exam) => exam.papers)
   const { byExam, all } = await subjectProfile(papers)
   const art = artFor('subjects', subject.slug)

@@ -4,7 +4,7 @@ import { formatSession } from '@/lib/format'
 
 export interface HubStat {
   label: string
-  value: string
+  value: ReactNode
 }
 
 /**
