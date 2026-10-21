@@ -8,7 +8,6 @@ import { examFact } from './exam-facts'
 import { isOppe, listOf, shortName, sittingDate, termName, yearSpan } from './names'
 import { paths } from './paths'
 import { ORIGIN, SITE, absolute } from './site'
-import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
 
 /** Unknown IITians' free OPPE series on YouTube (the Programming in Python OPPE playlist). */
 const OPPE_PLAYLIST = 'https://www.youtube.com/playlist?list=PLK6azu2-_UdycS9DiuNzXbQ8k8fRuuVVf'
