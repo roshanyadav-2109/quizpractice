@@ -4,6 +4,7 @@ import { getBrowseTree, getExamTypes, getPapers, type PaperListing } from '@/lib
 import { termOf, termOnlyDate, type Term } from '@/lib/terms'
 import type { ExamType, Level, Program, Subject } from '@/types/db'
 import { paperSlugs, paths, programSlug } from './paths'
+import { branchCoursePages } from '../branches'
 
 /**
  * The public catalogue as the URLs see it: every published set with its
@@ -46,7 +47,10 @@ export interface SubjectNode {
   subject: Subject
   level: Level
   program: Program
+  /** The course's page: for a course two or more branches take, its first branch's page (/program/<branch>/<level>/<course>). */
   path: string
+  /** /pyq/<course>: what the course's guide, share card and exams are built on, and the old address of a shared course's page. */
+  base: string
   /** In the admin's exam order; only exams with papers. */
   exams: SubjectExamNode[]
   paperCount: number
@@ -148,6 +152,8 @@ export const getSeoCatalogue = cache(async (): Promise<SeoCatalogue> => {
   )
 
   const examOrder = new Map(examTypes.map((exam, index) => [exam.id, index]))
+  // A course two or more branches take is found at its first branch's page; /pyq/<course> redirects there.
+  const sharedHome = new Map((await branchCoursePages()).filter((page) => page.program === page.own).map((page) => [page.subject, paths.branchSubject(page.program, page.level, page.subject)]))
   const subjects: SubjectNode[] = []
   const subjectBySlug = new Map<string, SubjectNode>()
   for (const { subject, level, program } of place.values()) {
@@ -164,7 +170,8 @@ export const getSeoCatalogue = cache(async (): Promise<SeoCatalogue> => {
       subject,
       level,
       program,
-      path: paths.subject(subject.slug),
+      path: sharedHome.get(subject.slug) ?? paths.subject(subject.slug),
+      base: paths.subject(subject.slug),
       exams,
       paperCount: mine.length,
       questionCount: mine.reduce((sum, paper) => sum + paper.questionCount, 0),

@@ -42,7 +42,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       found.node.years,
     )}, with answer keys and free mock tests for ${subject.name} after a Google sign-in.`,
     path,
-    image: `${found.node.path}/opengraph-image`,
+    image: `${found.node.base}/opengraph-image`,
   })
 }
 

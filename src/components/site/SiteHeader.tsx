@@ -15,7 +15,7 @@ import { artFor } from '@/lib/art'
 import { termsOf } from '@/lib/terms'
 import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
 import { QUALIFIER_WEEKS } from '@/lib/subject-finder'
-import { inBranch, sharedCourseSlugs } from '@/lib/branches'
+import { courseHref, inBranch, sharedCourseSlugs } from '@/lib/branches'
 import { SHELL } from '@/components/site/Page'
 import { BrandLogo } from '@/components/site/Brand'
 import { MagnifyingGlass } from '@/components/ui/icons'
@@ -54,13 +54,13 @@ export async function SiteHeader() {
   const weekwise = new Map((isSupabaseConfigured ? await getWeekwise() : []).map((entry) => [entry.subject.slug, entry.weeks]))
   const examsOf = new Map<string, Set<string>>()
   for (const row of index) examsOf.set(row.subject_id, (examsOf.get(row.subject_id) ?? new Set()).add(row.exam_type_id))
-  const detailOf = (subject: { id: string; slug: string }, branch: string): MenuDetail[] => {
+  const detailOf = (subject: { id: string; slug: string }, branch: string, levelSlug: string): MenuDetail[] => {
     // The Qualifier is the stage before Foundation, with its own column in the menu: it is not one of a level's exams.
     const exams = examTypes.filter((exam) => exam.slug !== 'qualifier' && examsOf.get(subject.id)?.has(exam.id))
     const weeks = weekwise.get(subject.slug) ?? []
     return [
       ...(exams.length
-        ? [{ heading: 'PYQs', href: through(paths.subject(subject.slug), subject.slug, branch), links: exams.map((exam) => ({ href: through(paths.subjectExam(subject.slug, exam.slug), subject.slug, branch), title: exam.name, icon: artFor('exams', exam.slug) })) }]
+        ? [{ heading: 'PYQs', href: courseHref(sharedSlugs, branch, levelSlug, subject.slug), links: exams.map((exam) => ({ href: through(paths.subjectExam(subject.slug, exam.slug), subject.slug, branch), title: exam.name, icon: artFor('exams', exam.slug) })) }]
         : []),
       ...(weeks.length
         ? [{ heading: 'Week-wise questions', href: through(weekwisePaths.hub(subject.slug), subject.slug, branch), links: weeks.map((week) => ({ href: through(weekwisePaths.week(subject.slug, week.weekNo), subject.slug, branch), title: `Week ${week.weekNo}`, icon: `/weekwise/week-${week.weekNo}.png` })) }]
@@ -117,11 +117,11 @@ export async function SiteHeader() {
               links: level.subjects
                 .filter((subject) => (counts?.bySubject.get(subject.id)?.papers ?? 0) > 0)
                 .map((subject) => ({
-                  href: through(paths.subject(subject.slug), subject.slug, programSlug(program)),
+                  href: courseHref(sharedSlugs, programSlug(program), level.slug, subject.slug),
                   title: subject.name,
                   caption: subject.code,
                   icon: artFor('subjects', subject.slug),
-                  detail: detailOf(subject, programSlug(program)),
+                  detail: detailOf(subject, programSlug(program), level.slug),
                 })),
             },
           ],

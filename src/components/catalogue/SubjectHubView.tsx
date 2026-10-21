@@ -100,7 +100,7 @@ export async function SubjectHubView({ slug, branch }: { slug: string; branch?: 
       Anyone can read the first questions of each paper; a free Google sign-in opens the complete papers with answers, a learning mode that
       explains as you go, and timed mock tests on a screen that looks like the real exam. If you are preparing {short} for {programLabel}, start
       with the newest paper, and read the{' '}
-      <Link href={`${node.path}/guide`} className="text-accent hover:underline">
+      <Link href={`${node.base}/guide`} className="text-accent hover:underline">
         {short} paper guide
       </Link>{' '}
       to see how marks, time and question types are set exam by exam.
@@ -121,7 +121,7 @@ export async function SubjectHubView({ slug, branch }: { slug: string; branch?: 
       its first questions to anyone; sign in with Google — it is free — to see whole papers with their answers, practise
       them in learning mode or take them as timed mock tests on a screen laid out like the real exam. How the {short}{' '}
       papers are set — questions, marks, time and question types, exam by exam — is in the{' '}
-      <Link href={`${node.path}/guide`} className="text-accent hover:underline">
+      <Link href={`${node.base}/guide`} className="text-accent hover:underline">
         {short} paper guide
       </Link>
       .
