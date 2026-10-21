@@ -1,5 +1,6 @@
 import 'server-only'
 import { getSeoCatalogue } from './catalogue'
+import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
 import { paths } from './paths'
 import { absolute } from './site'
 import { branchCoursePages } from '../branches'
@@ -79,9 +80,11 @@ function latest(dates: (string | null | undefined)[]): string | null {
 export async function sitemapIndex(): Promise<string> {
   const catalogue = await getSeoCatalogue()
   const newest = latest(catalogue.papers.map((paper) => paper.updatedAt))
+  const weekwise = await getWeekwise().catch(() => [])
   return indexXml([
     { loc: absolute('/sitemaps/pages.xml'), lastmod: newest },
     { loc: absolute('/sitemaps/papers.xml'), lastmod: newest },
+    ...(weekwise.length > 0 ? [{ loc: absolute('/sitemaps/weekwise.xml'), lastmod: newest }] : []),
   ])
 }
 
@@ -189,6 +192,18 @@ export async function pagesSitemap(extra: SitemapUrl[]): Promise<string> {
         priority: 0.8,
       })
     }
+  }
+  return urlsetXml(urls)
+}
+
+/** The Week-wise important questions: the index, each course and each of its weeks. */
+export async function weekwiseSitemap(): Promise<string> {
+  const courses = await getWeekwise().catch(() => [])
+  const urls: SitemapUrl[] = []
+  if (courses.length > 0) urls.push({ loc: absolute(weekwisePaths.index), changefreq: 'weekly', priority: 0.8 })
+  for (const { subject, weeks } of courses) {
+    urls.push({ loc: absolute(weekwisePaths.hub(subject.slug)), changefreq: 'weekly', priority: 0.8 })
+    for (const week of weeks) urls.push({ loc: absolute(weekwisePaths.week(subject.slug, week.weekNo)), changefreq: 'weekly', priority: 0.7 })
   }
   return urlsetXml(urls)
 }

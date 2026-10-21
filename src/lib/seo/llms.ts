@@ -8,6 +8,7 @@ import { examFact } from './exam-facts'
 import { isOppe, listOf, shortName, sittingDate, termName, yearSpan } from './names'
 import { paths } from './paths'
 import { ORIGIN, SITE, absolute } from './site'
+import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
 
 /** Unknown IITians' free OPPE series on YouTube (the Programming in Python OPPE playlist). */
 const OPPE_PLAYLIST = 'https://www.youtube.com/playlist?list=PLK6azu2-_UdycS9DiuNzXbQ8k8fRuuVVf'
@@ -148,6 +149,11 @@ export async function llmsTxt(): Promise<string> {
   out.push(line('IITM BS mock tests', '/mock-test', 'every paper as a free timed mock test, marked on submit'))
   out.push(line('IITM BS quiz practice', '/quiz-practice', 'Quiz 1, Quiz 2 and End Term papers, subject by subject'))
   out.push(line('IITM BS answer keys', '/answer-key', 'every question with its answer key and explanation'))
+  const weekwise = await getWeekwise().catch(() => [])
+  if (weekwise.length > 0) {
+    out.push(line('Week-wise important questions', weekwisePaths.index, 'extra practice questions for each week of a course, from basic to advanced, with worked solutions'))
+    for (const { subject, weeks } of weekwise) out.push(line(`${shortName(subject)} week-wise questions`, weekwisePaths.hub(subject.slug), `weeks 1 to ${weeks[weeks.length - 1].weekNo}`))
+  }
   for (const { exam, count } of exams) out.push(line(`${exam.name} PYQs`, paths.exam(exam.slug), `${formatCount(count)} papers, every subject, with solutions`))
   for (const year of [...data.years].sort((a, b) => b - a)) out.push(line(`IITM BS PYQs ${year}`, paths.year(year), `every paper sat in ${year}`))
   out.push('')

@@ -4,6 +4,7 @@ import { SHELL } from '@/components/site/Page'
 import { SocialLogo } from '@/components/site/SocialLogo'
 import { isSupabaseConfigured, publicEnv } from '@/lib/env'
 import { getSeoCatalogue } from '@/lib/seo/catalogue'
+import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
 import { shortName } from '@/lib/seo/names'
 import { paths } from '@/lib/seo/paths'
 import { SITE, SOCIALS } from '@/lib/seo/site'
@@ -47,6 +48,8 @@ export async function SiteFooter() {
     : []
   // The first level of the first programme: the Foundation courses nearly every student sits.
   const foundation = programs[0]?.levels.find((level) => level.subjects.some((subject) => subject.paperCount > 0))
+  // The courses that have Week-wise important questions.
+  const weekwise = isSupabaseConfigured ? await getWeekwise().catch(() => []) : []
 
   return (
     <footer className="bg-surface-2">
@@ -161,6 +164,23 @@ export async function SiteFooter() {
                 <li>
                   <Link href={paths.subjects()} className={link}>
                     Every subject
+                  </Link>
+                </li>
+              </Group>
+            ) : null}
+
+            {weekwise.length > 0 ? (
+              <Group label="Week-wise important questions" title="Week-wise important questions">
+                {weekwise.map(({ subject }) => (
+                  <li key={subject.id}>
+                    <Link href={weekwisePaths.hub(subject.slug)} className={link}>
+                      {shortName(subject)} week-wise questions
+                    </Link>
+                  </li>
+                ))}
+                <li>
+                  <Link href={weekwisePaths.index} className={link}>
+                    All week-wise courses
                   </Link>
                 </li>
               </Group>
