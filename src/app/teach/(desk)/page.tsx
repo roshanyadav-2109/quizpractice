@@ -80,6 +80,9 @@ export default async function TeachDashboardPage({ searchParams }: { searchParam
   const upNext = queue?.rows.slice(0, UP_NEXT) ?? []
 
   const drafts = mine.filter((item) => item.state === 'draft')
+  // Questions in your subjects whose explanation is submitted and waiting for an admin's review. One sent back (rejected)
+  // is not in review: it is counted on its own, as "Sent back".
+  const inReview = valid.reduce((sum, combo) => sum + combo.inReview, 0)
   const inProgress = [...changes, ...drafts]
   const submitted = mine.filter((item) => item.state === 'review' || item.state === 'live').slice(0, 5)
 
@@ -170,11 +173,13 @@ export default async function TeachDashboardPage({ searchParams }: { searchParam
           {/* ---------------------------------------------- Done and left */}
           <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
             <Panel compact title="Your papers">
-              <dl className="grid grid-cols-2 gap-y-4 sm:grid-cols-4">
+              <dl className="grid grid-cols-3 gap-y-4 sm:grid-cols-6">
                 <Figure label="Done" value={totals.done} strong />
                 <Figure label="Left" value={totals.left} strong />
                 <Figure label="Started" value={totals.started} />
                 <Figure label="Total" value={totals.total} />
+                <Figure label="In review" value={inReview} />
+                <Figure label="Sent back" value={changes.length} />
               </dl>
 
               <DoneLeftBar done={totals.done} total={totals.total} className="mt-5" thick />
