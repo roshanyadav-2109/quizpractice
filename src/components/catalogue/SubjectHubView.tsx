@@ -88,6 +88,31 @@ export async function SubjectHubView({ slug, branch }: { slug: string; branch?: 
   const aliases = [...new Set([subject.name, ...subject.aliases].map((name) => name.trim()))].filter(
     (name) => name && name.toLowerCase() !== short.toLowerCase(),
   )
+  const homeProgram = node.program.short_name ?? node.program.name
+  // A branch's page for a course it takes from another opens in its own words, not the home page's: why the course is in this
+  // programme, what its papers are and what a student of this programme can do with them.
+  const branchLead = branch ? (
+    <p>
+      {subject.name} is a {level.name} course in the IIT Madras {program.name} programme, taken together with the {homeProgram} programme,
+      so {programLabel} students sit the very same papers. This page gathers them for you:{' '}
+      <strong className="font-medium text-ink">{plural(node.paperCount, `${short} previous year paper`)}</strong> — {breakdown} — sat{' '}
+      {termRange(terms)}, {formatCount(node.questionCount)} questions in all, every one with its solution worked out from the answer key.
+      Anyone can read the first questions of each paper; a free Google sign-in opens the complete papers with answers, a learning mode that
+      explains as you go, and timed mock tests on a screen that looks like the real exam. If you are preparing {short} for {programLabel}, start
+      with the newest paper, and read the{' '}
+      <Link href={`${node.path}/guide`} className="text-accent hover:underline">
+        {short} paper guide
+      </Link>{' '}
+      to see how marks, time and question types are set exam by exam.
+      {aliases.length > 0 ? (
+        <span className="mt-2 block text-ui text-ink-muted">
+          Also searched as {aliases.join(', ')}
+          {subject.code ? `, or by its course code, ${subject.code}` : ''}.
+        </span>
+      ) : null}
+    </p>
+  ) : null
+
   const lead = (
     <p>
       Quiz Space has <strong className="font-medium text-ink">{plural(node.paperCount, `${short} previous year paper`)}</strong>{' '}
@@ -239,7 +264,7 @@ export async function SubjectHubView({ slug, branch }: { slug: string; branch?: 
 
       <SeoArticle title={`More on ${short} PYQs`}>
         <SeoIntro
-          lead={lead}
+          lead={branchLead ?? lead}
           statsTitle={`${short} PYQ at a glance`}
           stats={[
             ...(subject.code ? [{ label: 'Course code', value: subject.code }] : []),
