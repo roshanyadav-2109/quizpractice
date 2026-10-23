@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { editDistance, makeIndex, normalise, type Track } from './search'
+import { editDistance, makeIndex, normalise, soundKey, type Track } from './search'
 
 const song = (i: string, t: string, a: string, p: string, v: number, g = a, x = ''): Track => ({ i, t, a, g, p, d: 200, v, x })
 const tracks = [
@@ -80,7 +80,8 @@ test('popular this year leaves out last year and lo-fi, most viewed first', () =
 test('a misspelt artist or song is put right when the plain search finds little', () => {
   assert.deepEqual(index.searchSmart('karan ajula'), { hits: index.search('karan aujla'), corrected: 'karan aujla' })
   assert.equal(index.searchSmart('arijt singh').corrected, 'arijit singh')
-  assert.equal(index.searchSmart('kesaria').corrected, 'kesariya')
+  // Spelt as it sounds, it is found as it is: no correction needed.
+  assert.deepEqual(index.searchSmart('kesaria'), { hits: index.search('kesariya'), corrected: null })
   assert.equal(index.searchSmart('karan aujla').corrected, null)
   assert.deepEqual(index.searchSmart('qqqqzzzz'), { hits: [], corrected: null })
 })
@@ -111,4 +112,37 @@ test('songs found later can be added, once', () => {
   assert.equal(grown.add(found), 1)
   assert.equal(grown.add(found), 0)
   assert.deepEqual(grown.search('new song').map((h) => h.id), ['bbbbbbbbbb1'])
+})
+
+test('a word spelt another way that sounds the same is found (Hindi and Punjabi in Latin letters)', () => {
+  assert.equal(soundKey('kesariya'), soundKey('kesaria'))
+  assert.equal(soundKey('maahi'), soundKey('mahi'))
+  assert.equal(soundKey('vaaste'), soundKey('vaste'))
+  assert.equal(soundKey('he'), soundKey('hi'))
+  const songs = makeIndex(
+    [
+      song('gggggggggg1', 'Tum Hi Ho', 'T-Series', '2013-04-01', 900_000_000),
+      song('gggggggggg2', 'Baba Darash Dikhao', 'Bhakti', '2024-01-01', 900_000_000, 'Bhakti', 'tum ho hi mere'),
+      song('gggggggggg3', 'O Maahi', 'T-Series', '2023-12-01', 300_000_000),
+    ],
+    2026,
+  )
+  assert.equal(songs.search('tum he ho')[0].id, 'gggggggggg1')
+  assert.equal(songs.search('o mahi')[0].id, 'gggggggggg3')
+})
+
+test('a one- or two-letter word beside a longer one must be a whole word', () => {
+  const songs = makeIndex([song('hhhhhhhhhh1', 'Tum Hi Ho', 'T-Series', '2013-04-01', 100), song('hhhhhhhhhh2', 'Tumhari Hindi Hope', 'X', '2013-04-01', 900_000_000)], 2026)
+  assert.deepEqual(songs.search('tum hi ho').map((h) => h.id), ['hhhhhhhhhh1'])
+})
+
+test('words like song, video and lyrics are left out when other words are typed', () => {
+  const songs = makeIndex([song('iiiiiiiiii1', 'ANIMAL: Satranga', 'T-Series', '2023-10-01', 100), song('iiiiiiiiii2', 'Animals', 'Maroon 5 Songs', '2014-01-01', 900_000_000)], 2026)
+  assert.equal(songs.search('animal songs')[0].id, 'iiiiiiiiii1')
+})
+
+test('when few songs hold every word, the songs lacking one of them come after', () => {
+  const songs = makeIndex([song('jjjjjjjjjj1', 'Kesariya - Brahmastra', 'Sony Music India', '2022-07-01', 800_000_000)], 2026)
+  assert.deepEqual(songs.search('kesariya tera'), [])
+  assert.deepEqual(songs.searchSmart('kesariya tera').hits.map((h) => h.id), ['jjjjjjjjjj1'])
 })

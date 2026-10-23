@@ -49,6 +49,30 @@ export function normalise(text: string): string {
 /** Another take on a song (just the voice, just the music, sung along to): shown below the song itself unless asked for. */
 const VERSION = /\b(vocals? only|acapella|a cappella|instrumental|karaoke|8d|slowed|reverb|sped up|nightcore)\b/
 
+/**
+ * A word as it sounds, for the many ways one Hindi or Punjabi word is spelt in Latin letters: "kesariya" and "kesaria",
+ * "maahi" and "mahi", "dil" and "dill", "hi" and "he", "vaaste" and "waste". Doubled letters become one, ee is i, oo is u, w
+ * is v, ph is f, z is j, an h after a consonant goes (dh, sh, ch, bh), a y between vowels goes, and a final e is i. Used
+ * only as a second way to match a word, after its spelling; never shown.
+ */
+export function soundKey(word: string): string {
+  return word
+    .replace(/ee/g, 'i')
+    .replace(/oo/g, 'u')
+    .replace(/ph/g, 'f')
+    .replace(/w/g, 'v')
+    .replace(/z/g, 'j')
+    .replace(/([aeiou])y(?=[aeiou])/g, '$1')
+    .replace(/([bcdfgjklmnpqrstv])h/g, '$1')
+    .replace(/(.)\1+/g, '$1')
+    .replace(/e$/, 'i')
+}
+
+const soundOf = (text: string) => text.split(' ').map(soundKey).join(' ')
+
+/** Words that say what kind of upload is wanted, not which song: dropped from a search that has other words. */
+const FILLER = new Set(['song', 'songs', 'video', 'videos', 'lyrics', 'lyric', 'lyrical', 'full', 'official', 'audio', 'hd', '4k', '8k', 'mp3', 'new', 'latest', 'hindi', 'music', 'the'])
+
 const hit = (track: Track): Hit => ({ id: track.i, title: track.t, channel: track.a, seconds: track.d, published: track.p })
 
 /** How many single-letter edits (insert, delete, change, swap two neighbours) turn `a` into `b`; `max + 1` when it is more than `max`. */
@@ -75,15 +99,24 @@ export function editDistance(a: string, b: string, max: number): number {
 }
 
 export function makeIndex(initial: readonly Track[], year = new Date().getFullYear()) {
-  const build = (track: Track) => ({
+  const build = (track: Track) => {
+    const title = normalise(track.t)
+    const channel = normalise(`${track.a} ${track.g}`)
+    return {
     track,
-    title: normalise(track.t),
-    channel: normalise(`${track.a} ${track.g}`),
+    title,
+    channel,
     more: normalise(track.x),
+    // Padded with spaces, so a whole word is found with includes(` ${word} `).
+    titleWords: ` ${title} `,
+    channelWords: ` ${channel} `,
+    titleSound: ` ${soundOf(title)} `,
+    channelSound: ` ${soundOf(channel)} `,
     version: VERSION.test(normalise(track.t)),
     weight: Math.log10(track.v + 10),
     fresh: track.p >= `${year}-01-01` ? 1.5 : track.p >= `${year - 1}-01-01` ? 0.6 : 0,
-  })
+    }
+  }
   const rows = initial.map(build)
   const known = new Set(initial.map((track) => track.i))
 
@@ -104,7 +137,7 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
       for (let r = 0; r < rows.length; r++) {
         rowStart[r] = seen.length
         const row = rows[r]
-        for (const word of new Set(`${row.title} ${row.channel} ${row.more}`.split(' '))) {
+        for (const word of new Set(`${row.title} ${row.channel} ${row.more}${row.titleSound}${row.channelSound}`.split(' '))) {
           if (word.length < 3) continue
           let id = ids.get(word)
           if (id === undefined) {
@@ -139,7 +172,7 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
     return marked
   }
 
-  let vocabulary: { counts: Map<string, number>; byLength: Map<number, [string, number][]> } | null = null
+  let vocabulary: { counts: Map<string, number>; byLength: Map<number, [string, number][]>; sounds: Set<string> } | null = null
 
   /**
    * Every word in a title or channel name, with how often it occurs: what a misspelt word is compared with. Grouped
@@ -155,7 +188,10 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
         if (group) group.push(entry)
         else byLength.set(entry[0].length, [entry])
       }
-      vocabulary = { counts, byLength }
+      // Words as they sound too, so a spelling that sounds like a known word ("kesaria" for "kesariya") is not "corrected" into another.
+      const sounds = new Set<string>()
+      for (const row of rows) for (const word of `${row.titleSound}${row.channelSound}`.split(' ')) if (word) sounds.add(word)
+      vocabulary = { counts, byLength, sounds }
     }
     return vocabulary
   }
@@ -167,7 +203,7 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
     const vocab = words()
     let changed = false
     const fixed = typed.map((word) => {
-      if (word.length < 4 || vocab.counts.has(word)) return word
+      if (word.length < 4 || vocab.counts.has(word) || vocab.sounds.has(soundKey(word))) return word
       const allowed = word.length >= 8 ? 2 : 1
       let best = word
       let bestDistance = allowed + 1
@@ -194,15 +230,29 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
     return changed ? fixed.join(' ') : null
   }
 
-  const search = (query: string, limit = 12): Hit[] => {
-    const wanted = normalise(query).split(' ').filter(Boolean)
-    if (wanted.length === 0 || wanted.length > 8 || limit < 1) return []
+  /** `missing`: how many of the words (never the longest) a song may lack, each costing it a little; 0 for every word. */
+  const search = (query: string, limit = 12, missing = 0): Hit[] => {
+    const typed = normalise(query).split(' ').filter(Boolean)
+    if (typed.length === 0 || typed.length > 8 || limit < 1) return []
+    // "animal songs" is a search for Animal: words like song, video and lyrics go, unless nothing else is left.
+    const kept = typed.filter((word) => !FILLER.has(word))
+    const wanted = kept.length > 0 ? kept : typed
     const phrase = wanted.join(' ')
-    const wantsVersion = VERSION.test(phrase)
+    const phraseSound = soundOf(phrase)
+    const wantsVersion = VERSION.test(normalise(query))
     // The longest word first: it is usually the rarest, so most songs are passed over after one look.
-    const checks = [...wanted].sort((a, b) => b.length - a.length)
-    // Only the songs that hold the longest word need a look (a word of one or two letters is in nearly every song).
-    const marked = checks[0].length >= 3 ? holding(checks[0]) : null
+    // A search of only one- and two-letter words ("ka") still looks inside words; beside a longer word they must be whole.
+    const allShort = wanted.every((word) => word.length < 3)
+    const checks = [...wanted].sort((a, b) => b.length - a.length).map((word) => ({ word, sound: soundKey(word), short: word.length < 3 && !allShort }))
+    // Only the songs that hold the longest word, as spelt or as it sounds, need a look (a word of one or two letters is in nearly every song).
+    let marked: Uint8Array | null = null
+    if (checks[0].word.length >= 3) {
+      marked = holding(checks[0].word)
+      if (checks[0].sound.length >= 3 && checks[0].sound !== checks[0].word) {
+        const alike = holding(checks[0].sound)
+        for (let r = 0; r < marked.length; r++) marked[r] |= alike[r]
+      }
+    }
     // The best `limit` so far, best first; a later song with an equal score goes after, as a stable sort would put it.
     const best: { track: Track; score: number }[] = []
     for (let r = 0; r < rows.length; r++) {
@@ -210,19 +260,33 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
       const row = rows[r]
       let score = 0
       let all = true
-      for (const word of checks) {
-        if (row.title.includes(word)) score += 3
-        else if (row.channel.includes(word)) score += 2.2
-        else if (row.more.includes(word)) score += 0.8
-        else {
+      let misses = 0
+      for (const { word, sound, short } of checks) {
+        // A whole word of the title counts most; part of a longer word, or a word that only sounds the same, a little less.
+        // A word of one or two letters ("hi", "o") has to be a whole word, or it would be found in nearly every song.
+        if (row.titleWords.includes(` ${word} `)) score += 4
+        else if (row.titleSound.includes(` ${sound} `)) score += 3.2
+        else if (!short && row.title.includes(word)) score += 2.4
+        else if (row.channelWords.includes(` ${word} `)) score += 2.6
+        else if (row.channelSound.includes(` ${sound} `)) score += 2.2
+        else if (!short && row.channel.includes(word)) score += 1.8
+        else if (!short && row.more.includes(word)) score += 0.8
+        else if (misses < missing) {
+          misses++
+          score -= 3
+        } else {
           all = false
           break
         }
       }
       if (!all) continue
-      if (row.title.includes(phrase)) score += 2
+      // The words in the order they were typed, in the title: what a search for a song by its name looks like.
+      if (row.titleWords.includes(` ${phrase} `)) score += 6
+      else if (row.titleSound.includes(` ${phraseSound} `)) score += 4.5
+      else if (row.title.includes(phrase)) score += 3
+      if (row.title.startsWith(phrase) || row.titleSound.startsWith(` ${phraseSound}`)) score += 1.5
       if (row.channel.includes(phrase)) score += 1.5
-      score += row.weight * 0.45 + row.fresh - (row.version && !wantsVersion ? 4 : 0)
+      score += row.weight * 0.45 + row.fresh - (row.version && !wantsVersion ? 10 : 0)
       if (best.length === limit && score <= best[limit - 1].score) continue
       let at = best.length
       while (at > 0 && best[at - 1].score < score) at--
@@ -245,6 +309,12 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
         const again = search(better, limit)
         if (again.length > 0 && (direct.length < 3 || again.length >= Math.min(3, direct.length))) return { hits: again, corrected: better }
       }
+      // Few songs hold every word ("kesariya tera": the title is just Kesariya): add the songs that lack one of them, after.
+      if (direct.length < 5 && normalise(query).split(' ').filter(Boolean).length >= 2) {
+        const seen = new Set(direct.map((h) => h.id))
+        const near = search(query, limit, 1).filter((h) => !seen.has(h.id))
+        return { hits: [...direct, ...near].slice(0, limit), corrected: null }
+      }
       return { hits: direct, corrected: null }
     },
 
@@ -256,6 +326,9 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
         .slice(0, limit)
         .map((row) => hit(row.track))
     },
+
+    /** Whether a song (by YouTube id) is in the index already. */
+    has: (id: string) => known.has(id),
 
     /** Teaches the index songs found later (from a live search); ones it already has are ignored. */
     add(found: readonly Track[]): number {

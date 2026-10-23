@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { NextResponse, type NextRequest } from 'next/server'
 import { makeIndex, normalise, type Hit, type Track } from '@/lib/music/search'
+import { liveSongs, searchLive } from '@/lib/music/live'
 
 /**
  * Song search for the focus-music player, answered from the catalogue held in memory: no YouTube request, no
@@ -21,7 +22,9 @@ function songs() {
     } catch (error) {
       console.error('music search: the song catalogue could not be read:', String(error).slice(0, 160))
     }
-    index = makeIndex(tracks)
+    // Songs found by earlier live searches (YouTube's own search, for what the catalogue lacked) are part of the search too.
+    const seen = new Set(tracks.map((track) => track.i))
+    index = makeIndex([...tracks, ...liveSongs().filter((track) => !seen.has(track.i))])
   }
   return index
 }
@@ -33,7 +36,10 @@ function songs() {
 const recent = new Map<string, Hit[]>()
 const RECENT_MAX = 2000
 
-function answer(q: string): Hit[] {
+/** Fewer hits than this sends the search to YouTube's own search too (when the day's live searches allow). */
+const FEW = 5
+
+async function answer(q: string, visitor: string): Promise<Hit[]> {
   const key = q.trim() ? `?${normalise(q)}` : ''
   const kept = recent.get(key)
   if (kept) {
@@ -41,13 +47,23 @@ function answer(q: string): Hit[] {
     recent.set(key, kept)
     return kept
   }
-  const hits = q.trim() ? songs().searchSmart(q, 30).hits : songs().popular(10)
+  let hits = q.trim() ? songs().searchSmart(q, 30).hits : songs().popular(10)
+  // The catalogue has little for this: ask YouTube, keep what it finds for everyone, and search again.
+  if (q.trim() && hits.length < FEW) {
+    const found = await searchLive(q, visitor, (id) => songs().has(id))
+    if (found.length > 0) {
+      songs().add(found)
+      recent.clear()
+      hits = songs().searchSmart(q, 30).hits
+    }
+  }
   recent.set(key, hits)
   if (recent.size > RECENT_MAX) recent.delete(recent.keys().next().value!)
   return hits
 }
 
-export function GET(request: NextRequest) {
+export async function GET(request: NextRequest) {
   const q = (request.nextUrl.searchParams.get('q') ?? '').slice(0, 80)
-  return NextResponse.json({ results: answer(q), searched: Boolean(q.trim()) }, { headers: { 'Cache-Control': 'public, max-age=300' } })
+  const visitor = request.headers.get('cf-connecting-ip') ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
+  return NextResponse.json({ results: await answer(q, visitor), searched: Boolean(q.trim()) }, { headers: { 'Cache-Control': 'public, max-age=300' } })
 }
