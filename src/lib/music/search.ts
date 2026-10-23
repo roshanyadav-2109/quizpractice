@@ -327,6 +327,9 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
         .map((row) => hit(row.track))
     },
 
+    /** Whether a song (by YouTube id) is in the index already. */
+    has: (id: string) => known.has(id),
+
     /** Teaches the index songs found later (from a live search); ones it already has are ignored. */
     add(found: readonly Track[]): number {
       let added = 0
