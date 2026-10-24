@@ -109,11 +109,13 @@ export async function upsertExplanation(input: SaveExplanationInput): Promise<Sa
     }
   }
 
+  // The teacher's written explanation and their video explanation are separate (0066): each is found, saved and
+  // submitted on its own, and nothing about one stands in the way of the other.
+  const part: 'written' | 'video' = input.part ?? (input.videoUrl !== undefined && input.body === undefined ? 'video' : 'written')
+
   const supabase = await createClient()
   let current: ExistingRow | null = null
   let anchor = input.questionId
-  /** Set when someone else's written explanation is live for the group: then this one may hold only a video. Its author's name, or '' when it has none (an imported one). */
-  let liveWritten: string | null = null
 
   if (input.solutionId) {
     const { data, error } = await supabase
@@ -139,14 +141,13 @@ export async function upsertExplanation(input: SaveExplanationInput): Promise<Sa
     if (groupError) return fail(explain(groupError))
     const rows = (group ?? []) as GroupExplanationRaw[]
 
-    // The caller's own explanation in this group: preferably the one written
-    // for this very question, else the newest on a copy elsewhere, else one
-    // whose question has been deleted.
+    // The caller's own explanation of this part in the group: preferably the one written for this very question,
+    // else the newest on a copy elsewhere, else one whose question has been deleted. The video explanation is the one
+    // with a video (and the whiteboard pages of its recording); the written explanation has none.
     const mine = rows.filter((row) => row.is_mine && row.kind === 'authored')
-    const own =
-      mine.find((row) => row.question_id === input.questionId) ??
-      mine.find((row) => row.question_id !== null) ??
-      mine[0]
+    const pick = (list: GroupExplanationRaw[]) =>
+      list.find((row) => row.question_id === input.questionId) ?? list.find((row) => row.question_id !== null) ?? list[0]
+    const own = pick(mine.filter((row) => (part === 'video' ? row.video_url !== null : row.video_url === null)))
     if (own) {
       current = {
         id: own.id,
@@ -162,11 +163,19 @@ export async function upsertExplanation(input: SaveExplanationInput): Promise<Sa
     }
 
     // One live written explanation covers the group: a second would show beside it on every copy, so only an admin
-    // may add one. A video is different: any teacher may still add theirs, as an explanation of its own that holds
-    // only the video (it shows beside the written one, and goes through review like any other). Checked below, once
-    // it is known what the saved row will hold.
-    const live = rows.find((row) => !row.is_mine && row.kind === 'authored' && row.status === 'approved')
-    if (live && profile.role !== 'admin' && current?.status !== 'approved') liveWritten = live.author_name ?? ''
+    // may add another. It concerns the written part only: a video is the teacher's own to add whatever is written.
+    if (part === 'written') {
+      const live = rows.find(
+        (row) =>
+          !row.is_mine && row.kind === 'authored' && row.status === 'approved' && row.video_url === null && Array.isArray(row.body) && row.body.length > 0,
+      )
+      if (live && profile.role !== 'admin' && current?.status !== 'approved') {
+        const who = live.author_name
+          ? `${live.author_name} has already published the written explanation for this question`
+          : 'This question already has a published written explanation'
+        return fail(`${who}, so a second one cannot be written. You can still add a video. Ask an admin if the written one needs changing.`)
+      }
+    }
   }
 
   // An explanation whose question was deleted (an admin removed it, a
@@ -190,21 +199,34 @@ export async function upsertExplanation(input: SaveExplanationInput): Promise<Sa
   const finalVideo = videoUrl !== undefined ? videoUrl : (base?.video_url ?? null)
   const hasContent = (Array.isArray(finalBody) && finalBody.length > 0) || finalVideo !== null
 
-  if (liveWritten !== null) {
-    const who = liveWritten || 'Another teacher'
-    if (Array.isArray(finalBody) && finalBody.length > 0) {
-      return fail(
-        `${who} has already published the written explanation for this question, so only a video can be added: record it on the board or paste its link. Ask an admin if the written one needs changing.`,
-      )
+  // The video explanation is the video (with its recording's whiteboard pages): taking the video off takes it away
+  // whole. Kept, it would turn into a second written explanation. An admin taking the video off someone's video
+  // explanation takes it away the same way.
+  const videoOnly =
+    current !== null &&
+    current.kind === 'authored' &&
+    current.author_id !== null &&
+    current.video_url !== null &&
+    Array.isArray(current.body) &&
+    (current.body as { type?: unknown }[]).every((block) => block.type === 'sketch')
+  if (part === 'video' && current && videoUrl === null && videoOnly) {
+    if (current.status === 'approved' && !staff) {
+      return fail('This video is published. Ask an admin to take it down.')
     }
-    // (Taking one's own video off again is a 'keep' and is allowed: it leaves an empty draft.)
-    if (finalVideo === null && input.intent !== 'keep') return fail('Add the video first: record it on the board or paste its link.')
+    const { data, error } = await supabase.from('solutions').delete().eq('id', current.id).select('id')
+    if (error) return fail(explain(error))
+    if (!data?.length) return fail('This video could not be taken off. Ask an admin to take it down.')
+    if (current.status === 'approved') refresh(TAG.solutions)
+    return { ok: true, solutionId: current.id, status: current.status, reach: await reach(supabase, anchor), removed: true }
+  }
+  if (part === 'video' && !input.solutionId && finalVideo === null) {
+    return fail('Add the video first: record it on the board or paste its link.')
   }
 
   let status: ModerationStatus
   let submittedAt: string | null
   if (input.intent === 'submit') {
-    if (!hasContent) return fail('Write an explanation or add a video before submitting.')
+    if (!hasContent) return fail('Write the explanation before submitting. A video is sent on its own, from the Video box.')
     let trusted = staff
     if (!trusted) {
       const { data, error } = await supabase.rpc('my_auto_publish')
@@ -327,9 +349,10 @@ export async function explanationIsLive(questionId: string, solutionId?: string)
       .maybeSingle<{ status: ModerationStatus }>()
     return data?.status === 'approved'
   }
+  // Asked only when a video is about to land: so of the caller's own explanations, the video one.
   const { data } = await supabase.rpc('group_explanations', { qid: questionId })
   return ((data ?? []) as GroupExplanationRaw[]).some(
-    (row) => row.is_mine && row.kind === 'authored' && row.status === 'approved',
+    (row) => row.is_mine && row.kind === 'authored' && row.status === 'approved' && row.video_url !== null,
   )
 }
 
