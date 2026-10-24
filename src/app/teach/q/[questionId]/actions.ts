@@ -87,8 +87,28 @@ export async function saveExplanationAction(input: SaveExplanationInput): Promis
     questionId: input.questionId,
     body: input.body,
     intent: input.intent,
+    // The written explanation, unless the studio is saving the whiteboard pages that go with the video.
+    part: input.part === 'video' ? 'video' : 'written',
     ...(input.solutionId ? { solutionId: input.solutionId } : {}),
   })
+}
+
+/**
+ * Submits the teacher's video explanation on its own (published at once for a trusted teacher, otherwise sent for
+ * review), whatever state their written explanation is in: the two are separate.
+ */
+export async function submitVideoAction(questionId: string): Promise<SaveExplanationResult> {
+  const who = await teacher()
+  if ('error' in who) return { ok: false, error: who.error }
+  if (!isUuid(questionId)) return { ok: false, error: NOT_UNDERSTOOD }
+  if (await answerKeyInDoubt(questionId)) {
+    return {
+      ok: false,
+      error:
+        'The answer key of this question has been reported as wrong. You can submit the video once an admin has resolved the report.',
+    }
+  }
+  return upsertExplanation({ questionId, intent: 'submit', part: 'video' })
 }
 
 export type AttachVideoResult =
@@ -134,6 +154,7 @@ export async function attachVideoAction(
     questionId,
     videoUrl: check.url,
     intent: 'keep',
+    part: 'video',
     ...(solutionId ? { solutionId } : {}),
   })
   if (!saved.ok) return saved
@@ -157,7 +178,7 @@ export async function removeVideoAction(questionId: string, solutionId?: string)
   if (!isUuid(questionId)) return { ok: false, error: NOT_UNDERSTOOD }
   if (!solutionIdAllowed(solutionId, who.profile)) return { ok: false, error: NOT_UNDERSTOOD }
 
-  return upsertExplanation({ questionId, videoUrl: null, intent: 'keep', ...(solutionId ? { solutionId } : {}) })
+  return upsertExplanation({ questionId, videoUrl: null, intent: 'keep', part: 'video', ...(solutionId ? { solutionId } : {}) })
 }
 
 /**
