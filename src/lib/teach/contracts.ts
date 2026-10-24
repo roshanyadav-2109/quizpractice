@@ -77,10 +77,16 @@ export interface SaveExplanationInput {
    * this row, never insert a second one.
    */
   solutionId?: string
+  /**
+   * Which of the teacher's two explanations this is: the written one or the video one. They are separate (0066):
+   * each is saved and submitted on its own. Omitted: 'video' when only the video changes, otherwise 'written'.
+   */
+  part?: 'written' | 'video'
 }
 
 export type SaveExplanationResult =
-  | { ok: true; solutionId: string; status: ModerationStatus; reach: number }
+  /** removed: the teacher's video explanation held only the video and was taken away with it. */
+  | { ok: true; solutionId: string; status: ModerationStatus; reach: number; removed?: boolean }
   | { ok: false; error: string }
 
 /** The four states a teacher sees, read from status and submitted_at. */
