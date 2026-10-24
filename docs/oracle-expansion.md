@@ -26,8 +26,9 @@ student → Cloudflare → Hostinger: Caddy ─┬─ Oracle copy 1 (10.66.0.2:3
   are stopped and Hostinger takes everyone.
 - **Changes reach every copy.** A teacher's save or an admin edit on any copy tells the other three (src/lib/edge/peers.ts), through the
   tunnel for the other machine; a copy that does not answer is told again every 10 s until it does.
-- **Only on Hostinger**: the study-music search (its daily YouTube count is a file there) and the Java runner (the Oracle copies use it
-  through the tunnel).
+- **Java runs on both.** Each machine has its own Java runner (2 programs at once, 30 waiting), so Java capacity doubled too; Python,
+  C, shell and SQL run in the student's browser and need no server.
+- **Only on Hostinger**: the study-music search (its daily YouTube count is a file there).
 
 ## Tested on 2026-10-25 (01:36-01:42 IST, live, a request every quarter second through Cloudflare)
 
