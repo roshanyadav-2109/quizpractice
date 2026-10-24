@@ -95,6 +95,7 @@ export function ExplanationEditor({
   onSave,
   trusted,
   locked,
+  hasVideo = false,
   blocked,
   orderVaries,
   boardRef,
@@ -115,8 +116,10 @@ export function ExplanationEditor({
   notice: string | null
   onSave: (intent: 'draft' | 'submit') => void
   trusted: boolean
-  /** Why the explanation cannot be changed at all (another teacher's is live). */
+  /** Why nothing can be written (another teacher's written explanation is live): the video can still be added and submitted. */
   locked: string | null
+  /** This teacher's explanation has a video: with the writing locked, it can still be saved and submitted on its own. */
+  hasVideo?: boolean
   /** Why it cannot be submitted right now (the answer key is reported). */
   blocked: string | null
   orderVaries: boolean
@@ -131,6 +134,8 @@ export function ExplanationEditor({
   const bytes = jsonByteLength(deferred)
   const live = state === 'live'
   const readOnly = locked !== null
+  // With the writing locked the buttons still save and submit the video, once there is one.
+  const buttonsLocked = readOnly && !hasVideo
 
   function change(next: EditorItem[]) {
     onActivity()
@@ -256,7 +261,7 @@ export function ExplanationEditor({
             <button
               type="button"
               onClick={() => onSave('draft')}
-              disabled={readOnly || saving !== null || (!dirty && state !== null) || (state === null && items.length === 0)}
+              disabled={buttonsLocked || saving !== null || (!dirty && state !== null) || (state === null && items.length === 0)}
               className={buttonClass('outline', 'md')}
             >
               <FloppyDisk size={16} aria-hidden="true" />
@@ -269,7 +274,7 @@ export function ExplanationEditor({
             // A live explanation with nothing changed has nothing to submit —
             // and for an untrusted teacher it would only take it off the site.
             disabled={
-              readOnly || saving !== null || blocked !== null || (live && !dirty) || (state === 'review' && !dirty && !trusted)
+              buttonsLocked || saving !== null || blocked !== null || (live && !dirty) || (state === 'review' && !dirty && !trusted)
             }
             className={buttonClass('primary', 'md')}
           >
