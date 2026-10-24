@@ -138,8 +138,9 @@
 	# request, so the Oracle copies take visitors first and the copies here take what Oracle cannot: a copy with 12 requests in hand
 	# is full until one ends. A copy that cannot be reached (Oracle or the tunnel down, a restart) is skipped at once and the request
 	# goes to the next one; after 3 such failures it is left out for 10 s, and every copy is asked for /robots.txt (no database, every
-	# release has it) every 3 s: two misses take it out, two answers bring it back. With every copy full, a request waits here for a
-	# free one (up to 45 s) rather than piling up inside the app.
+	# release has it) every 2 s: two misses take it out, two answers bring it back. If the Oracle machine falls silent, a watchdog cuts
+	# the connections still open to it (deploy/vps/oracle/watch.sh), so a page request already sent there is sent again to a copy here.
+	# With every copy full, a request waits here for a free one (up to 45 s) rather than piling up inside the app.
 	reverse_proxy {
 		to 10.66.0.2:3100 10.66.0.2:3101 127.0.0.1:3100 127.0.0.1:3101
 		lb_policy first
@@ -152,12 +153,14 @@
 		health_headers {
 			Host quizspacee.com
 		}
-		health_interval 3s
-		health_timeout 3s
+		health_interval 2s
+		health_timeout 2s
 		health_fails 2
 		health_passes 2
 		transport http {
 			dial_timeout 2s
+			# Idle connections are closed after 30 s rather than 2 min: fewer of them to find dead if a machine goes.
+			keepalive 30s
 			# A copy that stops answering mid-way (its machine gone) frees the request instead of holding it: 95 s, above the slowest
 			# route (60 s, the video upload relay) and below Cloudflare's own 100 s.
 			response_header_timeout 95s
