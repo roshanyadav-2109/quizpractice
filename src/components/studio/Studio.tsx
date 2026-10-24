@@ -331,9 +331,11 @@ export function Studio({
   const liveOther = group.find(
     (explanation) => !explanation.isMine && explanation.kind === 'authored' && explanation.status === 'approved',
   )
+  // Someone else's written explanation is live for the group: this teacher cannot write a second one, but can still
+  // add a video, as an explanation of their own that holds only the video (the server agrees: upsertExplanation).
   const locked =
     target.mine && liveOther && !viewer.isAdmin && target.status !== 'approved'
-      ? `${liveOther.authorName ?? 'Another teacher'} has already published an explanation for this question, and it shows on every copy. Ask an admin if it needs changing.`
+      ? `${liveOther.authorName ? `${liveOther.authorName} has` : 'This question already has'} a published written explanation, shown on every copy, so a second one cannot be written. You can still add a video: record it on the Board & record tab or paste its link above, then submit it. Ask an admin if the written one needs changing.`
       : null
   const blocked = reports.length
     ? 'The answer key is reported as wrong. Save a draft for now; you can submit once an admin has resolved the report.'
@@ -439,12 +441,14 @@ export function Studio({
   }
 
   async function save(intent: 'draft' | 'submit' | 'keep') {
-    if (locked) return
+    // With another written explanation live, only the video is this teacher's to save: the board pages are not added
+    // to a written explanation (the recording is the explanation), and a save sends no written blocks.
+    if (locked && intent === 'keep') return
     // After a recording the whiteboard goes with the explanation. 'keep' is the save that follows a video landing:
     // it leaves the explanation in the state the video is in (draft, in review or live) and only adds the board.
     let working = items
     let boardPages = 0
-    if (target.mine && (intent === 'keep' || target.videoUrl || take || takeSaved)) {
+    if (target.mine && !locked && (intent === 'keep' || target.videoUrl || take || takeSaved)) {
       const extra = boardPagesToAdd(items)
       if (extra.problem) setBoardNotice({ tone: 'error', text: extra.problem })
       if (extra.blocks.length > 0) {
@@ -794,15 +798,13 @@ export function Studio({
                       channel.
                     </p>
                   )}
-                  {locked ? null : (
-                    <LinkVideoField
-                      questionId={question.id}
-                      solutionId={editingOther && target.solutionId ? target.solutionId : undefined}
-                      currentUrl={target.videoUrl}
-                      onChange={onVideo}
-                      onActivity={touch}
-                    />
-                  )}
+                  <LinkVideoField
+                    questionId={question.id}
+                    solutionId={editingOther && target.solutionId ? target.solutionId : undefined}
+                    currentUrl={target.videoUrl}
+                    onChange={onVideo}
+                    onActivity={touch}
+                  />
                 </section>
 
                 <ExplanationEditor
@@ -818,6 +820,7 @@ export function Studio({
                   onSave={(intent) => void save(intent)}
                   trusted={viewer.trusted}
                   locked={locked}
+                  hasVideo={target.videoUrl !== null}
                   blocked={blocked}
                   orderVaries={orderVaries}
                   boardRef={boardRef}
@@ -909,55 +912,54 @@ export function Studio({
                     saved={takeSaved}
                     onRerecord={discardTake}
                   >
-                    {locked ? (
-                      <p className="text-meta text-ink-muted">{locked}</p>
-                    ) : (
-                      <>
-                        {videoHeld ? (
-                          <p className="mb-4 flex items-start gap-2 text-meta text-marked">
-                            <Warning size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
-                            {videoHeld}
-                          </p>
-                        ) : null}
-                        {/* With the one-click upload on there is no by-hand route: a held video waits in the take. */}
-                        {videoHeld && apiUploads ? null : (
-                        <UploadPanel
-                          questionId={question.id}
-                          take={take}
-                          apiUploads={apiUploads && !videoHeld}
-                          suggestedTitle={videoTitle(recordingPlace)}
-                          suggestedDescription={videoDescription(recordingPlace, {
-                            paperUrl: place.paperUrl,
-                            snippet: blocksToText(question.body),
-                            copies: members.length,
-                          })}
-                          solutionId={editingOther && target.solutionId ? target.solutionId : undefined}
-                          editingOther={editingOther}
-                          currentUrl={target.videoUrl}
-                          onVideo={onVideo}
-                          onUploaded={() => {
-                            setTakeSaved(true)
-                            void forgetTake(take.recordingId)
-                          }}
-                          onDiscard={discardTake}
-                          onActivity={touch}
-                        />
-                        )}
-                      </>
-                    )}
+                    <>
+                      {videoHeld ? (
+                        <p className="mb-4 flex items-start gap-2 text-meta text-marked">
+                          <Warning size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+                          {videoHeld}
+                        </p>
+                      ) : null}
+                      {/* With the one-click upload on there is no by-hand route: a held video waits in the take. */}
+                      {videoHeld && apiUploads ? null : (
+                      <UploadPanel
+                        questionId={question.id}
+                        take={take}
+                        apiUploads={apiUploads && !videoHeld}
+                        suggestedTitle={videoTitle(recordingPlace)}
+                        suggestedDescription={videoDescription(recordingPlace, {
+                          paperUrl: place.paperUrl,
+                          snippet: blocksToText(question.body),
+                          copies: members.length,
+                        })}
+                        solutionId={editingOther && target.solutionId ? target.solutionId : undefined}
+                        editingOther={editingOther}
+                        currentUrl={target.videoUrl}
+                        onVideo={onVideo}
+                        onUploaded={() => {
+                          setTakeSaved(true)
+                          void forgetTake(take.recordingId)
+                        }}
+                        onDiscard={discardTake}
+                        onActivity={touch}
+                      />
+                      )}
+                    </>
                   </ReviewPanel>
                 ) : null}
 
                 <div className="flex flex-wrap items-center gap-2">
                   <QuestionOnBoard boardRef={boardRef} ready={cardReady} onResult={setBoardNotice} />
                   <PinFigure boardRef={boardRef} question={question} onResult={setBoardNotice} />
-                  <InsertBoardPage
-                    boardRef={boardRef}
-                    questionNumber={question.number}
-                    onInsert={appendSketch}
-                    label="Add this page to the written explanation"
-                    tone="ghost"
-                  />
+                  {/* No written explanation of this teacher's own while someone else's is live: only the video is theirs. */}
+                  {locked ? null : (
+                    <InsertBoardPage
+                      boardRef={boardRef}
+                      questionNumber={question.number}
+                      onInsert={appendSketch}
+                      label="Add this page to the written explanation"
+                      tone="ghost"
+                    />
+                  )}
                   <button
                     type="button"
                     onClick={toggleFullBoard}
