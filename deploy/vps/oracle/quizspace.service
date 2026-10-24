@@ -1,0 +1,28 @@
+[Unit]
+Description=Quiz Space (Next.js) on the Oracle machine, copy A on the tunnel address 10.66.0.2:3100 (docs/oracle-expansion.md)
+# It listens only on the tunnel, so it needs the tunnel up first; it is restarted until the address exists.
+After=network-online.target wg-quick@wg0.service
+Wants=network-online.target wg-quick@wg0.service
+
+[Service]
+User=quiz
+Group=quiz
+WorkingDirectory=/srv/quizspace/current
+Environment=NODE_ENV=production
+Environment=HOME=/srv/quizspace
+# Two copies on 12 GB: 3.5 GB of heap each, the rest for the system and the build's install.
+Environment=NODE_OPTIONS=--max-old-space-size=3584
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -p 3100 -H 10.66.0.2
+Restart=always
+RestartSec=3
+Slice=quizspace.slice
+LimitNOFILE=65535
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+ReadWritePaths=/srv/quizspace
+SyslogIdentifier=quizspace
+
+[Install]
+WantedBy=multi-user.target
