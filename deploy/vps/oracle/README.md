@@ -12,6 +12,7 @@ runs there and the steps that set it up, so it can be rebuilt from nothing.
 | Network | VCN `quizspace-vcn`, public subnet 10.0.0.0/24; security list: SSH from anywhere (key only), UDP 51820 from 62.72.29.5 only |
 | Tunnel | WireGuard `wg0`: Hostinger 10.66.0.1, Oracle 10.66.0.2; Hostinger opens it (so Hostinger's firewall needed no opening) |
 | App | `quizspace` (10.66.0.2:3100) and `quizspace-b` (10.66.0.2:3101) in `quizspace.slice` (10 GB), user `quiz`, `/srv/quizspace` as on Hostinger |
+| Java runner | its own, on 127.0.0.1:4100, set up exactly as Hostinger's (deploy/java-runner/README.md), same key, plus `java-runner-arm64.conf` |
 
 ## Logging in
 
@@ -34,14 +35,15 @@ runs there and the steps that set it up, so it can be rebuilt from nothing.
    - Oracle's own iptables (saved with `netfilter-persistent save`), before the final REJECT: UDP 51820 from 62.72.29.5; on `wg0`,
      TCP 22, 3100, 3101 from 10.66.0.1.
    - Hostinger's ufw: `allow in on wg0 from 10.66.0.2 to 10.66.0.1 port 3100,3101,4100 proto tcp`.
-5. **The other way round**: the Oracle copies tell Hostinger's copies about changes and use its Java runner, which listen on
-   127.0.0.1 only. `qs-tunnel@.service` on Hostinger (socat) puts ports 3100, 3101 and 4100 on 10.66.0.1, for the tunnel alone:
-   `systemctl enable --now qs-tunnel@3100 qs-tunnel@3101 qs-tunnel@4100`.
+5. **The other way round**: the Oracle copies tell Hostinger's copies about changes, which listen on 127.0.0.1 only.
+   `qs-tunnel@.service` on Hostinger (socat) puts ports 3100 and 3101 (and 4100, Hostinger's Java runner, kept as a spare) on
+   10.66.0.1, for the tunnel alone: `systemctl enable --now qs-tunnel@3100 qs-tunnel@3101 qs-tunnel@4100`.
 6. **Deploy key**: `/root/.ssh/quizspace_oracle_deploy` on Hostinger; its public half in Oracle's `/root/.ssh/authorized_keys` with
    `from="10.66.0.1"`.
 7. **Settings**: Oracle's `/srv/quizspace/shared/.env.local` is Hostinger's with two lines changed:
    `APP_PEER_URLS=http://10.66.0.2:3100,http://10.66.0.2:3101,http://10.66.0.1:3100,http://10.66.0.1:3101` and
-   `JAVA_RUNNER_URL=http://10.66.0.1:4100` (owner `quiz`, mode 600). Hostinger's `APP_PEER_URLS` lists the two Oracle copies too.
+   `JAVA_RUNNER_URL=http://127.0.0.1:4100` (its own runner, step 12) (owner `quiz`, mode 600). Hostinger's `APP_PEER_URLS` lists the
+   two Oracle copies too.
    **A setting changed on Hostinger has to be changed here as well.**
 8. **Services**: `quizspace.service`, `quizspace-b.service`, `quizspace.slice` from this folder into `/etc/systemd/system/`, enabled.
    The first `deploy/vps/deploy.sh` puts a release there and starts them (`ship.sh`, `switch.sh`).
@@ -50,6 +52,12 @@ runs there and the steps that set it up, so it can be rebuilt from nothing.
     3 pings through the tunnel it cuts Caddy's open connections to it, so requests already sent there go to Hostinger's copies.
 11. **TCP**: `net.ipv4.tcp_slow_start_after_idle = 0` on both machines (Hostinger: `/etc/sysctl.d/90-quizspace-tunnel.conf`;
     Oracle: `/etc/sysctl.d/90-quizspace.conf`), so the connections Caddy keeps to Oracle stay at full speed between requests.
+12. **Java runner**: the steps of deploy/java-runner/README.md as they are (the same `server.mjs`, service, slice, hardening and RAM
+    disk; `/srv/java-runner/env` copied from Hostinger, so the app's `JAVA_RUNNER_KEY` fits both), then `java-runner-arm64.conf` as
+    `/etc/systemd/system/java-runner.service.d/arm64.conf`: the service file names the x86 Java, and this machine is ARM.
+    Sandbox checked on 2026-10-25 as on Hostinger: no network, the site's files invisible and nothing outside the job folder
+    writable, heap blow-up, fork bomb and thread flood stopped, endless loop and output flood killed at the time limit, a 400 MB
+    write refused by the RAM disk, job folders emptied after two minutes.
 
 Checked from Oracle's address on 2026-10-25: Supabase, the YouTube Data API key, the Cloudflare purge token and the Java runner (through
 the tunnel) all accept it.
