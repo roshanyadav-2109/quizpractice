@@ -46,6 +46,10 @@ runs there and the steps that set it up, so it can be rebuilt from nothing.
 8. **Services**: `quizspace.service`, `quizspace-b.service`, `quizspace.slice` from this folder into `/etc/systemd/system/`, enabled.
    The first `deploy/vps/deploy.sh` puts a release there and starts them (`ship.sh`, `switch.sh`).
 9. **Caddy** (`deploy/vps/quizspace.caddy`, `qs_app`): the Oracle copies first in the list. Installed only once they answer.
+10. **Watchdog** on Hostinger: `watch.sh` as `/usr/local/sbin/qs-oracle-watch`, `qs-oracle-watch.service` enabled. When Oracle misses
+    3 pings through the tunnel it cuts Caddy's open connections to it, so requests already sent there go to Hostinger's copies.
+11. **TCP**: `net.ipv4.tcp_slow_start_after_idle = 0` on both machines (Hostinger: `/etc/sysctl.d/90-quizspace-tunnel.conf`;
+    Oracle: `/etc/sysctl.d/90-quizspace.conf`), so the connections Caddy keeps to Oracle stay at full speed between requests.
 
 Checked from Oracle's address on 2026-10-25: Supabase, the YouTube Data API key, the Cloudflare purge token and the Java runner (through
 the tunnel) all accept it.
