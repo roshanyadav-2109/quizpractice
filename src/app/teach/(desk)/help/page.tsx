@@ -617,8 +617,9 @@ export default async function TeachHelpPage() {
             browser; your writing is kept only when you press Save draft.
           </Note>
           <Note title="Someone else&rsquo;s explanation is published">
-            Only one explanation can be live for a question. If another teacher&rsquo;s is already published, the studio tells you, and you cannot
-            change it. Ask an admin if it needs changing.
+            Only one written explanation can be live for a question. If one is already published, the studio tells you and you cannot write a
+            second one, but you can still add a video: record it on the board or paste its link, then submit it. Ask an admin if the written one
+            needs changing.
           </Note>
         </div>
       </Chapter>
