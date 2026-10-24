@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Copies a built release from the Hostinger server to the Oracle machine and installs its packages there (docs/oracle-expansion.md).
+#
+#   ship.sh <release>        run on the Hostinger server by deploy.sh, right after the build; exits 3 when no Oracle machine is set up
+#
+# Both machines must run the very same build: a page made by one and a click answered by the other only fit together when they come
+# from one build. So the release is built once, here, and copied; only the packages are installed again on Oracle, because a few of
+# them (sharp, for images) are made for the processor, and Oracle's is ARM. The build's data cache goes too (fresh from the build);
+# the compiler's own cache does not. Nothing on Oracle changes for visitors until switch.sh moves it onto the release.
+set -euo pipefail
+
+SHA="${1:?usage: ship.sh <release>}"
+REL="/srv/quizspace/releases/$SHA"
+KEY=/root/.ssh/quizspace_oracle_deploy
+ORACLE=root@10.66.0.2
+SSH_OPTS=(-i "$KEY" -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15)
+
+[ -f "$KEY" ] && [ -f /etc/wireguard/wg0.conf ] || { echo "oracle: not set up on this server, skipped"; exit 3; }
+[ -f "$REL/.built" ] || { echo "oracle: $REL is not built" >&2; exit 1; }
+# -n: this script is itself read from standard input (deploy.sh runs it with bash -s), which an ssh left to read it would swallow.
+ssh -n "${SSH_OPTS[@]}" "$ORACLE" true || { echo "oracle: the machine does not answer through the tunnel" >&2; exit 1; }
+
+# Files that did not change are hard links to the release Oracle runs now, so a deploy sends only what is new.
+PREV=$(ssh -n "${SSH_OPTS[@]}" "$ORACLE" 'basename "$(readlink -f /srv/quizspace/current 2>/dev/null)" 2>/dev/null || true')
+LINK=()
+[ -n "$PREV" ] && [ "$PREV" != "$SHA" ] && [ "$PREV" != current ] && LINK=(--link-dest="/srv/quizspace/releases/$PREV")
+rsync -a --delete "${LINK[@]}" \
+  --exclude=/node_modules --exclude=/.built --exclude=/.next/cache/turbopack --exclude=/.next/cache/images \
+  -e "ssh ${SSH_OPTS[*]}" "$REL/" "$ORACLE:$REL/" < /dev/null
+
+ssh "${SSH_OPTS[@]}" "$ORACLE" "bash -s -- $SHA" <<'REMOTE'
+set -euo pipefail
+SHA="$1"
+REL="/srv/quizspace/releases/$SHA"
+ln -sfn /srv/quizspace/shared/.env.local "$REL/.env.local"
+chown -R quiz:quiz "$REL"
+# At the lowest priority, so the copies serving visitors on this machine are not slowed.
+systemd-run --wait --collect --pipe --quiet --unit="quizspace-install-$SHA" -p User=quiz -p Nice=19 -p IOSchedulingClass=idle \
+  -p WorkingDirectory="$REL" -p Environment=HOME=/srv/quizspace \
+  /bin/bash -c 'npm ci --no-audit --no-fund --loglevel=error && touch .built' < /dev/null
+[ -f "$REL/.built" ] && [ -f "$REL/.next/BUILD_ID" ]
+echo "oracle: $SHA copied and installed (build $(cat "$REL/.next/BUILD_ID"))"
+REMOTE
