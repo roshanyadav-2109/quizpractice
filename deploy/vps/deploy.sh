@@ -8,6 +8,9 @@
 # the server is never starved. The site keeps serving the old release until the build has succeeded, then it
 # switches, restarts the two copies of the app one after the other (A on 3100, then B on 3101, so one always
 # answers) and checks the home page of each; if that fails it switches straight back.
+# The Oracle machine (docs/oracle-expansion.md), which takes visitors first, runs the very same build: it is copied there and
+# switched over just before Hostinger (deploy/vps/oracle/ship.sh, switch.sh). If anything goes wrong there, its two copies are stopped
+# and Hostinger takes every visitor, as before Oracle existed; the two machines never run different releases.
 # Needs the SSH key ~/.ssh/quizspace_vps (see docs/hosting-vps.md). Uncommitted changes are NOT deployed.
 set -euo pipefail
 
@@ -22,6 +25,9 @@ if [ "${1:-}" = "rollback" ]; then
         [ -n "$prev" ] || { echo "no earlier release to go back to"; exit 1; }
         ln -sfn "/srv/quizspace/releases/$prev" /srv/quizspace/current && chown -h quiz:quiz /srv/quizspace/current
         systemctl restart quizspace && sleep 8 && systemctl restart quizspace-b && echo "rolled back from $cur to $prev"'
+  # Oracle follows onto the same release, or is stopped if it does not have it (then Hostinger takes everyone).
+  now=$(ssh_ 'basename "$(readlink -f /srv/quizspace/current)"')
+  ssh_ "bash -s -- $now" < "$(dirname "$0")/oracle/switch.sh" || [ $? = 3 ] || echo "warning: Oracle is out of rotation (see above)"
   exit 0
 fi
 
@@ -49,7 +55,23 @@ fi
 # deploy: Caddy falls back to the app for any file the pool lacks.
 ssh_ "bash -s -- $SHA" < "$(dirname "$0")/static-pool.sh" || echo "warning: the static pool was not updated (the site is unaffected)"
 
-ssh_ "set -e
+# The same release on the Oracle machine: copied and installed while both machines still serve the old one, then switched over just
+# before Hostinger. A failure takes Oracle out of rotation (Hostinger serves everyone) and the deploy goes on.
+ORACLE=1
+ssh_ "bash -s -- $SHA" < "$(dirname "$0")/oracle/ship.sh" || {
+  rc=$?
+  ORACLE=0
+  if [ "$rc" != 3 ]; then
+    echo "warning: the release could not be copied to Oracle: taking Oracle out of rotation"
+    ssh_ "bash -s -- --stop" < "$(dirname "$0")/oracle/switch.sh" || true
+  fi
+}
+HPREV=$(ssh_ 'basename "$(readlink -f /srv/quizspace/current)"')
+if [ "$ORACLE" = 1 ]; then
+  ssh_ "bash -s -- $SHA" < "$(dirname "$0")/oracle/switch.sh" || { ORACLE=0; echo "warning: Oracle is out of rotation (see above); the deploy goes on for Hostinger"; }
+fi
+
+if ! ssh_ "set -e
   PREV=\$(readlink -f /srv/quizspace/current || true)
   ln -sfn /srv/quizspace/releases/$SHA /srv/quizspace/current && chown -h quiz:quiz /srv/quizspace/current
   for unit_port in quizspace:3100 quizspace-b:3101; do
@@ -68,7 +90,11 @@ ssh_ "set -e
     done
   done
   echo 'both copies answer 200: deploy ok'
-  ls -1dt /srv/quizspace/releases/*/ | tail -n +4 | xargs -r rm -rf   # keep the newest three"
+  ls -1dt /srv/quizspace/releases/*/ | tail -n +4 | xargs -r rm -rf   # keep the newest three"; then
+  # Hostinger went back to the release before: Oracle goes back with it (or out of rotation if it does not have that one).
+  [ "$ORACLE" = 1 ] && { ssh_ "bash -s -- $HPREV" < "$(dirname "$0")/oracle/switch.sh" || true; }
+  exit 1
+fi
 # Cloudflare may hold copies of pages from before this release (cache rules, deploy/cloudflare/README.md): clear them now that the new
 # release answers, so everyone sees it at the same moment. Done from the server, with the token the app itself holds, so it does not
 # depend on who is deploying; if the server has no token, from this machine's token. Never stops the deploy.
@@ -82,4 +108,8 @@ fi
 if [ "$purged" = 0 ]; then
   echo "warning: Cloudflare was NOT purged (no token on the server or here, or it refused): its copies of pages expire by themselves, a day at the longest. Only matters once cache rules are on."
 fi
-echo "live: https://quizspacee.com (release $SHA)"
+if [ "$ORACLE" = 1 ]; then
+  echo "live: https://quizspacee.com (release $SHA, on Oracle and Hostinger)"
+else
+  echo "live: https://quizspacee.com (release $SHA, on Hostinger only)"
+fi
