@@ -112,6 +112,8 @@ export async function upsertExplanation(input: SaveExplanationInput): Promise<Sa
   const supabase = await createClient()
   let current: ExistingRow | null = null
   let anchor = input.questionId
+  /** Set when someone else's written explanation is live for the group: then this one may hold only a video. Its author's name, or '' when it has none (an imported one). */
+  let liveWritten: string | null = null
 
   if (input.solutionId) {
     const { data, error } = await supabase
@@ -159,14 +161,12 @@ export async function upsertExplanation(input: SaveExplanationInput): Promise<Sa
       anchor = own.question_id ?? input.questionId
     }
 
-    // One teacher's live explanation covers the group. A second one would
-    // show beside it on every copy, so only an admin may add another.
+    // One live written explanation covers the group: a second would show beside it on every copy, so only an admin
+    // may add one. A video is different: any teacher may still add theirs, as an explanation of its own that holds
+    // only the video (it shows beside the written one, and goes through review like any other). Checked below, once
+    // it is known what the saved row will hold.
     const live = rows.find((row) => !row.is_mine && row.kind === 'authored' && row.status === 'approved')
-    if (live && profile.role !== 'admin' && current?.status !== 'approved') {
-      return fail(
-        `${live.author_name ?? 'Another teacher'} has already published an explanation for this question. Ask an admin if it needs changing.`,
-      )
-    }
+    if (live && profile.role !== 'admin' && current?.status !== 'approved') liveWritten = live.author_name ?? ''
   }
 
   // An explanation whose question was deleted (an admin removed it, a
@@ -189,6 +189,17 @@ export async function upsertExplanation(input: SaveExplanationInput): Promise<Sa
   const finalBody = body ?? (base ? (base.body as unknown[]) : [])
   const finalVideo = videoUrl !== undefined ? videoUrl : (base?.video_url ?? null)
   const hasContent = (Array.isArray(finalBody) && finalBody.length > 0) || finalVideo !== null
+
+  if (liveWritten !== null) {
+    const who = liveWritten || 'Another teacher'
+    if (Array.isArray(finalBody) && finalBody.length > 0) {
+      return fail(
+        `${who} has already published the written explanation for this question, so only a video can be added: record it on the board or paste its link. Ask an admin if the written one needs changing.`,
+      )
+    }
+    // (Taking one's own video off again is a 'keep' and is allowed: it leaves an empty draft.)
+    if (finalVideo === null && input.intent !== 'keep') return fail('Add the video first: record it on the board or paste its link.')
+  }
 
   let status: ModerationStatus
   let submittedAt: string | null
