@@ -27,10 +27,11 @@ import {
   DotsSixVertical,
   PushPin,
   Question,
+  SealCheck,
   VideoCamera,
   Warning,
 } from '@/components/ui/icons'
-import { buttonClass } from '@/components/ui/primitives'
+import { Badge, buttonClass } from '@/components/ui/primitives'
 import { blocksToText, type Block, type CloudinaryRef, type SketchBlock } from '@/lib/blocks/schema'
 import { boardSketchesToAdd, drawingKey } from '@/lib/board/sketch'
 import { formatSession } from '@/lib/format'
@@ -44,6 +45,7 @@ import {
   optionOrderVaries,
   type ClaimResult,
   type GroupExplanation,
+  type ExplanationState,
   type GroupMember,
   type SaveExplanationResult,
 } from '@/lib/teach/contracts'
@@ -54,6 +56,7 @@ import {
   releaseAction,
   reportAnswerKeyAction,
   saveExplanationAction,
+  submitVideoAction,
 } from '@/app/teach/q/[questionId]/actions'
 import { ExplanationEditor, InsertBoardPage, newItemKey, prepareBlocks, type EditorItem } from './ExplanationEditor'
 import { LinkVideoField, type VideoChange } from './LinkVideoField'
@@ -130,14 +133,43 @@ interface Target {
   savedJson: string
 }
 
+/**
+ * The teacher's video explanation: the video, with the whiteboard pages of its recording. It is separate from the
+ * written explanation (0066): added, saved and submitted on its own, whatever is or is not written.
+ */
+interface VideoTarget {
+  /** Null until a video is attached. */
+  solutionId: string | null
+  status: ModerationStatus | null
+  submittedAt: string | null
+  reviewNote: string | null
+  url: string | null
+  /** The whiteboard pages saved with the video. */
+  body: Block[]
+}
+
+const NO_VIDEO: VideoTarget = { solutionId: null, status: null, submittedAt: null, reviewNote: null, url: null, body: [] }
+
+const VIDEO_STATE_TONES: Record<ExplanationState, 'neutral' | 'accent' | 'correct' | 'incorrect'> = {
+  draft: 'neutral',
+  review: 'accent',
+  live: 'correct',
+  rejected: 'incorrect',
+}
+
 type Tab = 'write' | 'board'
 
 /** Renew the hold this often while the teacher is working. */
 const HEARTBEAT_MS = 15 * 60_000
 
-/** The viewer's own explanation in the group: for this question first, then any copy's. */
-function ownExplanation(explanations: GroupExplanation[], questionId: string): GroupExplanation | null {
-  const mine = explanations.filter((explanation) => explanation.isMine && explanation.kind === 'authored')
+/**
+ * The viewer's own explanation in the group, for this question first, then any copy's: the written one (no video) or
+ * the video one (a video, with the whiteboard pages of its recording).
+ */
+function ownExplanation(explanations: GroupExplanation[], questionId: string, video = false): GroupExplanation | null {
+  const mine = explanations.filter(
+    (explanation) => explanation.isMine && explanation.kind === 'authored' && (explanation.videoUrl !== null) === video,
+  )
   return (
     mine.find((explanation) => explanation.questionId === questionId) ??
     mine.find((explanation) => explanation.questionId !== null) ??
@@ -156,6 +188,18 @@ function targetOf(explanation: GroupExplanation | null, mine: boolean): Target {
     reviewNote: explanation?.reviewNote ?? null,
     videoUrl: explanation?.videoUrl ?? null,
     savedJson: JSON.stringify(explanation?.body ?? []),
+  }
+}
+
+function videoTargetOf(explanation: GroupExplanation | null): VideoTarget {
+  if (!explanation) return NO_VIDEO
+  return {
+    solutionId: explanation.id,
+    status: explanation.status,
+    submittedAt: explanation.submittedAt,
+    reviewNote: explanation.reviewNote,
+    url: explanation.videoUrl,
+    body: explanation.body,
   }
 }
 
@@ -284,6 +328,12 @@ export function Studio({
   const [saveError, setSaveError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
+  // The video explanation, beside the written one and separate from it.
+  const [video, setVideo] = useState<VideoTarget>(() => videoTargetOf(ownExplanation(explanations, question.id, true)))
+  const [videoSaving, setVideoSaving] = useState(false)
+  const [videoError, setVideoError] = useState<string | null>(null)
+  const [videoNotice, setVideoNotice] = useState<string | null>(null)
+
   // Recording.
   const [phase, setPhase] = useState<RecordPhase>('idle')
   const [take, setTake] = useState<Take | null>(null)
@@ -327,36 +377,37 @@ export function Studio({
   const backHref = place.subjectSlug ? ROUTES.teachSubject(place.subjectSlug) : ROUTES.teachHome
 
   const myId = target.mine ? target.solutionId : (stash?.target.solutionId ?? initialOwn?.id ?? null)
-  const others = group.filter((explanation) => !(explanation.isMine && explanation.id === myId))
+  const others = group.filter((explanation) => !(explanation.isMine && (explanation.id === myId || explanation.id === video.solutionId)))
+  // Someone else's published WRITTEN explanation: it stops a second written one, and nothing else.
   const liveOther = group.find(
-    (explanation) => !explanation.isMine && explanation.kind === 'authored' && explanation.status === 'approved',
+    (explanation) =>
+      !explanation.isMine &&
+      explanation.kind === 'authored' &&
+      explanation.status === 'approved' &&
+      explanation.videoUrl === null &&
+      explanation.body.length > 0,
   )
-  // Someone else's written explanation is live for the group: this teacher cannot write a second one, but can still
-  // add a video, as an explanation of their own that holds only the video (the server agrees: upsertExplanation).
+  // Someone else's written explanation is live for the group: a second written one cannot be added. The video is not
+  // touched by this: it has its own section and its own Submit (the server agrees: upsertExplanation).
   const locked =
     target.mine && liveOther && !viewer.isAdmin && target.status !== 'approved'
-      ? `${liveOther.authorName ? `${liveOther.authorName} has` : 'This question already has'} a published written explanation, shown on every copy, so a second one cannot be written. You can still add a video: record it on the Board & record tab or paste its link above, then submit it. Ask an admin if the written one needs changing.`
+      ? `${liveOther.authorName ? `${liveOther.authorName} has` : 'This question already has'} a published written explanation, shown on every copy, so a second written one cannot be added. Ask an admin if it needs changing. The video is separate: add and submit it in the Video section above.`
       : null
   const blocked = reports.length
     ? 'The answer key is reported as wrong. Save a draft for now; you can submit once an admin has resolved the report.'
     : null
+  // The video in the Video section: the teacher's own video explanation, or the one an admin is editing.
+  const shownVideoUrl = target.mine ? video.url : target.videoUrl
+  const videoState = target.mine ? (video.status ? explanationState(video.status, video.submittedAt) : null) : state
   // A new video on a live explanation goes out at once, so it waits too (attachVideoAction agrees).
   const videoHeld =
-    blocked && state === 'live'
+    blocked && videoState === 'live'
       ? 'The answer key is reported as wrong and this explanation is published, so a new video can be attached only once an admin has resolved the report. Download the take to keep it until then.'
       : null
 
   useEffect(() => {
     claimRef.current = claim
   }, [claim])
-
-  // A video has landed after a recording: save the whiteboard with it, once the screen holds the video's state.
-  useEffect(() => {
-    if (!boardWithVideo.current) return
-    boardWithVideo.current = false
-    window.setTimeout(() => void save('keep'), 0)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target.videoUrl])
 
   /**
    * Something real happened: note it for the heartbeat, and take the hold
@@ -426,51 +477,19 @@ export function Studio({
   // Saving
   // -------------------------------------------------------------------------
 
-  /**
-   * The whiteboard is part of what was recorded: its pages go with the explanation and its video, not left to a
-   * button the teacher has to remember. Pages already in the explanation, or put in and taken out again, are skipped.
-   */
-  function boardPagesToAdd(current: EditorItem[]): { blocks: SketchBlock[]; problem: string | null } {
-    const board = boardRef.current
-    if (!board) return { blocks: [], problem: null }
-    const have = new Set([
-      ...current.flatMap((item) => (item.block.type === 'sketch' ? [drawingKey(item.block)] : [])),
-      ...boardAdded.current,
-    ])
-    return boardSketchesToAdd(board, question.number, have)
-  }
-
-  async function save(intent: 'draft' | 'submit' | 'keep') {
-    // With another written explanation live, only the video is this teacher's to save: the board pages are not added
-    // to a written explanation (the recording is the explanation), and a save sends no written blocks.
-    if (locked && intent === 'keep') return
-    // After a recording the whiteboard goes with the explanation. 'keep' is the save that follows a video landing:
-    // it leaves the explanation in the state the video is in (draft, in review or live) and only adds the board.
-    let working = items
-    let boardPages = 0
-    if (target.mine && !locked && (intent === 'keep' || target.videoUrl || take || takeSaved)) {
-      const extra = boardPagesToAdd(items)
-      if (extra.problem) setBoardNotice({ tone: 'error', text: extra.problem })
-      if (extra.blocks.length > 0) {
-        for (const block of extra.blocks) boardAdded.current.add(drawingKey(block))
-        working = [...items, ...extra.blocks.map((block) => ({ key: newItemKey(), block }))]
-        boardPages = extra.blocks.length
-        setItems(working)
-      } else if (intent === 'keep') {
-        return
-      }
-    } else if (intent === 'keep') {
-      return
-    }
-    const prepared = prepareBlocks(working.map((item) => item.block))
+  async function save(intent: 'draft' | 'submit') {
+    // The written explanation only: the whiteboard of a recording goes with the video (saveBoardWithVideo), and with
+    // someone else's written explanation published there is nothing of this teacher's to write.
+    if (locked) return
+    const prepared = prepareBlocks(items.map((item) => item.block))
     if (!prepared.ok) {
       setSaveError(prepared.error)
       setNotice(null)
       return
     }
     touch()
-    const sent = working
-    setSaving(intent === 'keep' ? 'draft' : intent)
+    const sent = items
+    setSaving(intent)
     setSaveError(null)
     setNotice(null)
     let result: SaveExplanationResult
@@ -491,14 +510,7 @@ export function Studio({
     }
 
     const savedJson = JSON.stringify(prepared.blocks)
-    const submittedAt =
-      result.status !== 'pending'
-        ? target.submittedAt
-        : intent === 'submit'
-          ? new Date().toISOString()
-          : intent === 'keep' && target.status !== 'rejected'
-            ? target.submittedAt
-            : null
+    const submittedAt = result.status !== 'pending' ? target.submittedAt : intent === 'submit' ? new Date().toISOString() : null
     // The editor now holds what was saved, as the server read it (empty blocks
     // dropped, keys in the schema's order) — unless the teacher kept typing
     // while it saved, in which case their newer words stay, still unsaved.
@@ -520,23 +532,38 @@ export function Studio({
     }
 
     const copies = `${result.reach} ${result.reach === 1 ? 'copy' : 'copies'} of the question`
-    const withBoard = boardPages > 0 ? ` The whiteboard (${boardPages} ${boardPages === 1 ? 'page' : 'pages'}) went with it.` : ''
     setNotice(
-      (result.status === 'approved'
+      result.status === 'approved'
         ? `Published. It shows on ${copies}.`
         : intent === 'submit'
           ? `Sent for review. Once approved it shows on ${copies}.`
-          : intent === 'keep'
-            ? submittedAt
-              ? 'Saved with the video. It is in review.'
-              : 'Saved with the video. Submit it to publish.'
-            : 'Draft saved. Only you and the admins can see it.') + withBoard,
+          : 'Draft saved. Only you and the admins can see it.',
     )
   }
 
   function onVideo(change: VideoChange) {
-    // A video from a recording: the whiteboard that was recorded goes with it.
-    if (change.videoUrl && target.mine && (take || takeSaved)) boardWithVideo.current = true
+    if (change.removed) setGroup((all) => all.filter((explanation) => explanation.id !== change.solutionId))
+    // The teacher's own video explanation: separate from the written one, so only it changes.
+    if (target.mine) {
+      // A video from a recording: the whiteboard that was recorded goes with it.
+      if (change.videoUrl && (take || takeSaved)) boardWithVideo.current = true
+      setVideoError(null)
+      setVideoNotice(null)
+      setVideo((current) => {
+        // Taking the video off takes the video explanation away with it (upsertExplanation).
+        if (!change.videoUrl) return NO_VIDEO
+        let submittedAt = current.submittedAt
+        if (change.status === 'pending' && current.status === 'approved') submittedAt = new Date().toISOString()
+        else if (change.status === 'pending' && (current.status === null || current.status === 'rejected')) submittedAt = null
+        return { ...current, solutionId: change.solutionId, status: change.status, url: change.videoUrl, submittedAt }
+      })
+      return
+    }
+    // An admin took the video off someone's video explanation: it is gone, so back to their own.
+    if (change.removed) {
+      restoreMine()
+      return
+    }
     setTarget((current) => {
       // 'keep' leaves the state alone — except that a first save or a
       // rejected explanation becomes a draft, and an untrusted teacher's
@@ -546,13 +573,85 @@ export function Studio({
       else if (change.status === 'pending' && (current.status === null || current.status === 'rejected')) submittedAt = null
       return { ...current, solutionId: change.solutionId, status: change.status, videoUrl: change.videoUrl, submittedAt }
     })
-    if (!target.mine) {
-      setGroup((all) =>
-        all.map((explanation) =>
-          explanation.id === change.solutionId ? { ...explanation, videoUrl: change.videoUrl, status: change.status } : explanation,
-        ),
-      )
+    setGroup((all) =>
+      all.map((explanation) =>
+        explanation.id === change.solutionId ? { ...explanation, videoUrl: change.videoUrl, status: change.status } : explanation,
+      ),
+    )
+  }
+
+  /** The whiteboard of a recording, saved with the video it was recorded for: pages already there are skipped. */
+  async function saveBoardWithVideo() {
+    const board = boardRef.current
+    if (!target.mine || !board || !video.solutionId || !video.url) return
+    const have = new Set([
+      ...video.body.flatMap((block) => (block.type === 'sketch' ? [drawingKey(block)] : [])),
+      ...boardAdded.current,
+    ])
+    const extra = boardSketchesToAdd(board, question.number, have)
+    if (extra.problem) setBoardNotice({ tone: 'error', text: extra.problem })
+    if (extra.blocks.length === 0) return
+    for (const block of extra.blocks) boardAdded.current.add(drawingKey(block))
+    const prepared = prepareBlocks([...video.body, ...extra.blocks])
+    if (!prepared.ok) {
+      setBoardNotice({ tone: 'error', text: prepared.error })
+      return
     }
+    let result: SaveExplanationResult
+    try {
+      result = await saveExplanationAction({ questionId: question.id, body: prepared.blocks, intent: 'keep', part: 'video' })
+    } catch {
+      result = { ok: false, error: 'The whiteboard could not be saved with the video. Check the connection and try again.' }
+    }
+    if (!result.ok) {
+      setBoardNotice({ tone: 'error', text: result.error })
+      return
+    }
+    setVideo((current) => ({
+      ...current,
+      body: prepared.blocks,
+      status: result.status,
+      // An untrusted teacher's change to a live video goes back to review (solutions_review_guard).
+      submittedAt: result.status === 'pending' && current.status === 'approved' ? new Date().toISOString() : current.submittedAt,
+    }))
+    const pages = extra.blocks.length
+    setBoardNotice({ tone: 'ok', text: `The whiteboard (${pages} ${pages === 1 ? 'page' : 'pages'}) went with the video.` })
+  }
+
+  // A video has landed after a recording: save the whiteboard with it, once the screen holds the video's state.
+  useEffect(() => {
+    if (!boardWithVideo.current) return
+    boardWithVideo.current = false
+    window.setTimeout(() => void saveBoardWithVideo(), 0)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [video.url])
+
+  /** Submits the video explanation on its own: published at once for a trusted teacher, otherwise sent for review. */
+  async function submitVideo() {
+    if (!video.solutionId || videoSaving) return
+    touch()
+    setVideoSaving(true)
+    setVideoError(null)
+    setVideoNotice(null)
+    let result: SaveExplanationResult
+    try {
+      result = await submitVideoAction(question.id)
+    } catch {
+      result = { ok: false, error: 'The video could not be submitted. Check the connection and try again.' }
+    }
+    setVideoSaving(false)
+    if (!result.ok) {
+      setVideoError(result.error)
+      return
+    }
+    setVideo((current) => ({
+      ...current,
+      solutionId: result.solutionId,
+      status: result.status,
+      submittedAt: result.status === 'pending' ? new Date().toISOString() : current.submittedAt,
+    }))
+    const copies = `${result.reach} ${result.reach === 1 ? 'copy' : 'copies'} of the question`
+    setVideoNotice(result.status === 'approved' ? `Published. It shows on ${copies}.` : `Sent for review. Once approved it shows on ${copies}.`)
   }
 
   // -------------------------------------------------------------------------
@@ -571,6 +670,9 @@ export function Studio({
 
   function backToMine() {
     if (dirty && !window.confirm('Your changes to this explanation are not saved. Leave them?')) return
+    restoreMine()
+  }
+  function restoreMine() {
     if (stash) {
       setTarget(stash.target)
       setItems(stash.items)
@@ -652,7 +754,7 @@ export function Studio({
     number: place.number,
   }
   const editingOther = !target.mine
-  const videoEmbed = target.videoUrl ? parseYouTubeUrl(target.videoUrl) : null
+  const videoEmbed = shownVideoUrl ? parseYouTubeUrl(shownVideoUrl) : null
 
   return (
     <>
@@ -801,10 +903,58 @@ export function Studio({
                   <LinkVideoField
                     questionId={question.id}
                     solutionId={editingOther && target.solutionId ? target.solutionId : undefined}
-                    currentUrl={target.videoUrl}
+                    currentUrl={shownVideoUrl}
                     onChange={onVideo}
                     onActivity={touch}
                   />
+                  {/* The teacher's video explanation goes out on its own, whatever the written one is doing. */}
+                  {target.mine && video.solutionId && videoState ? (
+                    <div className="mt-4 flex flex-col gap-2 border-t border-rule pt-4">
+                      {videoState === 'rejected' && video.reviewNote ? (
+                        <p className="text-meta text-incorrect">Sent back: {video.reviewNote}</p>
+                      ) : null}
+                      {blocked && videoState !== 'live' ? (
+                        <p className="flex items-start gap-2 text-meta text-marked">
+                          <Warning size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+                          The answer key is reported as wrong. You can submit the video once an admin has resolved the report.
+                        </p>
+                      ) : null}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone={VIDEO_STATE_TONES[videoState]}>Video: {EXPLANATION_STATE_LABELS[videoState]}</Badge>
+                        {videoState === 'draft' || videoState === 'rejected' ? (
+                          <button
+                            type="button"
+                            onClick={() => void submitVideo()}
+                            disabled={videoSaving || blocked !== null}
+                            className={buttonClass('primary', 'md')}
+                          >
+                            <SealCheck size={16} aria-hidden="true" />
+                            {videoSaving ? 'Saving…' : viewer.trusted ? 'Publish video' : 'Submit video for review'}
+                          </button>
+                        ) : null}
+                        <span className="text-meta text-ink-faint">
+                          {videoState === 'live'
+                            ? 'Students see it on every copy of the question.'
+                            : videoState === 'review'
+                              ? 'A reviewer publishes it, or sends it back with a note.'
+                              : 'The video goes out on its own: the written explanation does not have to be ready.'}
+                        </span>
+                      </div>
+                      <div aria-live="polite">
+                        {videoError ? (
+                          <p className="flex items-start gap-2 text-meta text-incorrect">
+                            <Warning size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+                            {videoError}
+                          </p>
+                        ) : videoNotice ? (
+                          <p className="flex items-start gap-2 text-meta text-correct">
+                            <CheckCircle size={16} weight="fill" aria-hidden="true" className="mt-0.5 shrink-0" />
+                            {videoNotice}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : null}
                 </section>
 
                 <ExplanationEditor
@@ -820,7 +970,6 @@ export function Studio({
                   onSave={(intent) => void save(intent)}
                   trusted={viewer.trusted}
                   locked={locked}
-                  hasVideo={target.videoUrl !== null}
                   blocked={blocked}
                   orderVaries={orderVaries}
                   boardRef={boardRef}
@@ -933,7 +1082,7 @@ export function Studio({
                         })}
                         solutionId={editingOther && target.solutionId ? target.solutionId : undefined}
                         editingOther={editingOther}
-                        currentUrl={target.videoUrl}
+                        currentUrl={shownVideoUrl}
                         onVideo={onVideo}
                         onUploaded={() => {
                           setTakeSaved(true)
