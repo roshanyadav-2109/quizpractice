@@ -18,7 +18,9 @@ student → Cloudflare → Hostinger: Caddy ─┬─ Oracle copy 1 (10.66.0.2:3
 - **Oracle first.** Caddy takes the first copy in the list that is up and not full. A copy with 12 requests in hand is full; the next
   one takes the request. The copies on Hostinger take what Oracle cannot, which keeps Hostinger free for the other site and Jitsi.
 - **Out at once.** A copy that cannot be reached is skipped within 2 s and the request goes to the next copy (the visitor sees at most
-  a short wait, not an error). Caddy also asks every copy for `/robots.txt` every 3 s: two misses take it out, two answers bring it back.
+  a short wait, not an error). Caddy also asks every copy for `/robots.txt` every 2 s: two misses take it out, two answers bring it back.
+  If the Oracle machine falls silent, a watchdog on Hostinger cuts the connections still open to it after 3 missed pings
+  (deploy/vps/oracle/watch.sh), so requests already sent there are sent again to Hostinger.
 - **Never two releases.** A page from one build and a click answered by another do not fit together, so the release is built once (on
   Hostinger), copied to Oracle and switched over just before Hostinger (deploy/vps/deploy.sh). If anything fails on Oracle, its copies
   are stopped and Hostinger takes everyone.
@@ -26,6 +28,17 @@ student → Cloudflare → Hostinger: Caddy ─┬─ Oracle copy 1 (10.66.0.2:3
   tunnel for the other machine; a copy that does not answer is told again every 10 s until it does.
 - **Only on Hostinger**: the study-music search (its daily YouTube count is a file there) and the Java runner (the Oracle copies use it
   through the tunnel).
+
+## Tested on 2026-10-25 (01:36-01:42 IST, live, a request every quarter second through Cloudflare)
+
+| What was done to Oracle | Requests | Errors | Slowest |
+|---|---|---|---|
+| copy 1 stopped, then copy 2 too, then both started | 75 | 0 | 0.99 s |
+| the tunnel cut (the machine gone), then restored | 168 | 1 | 5.6 s |
+
+The one error is the request whose answer was crossing the tunnel at the instant it was cut (its headers had already gone out), which no
+balancer can send again. Pages from Oracle arrive 10-45 ms later than from Hostinger (the trip through the tunnel); the same 27 pages,
+compared on both machines, gave the same answers.
 
 ## Taking Oracle out (undo)
 
