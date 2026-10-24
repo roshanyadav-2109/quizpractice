@@ -12,6 +12,8 @@ export interface VideoChange {
   solutionId: string
   status: ModerationStatus
   reach: number
+  /** The explanation held only the video (and its whiteboard pages) and was taken away with it. */
+  removed?: boolean
 }
 
 /**
@@ -66,7 +68,7 @@ export function LinkVideoField({
   }
 
   function remove() {
-    if (!window.confirm('Take the video off this explanation? The video itself stays on YouTube.')) return
+    if (!window.confirm('Take the video off? Whiteboard pages saved with it go too. The video itself stays on YouTube.')) return
     onActivity?.()
     setError(null)
     setAttached(null)
@@ -77,7 +79,7 @@ export function LinkVideoField({
           setError(result.error)
           return
         }
-        onChange({ videoUrl: null, solutionId: result.solutionId, status: result.status, reach: result.reach })
+        onChange({ videoUrl: null, solutionId: result.solutionId, status: result.status, reach: result.reach, removed: result.removed })
       } catch {
         setError('The video could not be removed. Check the connection and try again.')
       }
