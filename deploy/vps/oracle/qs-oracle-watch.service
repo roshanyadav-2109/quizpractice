@@ -1,0 +1,19 @@
+[Unit]
+Description=Quiz Space: cut Caddy's connections to the Oracle machine as soon as it stops answering (deploy/vps/oracle/watch.sh)
+After=wg-quick@wg0.service
+BindsTo=wg-quick@wg0.service
+
+[Service]
+ExecStart=/usr/local/sbin/qs-oracle-watch
+Restart=always
+RestartSec=2
+# ss -K needs this; nothing else.
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=wg-quick@wg0.service
