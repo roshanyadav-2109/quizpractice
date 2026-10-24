@@ -90,7 +90,8 @@ export default async function TeachHelpPage() {
           </BigStep>
         </ol>
         <Note tone="tip" title="You can do steps 3 to 5 in any order">
-          A video alone, a written explanation alone, or both: any of them can be sent. Both together help students the most.
+          The video and the written explanation are separate: each is sent with its own button, in any order, and one never waits for the
+          other. Both together help students the most.
         </Note>
       </Chapter>
 
@@ -447,7 +448,8 @@ export default async function TeachHelpPage() {
             the tab, the studio offers the take back next time: <Label>Review it</Label>. A take is kept for 7 days from when you recorded it.
           </Note>
           <Note tone="careful" title="Uploading is not sending">
-            The video is now attached, but students see it only after you send the explanation (chapter 7).
+            The video is now saved, but students see it only after you send it: <Label>Submit video for review</Label> in the Video box on
+            the <Label>Write</Label> tab (chapter 7).
           </Note>
         </div>
 
@@ -542,8 +544,8 @@ export default async function TeachHelpPage() {
         </Figure>
         <div className="grid gap-4 lg:grid-cols-2">
           <Note tone="tip" title="Board pages come along with a video">
-            Once you have recorded or attached a video, saving adds your board pages to the written explanation by itself, so students get your
-            notes under the video.
+            When the video of a recording is attached, the board pages you recorded are saved with the video by themselves, so students get
+            your notes under it. They go into your written explanation only if you add them there.
           </Note>
           <Note tone="careful" title="Very full pages">
             One board page can be up to {SKETCH_KB} kB and 1,500 lines. A very full page is simplified slightly. If it is still too big, split
@@ -563,6 +565,10 @@ export default async function TeachHelpPage() {
             <Label>Submit for review</Label> sends it to a reviewer. The reviewer either publishes it or sends it back with a note. Some trusted
             teachers see <Label>Publish</Label> instead: it goes live straight away.
           </p>
+          <p>
+            The video is sent on its own, from the Video box: <Label>Submit video for review</Label> (or <Label>Publish video</Label>). The box
+            shows where the video stands. It does not matter whether a written explanation is there, or ready.
+          </p>
         </div>
         <Figure picture={<Shot name="sent-back" alt="A sent-back explanation: the Rejected label and the reviewer's note above the blocks." />}>
           <Note tone="careful" title="Sent back to you">
@@ -578,8 +584,8 @@ export default async function TeachHelpPage() {
           </Note>
         </Figure>
         <Note tone="careful" title="Changing a published explanation">
-          If you change a published explanation (its words, or its video), press <Label>Submit changes for review</Label>. Until a reviewer
-          approves the change, students do not see it.
+          If you change a published written explanation, press <Label>Submit changes for review</Label>. A new video in place of a published
+          one goes back to review by itself. Until a reviewer approves the change, students do not see it.
         </Note>
       </Chapter>
 
@@ -618,8 +624,8 @@ export default async function TeachHelpPage() {
           </Note>
           <Note title="Someone else&rsquo;s explanation is published">
             Only one written explanation can be live for a question. If one is already published, the studio tells you and you cannot write a
-            second one, but you can still add a video: record it on the board or paste its link, then submit it. Ask an admin if the written one
-            needs changing.
+            second one. The video is not affected: you can always record or attach one and submit it. Ask an admin if the written one needs
+            changing.
           </Note>
         </div>
       </Chapter>
@@ -680,8 +686,8 @@ export default async function TeachHelpPage() {
           <Trouble q="I closed the tab during a take">
             Open the question again. The studio says a take is kept in this browser: press <Label>Review it</Label>.
           </Trouble>
-          <Trouble q="It says “Write an explanation or add a video before submitting”">
-            Add at least one block, or attach a video, before you press Submit.
+          <Trouble q="It says “Write the explanation before submitting”">
+            Add at least one block before you press Submit. A video does not need one: it is sent from the Video box.
           </Trouble>
           <Trouble q="Submit is greyed out">
             Either nothing has changed since you last sent it, or the answer key is reported and waiting for an admin. Save draft still works.
