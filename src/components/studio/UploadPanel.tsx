@@ -239,8 +239,8 @@ function OneClickUpload({
         {attached && outcome.result.ok ? (
           <p className="text-meta text-ink-muted">
             {outcome.result.status === 'approved'
-              ? `It is attached to the explanation, which is live on ${outcome.result.reach} ${outcome.result.reach === 1 ? 'copy' : 'copies'} of the question.`
-              : 'It is attached to the explanation. Submit the explanation when it is ready.'}{' '}
+              ? `It is your video explanation, live on ${outcome.result.reach} ${outcome.result.reach === 1 ? 'copy' : 'copies'} of the question.`
+              : 'It is saved as your video explanation: the Video section on the Write tab shows where it stands, with its own Submit.'}{' '}
             The take has been cleared from this browser.
           </p>
         ) : (
