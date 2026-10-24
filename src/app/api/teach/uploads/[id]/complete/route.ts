@@ -128,6 +128,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       questionId: row.question_id,
       videoUrl: canonicalYouTubeUrl({ id: videoId, start: null }),
       intent: 'keep',
+      part: 'video',
     })
     if (video.status?.uploadStatus === 'uploaded') {
       warnings.push('YouTube is still processing the video. It may take a few minutes before it plays.')
