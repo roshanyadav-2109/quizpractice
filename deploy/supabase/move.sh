@@ -1,0 +1,217 @@
+#!/usr/bin/env bash
+# The move from the Supabase cloud project to our own Supabase on Oracle (docs/self-hosted-supabase.md), run from this laptop, in
+# the repository. Each step checks itself; the first failure stops everything.
+#
+#   deploy/supabase/move.sh check            what the move needs, checked one by one; changes nothing
+#   deploy/supabase/move.sh rehearse         today's data copied into our Supabase and checked, the cloud untouched, the site left
+#                                            on the cloud (what a release for our own Supabase is then built and tried on)
+#   deploy/supabase/move.sh go --yes         the move itself
+#   deploy/supabase/move.sh undo --yes       back to the cloud
+#
+# Needs MOVE_TEST_EMAIL (an account the tests sign in with: a magic link made and used at once, no email sent), the keys
+# ~/.ssh/quizspace_oracle and ~/.ssh/quizspace_vps, the cloud's keys in .env.local, and for go the release
+# for our own Supabase prepared on both machines: QS_ENV=.env.selfhosted deploy/vps/deploy.sh prepare.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+CMD="${1:-}"
+YES="${2:-}"
+STATE="$HOME/.quizspace-move"
+mkdir -p "$STATE" && chmod 700 "$STATE"
+NAME="${CMD}-$(date +%Y%m%d-%H%M%S)"
+exec > >(tee -a "$STATE/$NAME.log") 2>&1
+
+API=https://api.quizspacee.com
+SITE=https://quizspacee.com
+COPY=/srv/supabase/copy
+ORACLE_OPTS=(-i "$HOME/.ssh/quizspace_oracle" -o IdentitiesOnly=yes -o BatchMode=yes -o ServerAliveInterval=15)
+ORACLE_SSH=(ssh "${ORACLE_OPTS[@]}" ubuntu@130.210.45.46)
+HOST_SSH=(ssh -i "$HOME/.ssh/quizspace_vps" -o IdentitiesOnly=yes -o BatchMode=yes -o ServerAliveInterval=15 root@62.72.29.5)
+oracle() { "${ORACLE_SSH[@]}" sudo bash -c "$(printf '%q' "$1")" < /dev/null; }
+host() { "${HOST_SSH[@]}" bash -c "$(printf '%q' "$1")" < /dev/null; }
+envval() { grep -E "^$1=" "${2:-.env.local}" | head -1 | cut -d= -f2- | sed -E "s/^[\"']|[\"']$//g"; }
+step() { echo; echo "== $(date '+%H:%M:%S') $*"; }
+ours_sql() { oracle "docker exec supabase-db psql -U supabase_admin -d postgres -qAt -v ON_ERROR_STOP=1 -c $(printf '%q' "$1")"; }
+
+SHA=$(git rev-parse --short HEAD)
+REL="$SHA-selfhosted"
+CLOUD_REF=jvoktnrdhkpjfceohkfv
+session() {
+  CLOUD_URL="https://$CLOUD_REF.supabase.co" CLOUD_ANON_KEY="$(envval NEXT_PUBLIC_SUPABASE_ANON_KEY)" \
+    CLOUD_SERVICE_KEY="$(envval SUPABASE_SERVICE_ROLE_KEY)" API_URL="${API_URL:-$API}" ANON_KEY="$(our_anon)" \
+    node deploy/supabase/move-session.mjs "$@"
+}
+our_anon() { oracle "grep '^ANON_KEY=' /srv/supabase/.env | cut -d= -f2-"; }
+
+# Our anon and service keys, as Oracle's /srv/supabase/.env holds them, are the ones both machines' .env.selfhosted give the site.
+keys_match() {
+  local ours host_keys oracle_keys
+  ours=$(oracle "grep -E '^(ANON_KEY|SERVICE_ROLE_KEY)=' /srv/supabase/.env | sort | cut -d= -f2- | md5sum")
+  host_keys=$(host "grep -E '^(NEXT_PUBLIC_SUPABASE_ANON_KEY|SUPABASE_SERVICE_ROLE_KEY)=' /srv/quizspace/shared/.env.selfhosted | sort | cut -d= -f2- | md5sum")
+  oracle_keys=$(oracle "grep -E '^(NEXT_PUBLIC_SUPABASE_ANON_KEY|SUPABASE_SERVICE_ROLE_KEY)=' /srv/quizspace/shared/.env.selfhosted | sort | cut -d= -f2- | md5sum")
+  [ "$ours" = "$host_keys" ] && [ "$ours" = "$oracle_keys" ]
+}
+
+# --- check -------------------------------------------------------------------------------------------------------------------------
+FAILS=0
+need() {
+  if ( eval "$2" ) > /dev/null 2>&1; then echo "  ok    $1"; else echo "  FAIL  $1"; FAILS=$((FAILS + 1)); fi
+}
+check() {
+  local full="$1"
+  step "checks ($([ "$full" = 1 ] && echo 'for the move' || echo 'for a rehearsal'))"
+  need "MOVE_TEST_EMAIL is set" '[ -n "${MOVE_TEST_EMAIL:-}" ]'
+  need ".env.local here holds the cloud project's keys" '[ "$(envval NEXT_PUBLIC_SUPABASE_URL)" = "https://$CLOUD_REF.supabase.co" ] && [ -n "$(envval SUPABASE_SERVICE_ROLE_KEY)" ]'
+  need "our Supabase on Oracle: every service healthy" 'for c in supabase-db supabase-auth supabase-rest supabase-meta supabase-studio supabase-kong; do [ "$(oracle "docker inspect -f {{.State.Health.Status}} $c")" = healthy ] || exit 1; done'
+  need "Oracle: more than 5 GB free" '[ "$(oracle "df --output=avail -BG / | tail -1 | tr -dc 0-9")" -gt 5 ]'
+  need "Oracle: WAL is being sent to R2 (qs-wal-push)" '[ "$(oracle "systemctl is-active qs-wal-push")" = active ]'
+  need "the cloud answers (and is writable)" '[ "$(oracle "$COPY/cloud.sh state" | head -1)" = "read-only: off" ]'
+  if [ "$full" = 1 ]; then
+    need "this checkout is clean and pushed (the move deploys $SHA)" 'git diff --quiet HEAD -- && [ "$(git rev-parse HEAD)" = "$(git rev-parse @{u})" ]'
+    need "release $REL built on Hostinger" 'host "[ -f /srv/quizspace/releases/$REL/.built ]"'
+    need "release $REL installed on Oracle, the same build" 'b=$(host "cat /srv/quizspace/releases/$REL/.next/BUILD_ID") && [ -n "$b" ] && [ "$b" = "$(oracle "[ -f /srv/quizspace/releases/$REL/.built ] && cat /srv/quizspace/releases/$REL/.next/BUILD_ID")" ]'
+    local only='^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_ANON_KEY|SUPABASE_SERVICE_ROLE_KEY|SUPABASE_INTERNAL_URL)='
+    for m in host oracle; do
+      need "$m: .env.selfhosted differs from .env.local only in the four Supabase settings" "[ \"\$($m \"grep -vE '$only' /srv/quizspace/shared/.env.local | sort | md5sum\")\" = \"\$($m \"grep -vE '$only' /srv/quizspace/shared/.env.selfhosted | sort | md5sum\")\" ]"
+      need "$m: .env.selfhosted points the browser at $API" "$m \"grep -qx 'NEXT_PUBLIC_SUPABASE_URL=$API' /srv/quizspace/shared/.env.selfhosted\""
+    done
+    need "Hostinger reaches our Supabase through the tunnel (SUPABASE_INTERNAL_URL)" 'host "grep -qx SUPABASE_INTERNAL_URL=http://10.66.0.2:8000 /srv/quizspace/shared/.env.selfhosted" && [ "$(host "curl -s -o /dev/null -m 5 -w %{http_code} http://10.66.0.2:8000/auth/v1/health -H apikey:$(our_anon)")" = 200 ]'
+    need "Oracle reaches it on the machine itself" 'oracle "grep -qx SUPABASE_INTERNAL_URL=http://127.0.0.1:8000 /srv/quizspace/shared/.env.selfhosted"'
+    need "both machines hold our own keys (the anon and service keys of /srv/supabase/.env)" keys_match
+    need "Hostinger holds REVALIDATE_SECRET (to refresh every page after the switch)" 'host "grep -q ^REVALIDATE_SECRET=. /srv/quizspace/shared/.env.selfhosted"'
+    need "$API answers from the internet" '[ "$(curl -s -o /dev/null -m 10 -w %{http_code} "$API/auth/v1/health" -H "apikey: $(our_anon)")" = 200 ]'
+    need "outside class hours (15:30-23:00 IST)" 'm=$(TZ=Asia/Kolkata date +%H%M); [ "$m" -lt 1530 ] || [ "$m" -ge 2300 ]'
+  fi
+  echo "  --    the cloud now:"; oracle "$COPY/cloud.sh state" | sed 's/^/          /'
+  [ "$FAILS" = 0 ] || { echo; echo "$FAILS check(s) failed: nothing was done."; exit 1; }
+}
+
+# Every cached page and piece of content expired, on every copy of the site, and Cloudflare's copies cleared: asked of a copy on
+# Hostinger with the server's own secret (src/app/api/revalidate), which tells the other copies itself (APP_PEER_URLS).
+refresh_pages() {
+  host 'secret=$(grep "^REVALIDATE_SECRET=" /srv/quizspace/shared/.env.local | cut -d= -f2-)
+        curl -s -m 60 -X POST http://127.0.0.1:3100/api/revalidate -H "Host: quizspacee.com" -H "Authorization: Bearer $secret" \
+          -H "Content-Type: application/json" -d "{\"tags\":[\"taxonomy\",\"catalogue\",\"spotlight\",\"solutions\",\"search\",\"activity\"]}"; echo'
+}
+
+# --- the copy, shared by rehearse and go ------------------------------------------------------------------------------------------
+pause_backups() { oracle "systemctl stop qs-db-basebackup.timer qs-db-dump.timer"; echo "nightly backups paused"; }
+resume_backups() { oracle "systemctl start qs-db-basebackup.timer qs-db-dump.timer"; echo "nightly backups resumed"; }
+fresh_database() {
+  step "a fresh database on Oracle"
+  oracle "/srv/supabase/reset.sh --yes-wipe-the-database"
+}
+copy_and_load() {
+  local mode="$1"   # --rehearsal or empty
+  step "the copy, from one snapshot of the cloud"
+  oracle "set -a; . /srv/supabase/cloud.env; set +a; $COPY/dump.sh $COPY/$NAME"
+  step "loaded, in one transaction"
+  oracle "$COPY/load.sh $COPY/$NAME $mode"
+  step "compared with the cloud: every table's rows, every object"
+  oracle "$COPY/verify.sh $COPY/$NAME $mode"
+  oracle "docker exec -i supabase-db psql -U supabase_admin -d postgres -qAt -v ON_ERROR_STOP=1 < /srv/supabase/skeleton.sql > /tmp/qs-skeleton.txt
+          diff /srv/supabase/skeleton.cloud.txt /tmp/qs-skeleton.txt > /dev/null && rm /tmp/qs-skeleton.txt" \
+    && echo "the foundation: no difference from the cloud" || { echo "the foundation differs from the cloud (skeleton.sql)"; exit 1; }
+}
+
+case "$CMD" in
+  check)
+    check 1
+    ;;
+
+  rehearse)
+    check 0
+    step "a sign-in on the cloud, for the test after the copy"
+    session take "$STATE/session-$NAME.json"
+    pause_backups
+    trap 'resume_backups' EXIT
+    fresh_database
+    copy_and_load --rehearsal
+    step "the sign-in from the cloud, on ours"
+    if [ "$(curl -s -o /dev/null -m 10 -w %{http_code} "$API/auth/v1/health" -H "apikey: $(our_anon)")" = 200 ]; then
+      session check "$STATE/session-$NAME.json"
+    else
+      # $API is not set up yet: our gateway straight, through an SSH tunnel.
+      ssh "${ORACLE_OPTS[@]}" -f -N -o ExitOnForwardFailure=yes -L 18000:127.0.0.1:8000 ubuntu@130.210.45.46 && trap 'pkill -f "18000:127.0.0.1:8000" || true; resume_backups' EXIT
+      API_URL=http://127.0.0.1:18000 session check "$STATE/session-$NAME.json"
+    fi
+    session drop "$STATE/session-$NAME.json"
+    rm -f "$STATE/session-$NAME.json"
+    echo; echo "rehearsal $NAME: copied, loaded and identical; our Supabase now holds today's data (users-sheet hook off). Nothing switched."
+    ;;
+
+  go)
+    [ "$YES" = --yes ] || { echo "the move changes the live site: run it as  move.sh go --yes"; exit 1; }
+    check 1
+    step "a sign-in on the cloud, for the test after the switch"
+    session take "$STATE/session-$NAME.json"
+    pause_backups
+    FROZEN=0
+    SWITCHED=0
+    finish() {
+      if [ "$FROZEN" = 1 ] && [ "$SWITCHED" = 0 ]; then
+        echo; echo "!! the move stopped before the switch: the cloud is made writable again, the site never left it"
+        oracle "$COPY/cloud.sh thaw" || echo "!! COULD NOT make the cloud writable: run  ssh oracle sudo $COPY/cloud.sh thaw"
+      fi
+      resume_backups || true
+    }
+    trap finish EXIT
+    step "WAL-G's store in R2 emptied (rehearsal copies only: ours has held no live data yet)"
+    oracle "set -o pipefail; set -a; . /srv/supabase/backup.env; set +a; wal-g delete everything FORCE --confirm 2>&1 | tail -2"
+    fresh_database
+    step "the cloud made read-only"
+    FROZEN=1
+    oracle "$COPY/cloud.sh freeze"
+    copy_and_load ""
+    step "the cloud again: nothing changed there since the copy"
+    oracle "$COPY/cloud.sh fingerprint $COPY/$NAME/fingerprint.cloud-after.txt && cmp $COPY/$NAME/fingerprint.cloud.txt $COPY/$NAME/fingerprint.cloud-after.txt" \
+      && echo "the cloud is exactly as copied" || { echo "the cloud changed after the copy"; exit 1; }
+
+    step "the switch: release $REL, on Oracle then Hostinger"
+    QS_ENV=.env.selfhosted deploy/vps/deploy.sh || true
+    [ "$(host 'basename "$(readlink -f /srv/quizspace/current)"')" = "$REL" ] || { echo "Hostinger did not switch to $REL"; exit 1; }
+    SWITCHED=1
+    host "echo .env.selfhosted > /srv/quizspace/shared/env-default"
+    # A count of the changes in each table from here on, for an undo to say what ours took after the switch.
+    oracle "docker exec supabase-db psql -U supabase_admin -d postgres -qAt -c \"select relname, n_tup_ins + n_tup_upd + n_tup_del from pg_stat_user_tables where schemaname in ('public', 'auth') order by 1\" > $COPY/$NAME/changes-at-switch.txt"
+
+    step "every page refreshed (they were built on the rehearsal copy)"
+    refresh_pages
+
+    step "tests on the live site"
+    code=$(curl -s -o /dev/null -m 20 -w %{http_code} "$SITE/") && [ "$code" = 200 ] && echo "ok: the home page answers 200" || { echo "FAIL: the home page answers $code"; exit 1; }
+    code=$(curl -s -o /dev/null -m 20 -w %{http_code} "$API/rest/v1/subjects?select=id&limit=1" -H "apikey: $(our_anon)") && [ "$code" = 200 ] \
+      && echo "ok: the data API answers 200 at $API" || { echo "FAIL: the data API answers $code"; exit 1; }
+    SITE_URL="$SITE" session check "$STATE/session-$NAME.json"
+    rm -f "$STATE/session-$NAME.json"
+
+    step "backups of the database as it is now: a full one to R2 and a portable dump"
+    oracle "systemctl start qs-db-basebackup.service && systemctl start qs-db-dump.service" && echo "both done" \
+      || echo "!! a backup did not complete: see journalctl -u qs-db-basebackup -u qs-db-dump on Oracle (the site is unaffected)"
+    echo; echo "MOVED ($NAME): the site runs on our own Supabase. The cloud is read-only and untouched: the undo is  move.sh undo --yes"
+    ;;
+
+  undo)
+    [ "$YES" = --yes ] || { echo "the undo changes the live site: run it as  move.sh undo --yes"; exit 1; }
+    LAST=$(oracle "ls -1d $COPY/go-* 2>/dev/null | tail -1")
+    step "ours made read-only, so nothing more is written where the cloud would not have it"
+    ours_sql "alter database postgres set default_transaction_read_only = on"
+    ours_sql "select count(pg_terminate_backend(pid)) from pg_stat_activity where datname = 'postgres' and pid <> pg_backend_pid() and usename in ('authenticator', 'supabase_auth_admin', 'postgres')" > /dev/null
+    step "the site back on the cloud release"
+    deploy/vps/deploy.sh rollback --switch-backend
+    host "rm -f /srv/quizspace/shared/env-default"
+    step "the cloud writable again"
+    oracle "$COPY/cloud.sh thaw"
+    step "every page refreshed"
+    refresh_pages
+    if [ -n "$LAST" ]; then
+      step "what ours took after the switch (not on the cloud): changes per table"
+      oracle "docker exec supabase-db psql -U supabase_admin -d postgres -qAt -c \"select relname, n_tup_ins + n_tup_upd + n_tup_del from pg_stat_user_tables where schemaname in ('public', 'auth') order by 1\" > /tmp/qs-changes-now.txt
+              LC_ALL=C join -t '|' $LAST/changes-at-switch.txt /tmp/qs-changes-now.txt | awk -F'|' '\$3 != \$2 { print \"  \" \$1 \": \" \$3 - \$2 }'; rm -f /tmp/qs-changes-now.txt"
+    fi
+    echo; echo "UNDONE: the site runs on the cloud again. Our Supabase is read-only and keeps what it had."
+    ;;
+
+  *)
+    sed -n '2,14p' "$0"; exit 1
+    ;;
+esac
