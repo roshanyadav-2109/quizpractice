@@ -1,5 +1,5 @@
 import { createServerClient } from '@supabase/ssr'
-import { supabaseAnonKey, supabaseUrl } from '@/lib/env'
+import { SUPABASE_AUTH_COOKIE, supabaseAnonKey, supabaseServerUrl } from '@/lib/env'
 import { NEW_ORIGIN, OLD_ORIGIN, PRIVATE_PAGE_HEADERS, cookieLine, html, safePath, savedKeys, scriptJson } from '@/lib/domain-move'
 
 /**
@@ -28,7 +28,8 @@ export async function POST(request: Request) {
   const cookies: { name: string; value: string; options: Record<string, unknown> }[] = []
   if (/^[A-Za-z0-9_-]{20,200}$/.test(code)) {
     try {
-      const supabase = createServerClient(supabaseUrl(), supabaseAnonKey(), {
+      const supabase = createServerClient(supabaseServerUrl(), supabaseAnonKey(), {
+        cookieOptions: { name: SUPABASE_AUTH_COOKIE },
         cookies: {
           getAll: () => [],
           setAll: (list) => {
