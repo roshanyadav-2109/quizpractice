@@ -162,9 +162,10 @@ case "$CMD" in
       resume_backups || true
     }
     trap finish EXIT
+    fresh_database
+    # Only once the database before it is gone (reset.sh stops it and clears what it had not sent), so nothing of it comes after.
     step "WAL-G's store in R2 emptied (rehearsal copies only: ours has held no live data yet)"
     oracle "set -o pipefail; set -a; . /srv/supabase/backup.env; set +a; wal-g delete everything FORCE --confirm 2>&1 | tail -2"
-    fresh_database
     step "the cloud made read-only"
     FROZEN=1
     oracle "$COPY/cloud.sh freeze"
