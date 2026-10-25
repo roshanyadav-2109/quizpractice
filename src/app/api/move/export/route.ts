@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { type NextRequest } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { supabaseAnonKey, supabaseUrl } from '@/lib/env'
+import { SUPABASE_AUTH_COOKIE, supabaseAnonKey, supabaseServerUrl } from '@/lib/env'
 import { MOVED_COOKIE, NEW_ORIGIN, OLD_ORIGIN, PRIVATE_PAGE_HEADERS, SITE_KEY_TEST, cookieLine, html, safePath } from '@/lib/domain-move'
 
 /**
@@ -27,7 +27,8 @@ export async function GET(request: NextRequest) {
   const refreshed: { name: string; value: string; options: Record<string, unknown> }[] = []
   let signIn = ''
   try {
-    const supabase = createServerClient(supabaseUrl(), supabaseAnonKey(), {
+    const supabase = createServerClient(supabaseServerUrl(), supabaseAnonKey(), {
+      cookieOptions: { name: SUPABASE_AUTH_COOKIE },
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (cookies) => {
