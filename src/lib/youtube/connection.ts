@@ -453,16 +453,15 @@ export async function ownUpload(profile: CurrentProfile, uploadId: string): Prom
   return data
 }
 
-/** Upload sessions started in the last 24 hours: this teacher's, and the whole site's. */
-export async function recentUploadCounts(teacherId: string): Promise<{ mine: number; all: number }> {
-  const admin = createAdminClient()
+/** Upload sessions the whole site has started in the last 24 hours. */
+export async function recentUploadCount(): Promise<number> {
   const since = new Date(Date.now() - 24 * 60 * 60_000).toISOString()
-  const [mine, all] = await Promise.all([
-    admin.from('video_uploads').select('id', { count: 'exact', head: true }).eq('teacher_id', teacherId).gte('created_at', since),
-    admin.from('video_uploads').select('id', { count: 'exact', head: true }).gte('created_at', since),
-  ])
-  if (mine.error || all.error) throw new Error('Counting recent uploads failed.')
-  return { mine: mine.count ?? 0, all: all.count ?? 0 }
+  const { count, error } = await createAdminClient()
+    .from('video_uploads')
+    .select('id', { count: 'exact', head: true })
+    .gte('created_at', since)
+  if (error) throw new Error('Counting recent uploads failed.')
+  return count ?? 0
 }
 
 export async function createUpload(row: {
