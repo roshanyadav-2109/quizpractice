@@ -2,7 +2,9 @@
 # Deploys this repository's current commit (git HEAD, as pushed) to the VPS.
 #
 #   deploy/vps/deploy.sh            deploy HEAD
-#   deploy/vps/deploy.sh rollback   go back to the previous release
+#   deploy/vps/deploy.sh prepare    build HEAD and copy it to Oracle, without switching to it (before a move: the switch is then quick)
+#   deploy/vps/deploy.sh rollback   go back to the previous release on the same database
+#   deploy/vps/deploy.sh rollback --switch-backend   go back to the previous release on the other one (only to undo a database move)
 #
 # The new release is built beside the running one, in a cgroup capped at 1 CPU and 3 GB so the other site on
 # the server is never starved. The site keeps serving the old release until the build has succeeded, then it
@@ -19,12 +21,20 @@ KEY="${VPS_KEY:-$HOME/.ssh/quizspace_vps}"
 ssh_() { ssh -i "$KEY" -o IdentitiesOnly=yes -o BatchMode=yes "root@$HOST" "$@"; }
 
 if [ "${1:-}" = "rollback" ]; then
-  ssh_ 'set -e; cd /srv/quizspace/releases
+  # A release ending in -selfhosted runs on our own Supabase, any other on the cloud project (QS_ENV below). Going back from one to the
+  # other would point the site at a database that no longer takes changes, so it is only done when asked for, by the move's undo.
+  [ -z "${2:-}" ] || [ "${2:-}" = --switch-backend ] || { echo "usage: deploy.sh rollback [--switch-backend]"; exit 1; }
+  ssh_ "SWITCH=${2:-} bash -s" <<'ROLLBACK'
+        set -e; cd /srv/quizspace/releases
+        backend() { case "$1" in *-selfhosted) echo selfhosted ;; *) echo cloud ;; esac; }
         cur=$(basename "$(readlink -f /srv/quizspace/current)")
-        prev=$(ls -1t | grep -v "^$cur$" | head -1)
-        [ -n "$prev" ] || { echo "no earlier release to go back to"; exit 1; }
+        want=$(backend "$cur")
+        [ "$SWITCH" = --switch-backend ] && { [ "$want" = cloud ] && want=selfhosted || want=cloud; }
+        prev=$(ls -1t | grep -v "^$cur$" | while read -r r; do [ "$(backend "$r")" = "$want" ] && echo "$r"; done | head -1 || true)
+        [ -n "$prev" ] || { echo "no earlier release on the $want database to go back to"; exit 1; }
         ln -sfn "/srv/quizspace/releases/$prev" /srv/quizspace/current && chown -h quiz:quiz /srv/quizspace/current
-        systemctl restart quizspace && sleep 8 && systemctl restart quizspace-b && echo "rolled back from $cur to $prev"'
+        systemctl restart quizspace && sleep 8 && systemctl restart quizspace-b && echo "rolled back from $cur to $prev"
+ROLLBACK
   # Oracle follows onto the same release, or is stopped if it does not have it (then Hostinger takes everyone).
   now=$(ssh_ 'basename "$(readlink -f /srv/quizspace/current)"')
   ssh_ "bash -s -- $now" < "$(dirname "$0")/oracle/switch.sh" || [ $? = 3 ] || echo "warning: Oracle is out of rotation (see above)"
@@ -37,7 +47,10 @@ git diff --quiet HEAD -- || echo "warning: uncommitted changes are not part of t
 # QS_ENV names the settings file (in /srv/quizspace/shared on each machine) this release is built and run with: .env.local, or
 # .env.selfhosted for our own Supabase (docs/self-hosted-supabase.md). A release built with other settings is a release of its own,
 # so switching releases switches the settings with them, and a rollback brings both back together.
-ENV_FILE="${QS_ENV:-.env.local}"
+# Without QS_ENV, the file the server names in shared/env-default (written by the move, deploy/supabase/move.sh), else .env.local: so
+# after the move a plain deploy stays on our own Supabase.
+ENV_FILE="${QS_ENV:-$(ssh_ 'cat /srv/quizspace/shared/env-default 2>/dev/null' || true)}"
+ENV_FILE="${ENV_FILE:-.env.local}"
 case "$ENV_FILE" in
   .env.local) RELEASE="$SHA" ;;
   .env.selfhosted) RELEASE="$SHA-selfhosted" ;;
@@ -71,11 +84,17 @@ ORACLE=1
 ssh_ "bash -s -- $RELEASE" < "$(dirname "$0")/oracle/ship.sh" || {
   rc=$?
   ORACLE=0
-  if [ "$rc" != 3 ]; then
+  # Only when the site is about to switch: a release merely prepared changes nothing, and Oracle keeps serving the one it runs.
+  if [ "$rc" != 3 ] && [ "${1:-}" != prepare ]; then
     echo "warning: the release could not be copied to Oracle: taking Oracle out of rotation"
     ssh_ "bash -s -- --stop" < "$(dirname "$0")/oracle/switch.sh" || true
   fi
 }
+if [ "${1:-}" = prepare ]; then
+  [ "$ORACLE" = 1 ] && echo "prepared $RELEASE: built here and installed on Oracle; not switched (deploy again with the same QS_ENV to switch)" \
+    || echo "prepared $RELEASE here only: NOT on Oracle (see above); not switched"
+  exit 0
+fi
 HPREV=$(ssh_ 'basename "$(readlink -f /srv/quizspace/current)"')
 if [ "$ORACLE" = 1 ]; then
   ssh_ "bash -s -- $RELEASE" < "$(dirname "$0")/oracle/switch.sh" || { ORACLE=0; echo "warning: Oracle is out of rotation (see above); the deploy goes on for Hostinger"; }
