@@ -40,6 +40,21 @@ export function supabaseUrl(): string {
   )
 }
 
+/**
+ * Where the server reaches Supabase. With our own Supabase (docs/self-hosted-supabase.md) the servers use its private address,
+ * SUPABASE_INTERNAL_URL: the Oracle copies on their own machine, Hostinger's through the tunnel, never the internet. Unset, the
+ * public address, as always. Browsers use the public address in every case.
+ */
+export function supabaseServerUrl(): string {
+  return process.env.SUPABASE_INTERNAL_URL || supabaseUrl()
+}
+
+/**
+ * The sign-in cookie's name, fixed. Supabase names it after its address (sb-<first part of the host>-auth-token), so a new address
+ * would rename it and sign every student out. This is the name the site has always used (the cloud project's address).
+ */
+export const SUPABASE_AUTH_COOKIE = 'sb-jvoktnrdhkpjfceohkfv-auth-token'
+
 export function supabaseAnonKey(): string {
   return required(
     publicEnv.supabaseAnonKey,
