@@ -1,6 +1,6 @@
 import 'server-only'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { supabaseServiceRoleKey, supabaseUrl } from '@/lib/env'
+import { supabaseServiceRoleKey, supabaseServerUrl } from '@/lib/env'
 
 /**
  * The server's own reader for question content: questions, options and the
@@ -22,7 +22,7 @@ let client: SupabaseClient | null = null
 
 /** Made on first use, so a build or script without the key fails only where content is read. */
 export function contentClient(): SupabaseClient {
-  client ??= createClient(supabaseUrl(), supabaseServiceRoleKey(), {
+  client ??= createClient(supabaseServerUrl(), supabaseServiceRoleKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
   })
   return client
