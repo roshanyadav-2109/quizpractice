@@ -1,0 +1,11 @@
+# Fingerprint lines (fingerprint.sql) allowed to differ between the cloud and our copy, as diff prints them: "<" the cloud's line,
+# ">" ours. verify.sh matches them whole, so a change to one of these objects on the cloud still stops the move.
+#
+# Two checks the cloud stores with nested brackets, ((a AND b) AND c), from a BETWEEN in their migration. Recreated from any copy
+# PostgreSQL flattens them to (a AND b AND c): the same rule, written differently. Cloud, from the copy (public-schema.sql):
+#   share_events_path_check: (path IS NULL) OR (((char_length(path) >= 1) AND (char_length(path) <= 300)) AND (left(path, 1) = '/'))
+#   share_links_path_check:  ((char_length(path) >= 1) AND (char_length(path) <= 300)) AND (left(path, 1) = '/')
+< constraint share_events.share_events_path_check d4cb41060de0c75c23955669e36c3d50
+> constraint share_events.share_events_path_check 7992262fa721ab723d623700896bcdd7
+< constraint share_links.share_links_path_check af141e368a15fe91fb5cd41f5a9829eb
+> constraint share_links.share_links_path_check 5e58686fbe9f8d9616324c3c9c810c9c
