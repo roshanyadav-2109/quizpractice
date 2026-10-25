@@ -34,11 +34,21 @@ fi
 cd "$(git rev-parse --show-toplevel)"
 SHA=$(git rev-parse --short HEAD)
 git diff --quiet HEAD -- || echo "warning: uncommitted changes are not part of this deploy"
-echo "deploying $SHA: $(git log -1 --format=%s)"
+# QS_ENV names the settings file (in /srv/quizspace/shared on each machine) this release is built and run with: .env.local, or
+# .env.selfhosted for our own Supabase (docs/self-hosted-supabase.md). A release built with other settings is a release of its own,
+# so switching releases switches the settings with them, and a rollback brings both back together.
+ENV_FILE="${QS_ENV:-.env.local}"
+case "$ENV_FILE" in
+  .env.local) RELEASE="$SHA" ;;
+  .env.selfhosted) RELEASE="$SHA-selfhosted" ;;
+  *) echo "QS_ENV must be .env.local or .env.selfhosted"; exit 1 ;;
+esac
+ssh_ "[ -f /srv/quizspace/shared/$ENV_FILE ]" || { echo "/srv/quizspace/shared/$ENV_FILE does not exist on the server"; exit 1; }
+echo "deploying $RELEASE: $(git log -1 --format=%s)"
 
-ssh_ "[ -f /srv/quizspace/releases/$SHA/.built ]" 2>/dev/null && BUILT=1 || BUILT=0
+ssh_ "[ -f /srv/quizspace/releases/$RELEASE/.built ]" 2>/dev/null && BUILT=1 || BUILT=0
 if [ "$BUILT" = 0 ]; then
-  git archive --format=tar HEAD | ssh_ "set -e; REL=/srv/quizspace/releases/$SHA; rm -rf \$REL; mkdir -p \$REL; tar -x -C \$REL; ln -sf /srv/quizspace/shared/.env.local \$REL/.env.local; chown -R quiz:quiz \$REL"
+  git archive --format=tar HEAD | ssh_ "set -e; REL=/srv/quizspace/releases/$RELEASE; rm -rf \$REL; mkdir -p \$REL; tar -x -C \$REL; ln -sf /srv/quizspace/shared/$ENV_FILE \$REL/.env.local; chown -R quiz:quiz \$REL"
   # The song catalogue for the study-music search (src/lib/music/catalogue.json) is built by a script and kept out of git. A copy
   # on this machine is sent to the server (and kept in shared/ for deploys from other machines); a release without any copy gets an
   # empty one, so the build never fails for want of it and the search simply finds nothing until a catalogue is sent.
@@ -46,19 +56,19 @@ if [ "$BUILT" = 0 ]; then
   if [ -f "$CAT" ]; then
     ssh_ "cat > /srv/quizspace/shared/catalogue.json.new && mv /srv/quizspace/shared/catalogue.json.new /srv/quizspace/shared/catalogue.json && chown quiz:quiz /srv/quizspace/shared/catalogue.json" < "$CAT"
   fi
-  ssh_ "REL=/srv/quizspace/releases/$SHA; if [ -f /srv/quizspace/shared/catalogue.json ]; then cp /srv/quizspace/shared/catalogue.json \$REL/src/lib/music/catalogue.json; else echo '{\"builtAt\":\"\",\"count\":0,\"tags\":{},\"tracks\":[]}' > \$REL/src/lib/music/catalogue.json; fi; chown quiz:quiz \$REL/src/lib/music/catalogue.json"
-  ssh_ "systemd-run --wait --collect --pipe --unit=quizspace-build-$SHA -p User=quiz -p MemoryMax=3G -p CPUQuota=100% -p Nice=19 -p WorkingDirectory=/srv/quizspace/releases/$SHA -p Environment=HOME=/srv/quizspace -p Environment=NODE_OPTIONS=--max-old-space-size=2560 /bin/bash -c 'npm ci --no-audit --no-fund --loglevel=error && npm run build && touch .built'"
+  ssh_ "REL=/srv/quizspace/releases/$RELEASE; if [ -f /srv/quizspace/shared/catalogue.json ]; then cp /srv/quizspace/shared/catalogue.json \$REL/src/lib/music/catalogue.json; else echo '{\"builtAt\":\"\",\"count\":0,\"tags\":{},\"tracks\":[]}' > \$REL/src/lib/music/catalogue.json; fi; chown quiz:quiz \$REL/src/lib/music/catalogue.json"
+  ssh_ "systemd-run --wait --collect --pipe --unit=quizspace-build-$RELEASE -p User=quiz -p MemoryMax=3G -p CPUQuota=100% -p Nice=19 -p WorkingDirectory=/srv/quizspace/releases/$RELEASE -p Environment=HOME=/srv/quizspace -p Environment=NODE_OPTIONS=--max-old-space-size=2560 /bin/bash -c 'npm ci --no-audit --no-fund --loglevel=error && npm run build && touch .built'"
 fi
 
 # The hashed script and style files of this release join the pool Caddy serves them from, beside those of earlier releases (see
 # deploy/vps/static-pool.sh). Done before the switch, so the files exist from the first request. A failure here does not stop the
 # deploy: Caddy falls back to the app for any file the pool lacks.
-ssh_ "bash -s -- $SHA" < "$(dirname "$0")/static-pool.sh" || echo "warning: the static pool was not updated (the site is unaffected)"
+ssh_ "bash -s -- $RELEASE" < "$(dirname "$0")/static-pool.sh" || echo "warning: the static pool was not updated (the site is unaffected)"
 
 # The same release on the Oracle machine: copied and installed while both machines still serve the old one, then switched over just
 # before Hostinger. A failure takes Oracle out of rotation (Hostinger serves everyone) and the deploy goes on.
 ORACLE=1
-ssh_ "bash -s -- $SHA" < "$(dirname "$0")/oracle/ship.sh" || {
+ssh_ "bash -s -- $RELEASE" < "$(dirname "$0")/oracle/ship.sh" || {
   rc=$?
   ORACLE=0
   if [ "$rc" != 3 ]; then
@@ -68,12 +78,12 @@ ssh_ "bash -s -- $SHA" < "$(dirname "$0")/oracle/ship.sh" || {
 }
 HPREV=$(ssh_ 'basename "$(readlink -f /srv/quizspace/current)"')
 if [ "$ORACLE" = 1 ]; then
-  ssh_ "bash -s -- $SHA" < "$(dirname "$0")/oracle/switch.sh" || { ORACLE=0; echo "warning: Oracle is out of rotation (see above); the deploy goes on for Hostinger"; }
+  ssh_ "bash -s -- $RELEASE" < "$(dirname "$0")/oracle/switch.sh" || { ORACLE=0; echo "warning: Oracle is out of rotation (see above); the deploy goes on for Hostinger"; }
 fi
 
 if ! ssh_ "set -e
   PREV=\$(readlink -f /srv/quizspace/current || true)
-  ln -sfn /srv/quizspace/releases/$SHA /srv/quizspace/current && chown -h quiz:quiz /srv/quizspace/current
+  ln -sfn /srv/quizspace/releases/$RELEASE /srv/quizspace/current && chown -h quiz:quiz /srv/quizspace/current
   for unit_port in quizspace:3100 quizspace-b:3101; do
     unit=\${unit_port%%:*}; port=\${unit_port##*:}
     systemctl restart \$unit
@@ -109,7 +119,7 @@ if [ "$purged" = 0 ]; then
   echo "warning: Cloudflare was NOT purged (no token on the server or here, or it refused): its copies of pages expire by themselves, a day at the longest. Only matters once cache rules are on."
 fi
 if [ "$ORACLE" = 1 ]; then
-  echo "live: https://quizspacee.com (release $SHA, on Oracle and Hostinger)"
+  echo "live: https://quizspacee.com (release $RELEASE, on Oracle and Hostinger)"
 else
-  echo "live: https://quizspacee.com (release $SHA, on Hostinger only)"
+  echo "live: https://quizspacee.com (release $RELEASE, on Hostinger only)"
 fi
