@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto'
 import type { NextRequest } from 'next/server'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { cronSecret, supabaseServiceRoleKey, supabaseUrl } from '@/lib/env'
+import { cronSecret, supabaseServiceRoleKey, supabaseServerUrl } from '@/lib/env'
 
 /**
  * The daily pass over student-suggested answers (run by Vercel Cron,
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
     return Response.json({ error: 'Not allowed.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } })
   }
 
-  const db = createClient(supabaseUrl(), supabaseServiceRoleKey(), { auth: { persistSession: false } })
+  const db = createClient(supabaseServerUrl(), supabaseServiceRoleKey(), { auth: { persistSession: false } })
 
   const choiceResult = await resolveChoiceQuestions(db)
   const numericResult = await resolveNumericalQuestions(db)
