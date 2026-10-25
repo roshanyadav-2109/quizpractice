@@ -19,13 +19,21 @@ CLOUD="host=aws-0-ap-southeast-2.pooler.supabase.com port=5432 dbname=postgres u
 # q reads SQL from its input; one runs a single statement and reads nothing (so it never swallows the input of what runs it).
 q() { docker exec -i -e PGPASSWORD="$CLOUD_DB_PASSWORD" supabase-db psql "$CLOUD" -qAt -v ON_ERROR_STOP=1 "$@"; }
 one() { q -c "$1" < /dev/null; }
-SERVICES="usename in ('authenticator', 'supabase_auth_admin', 'supabase_storage_admin', 'postgres', 'pgbouncer')
+# Every connection of a role that is not a superuser (the site's services, the pooler, a developer's tools...), but not pg_net's and
+# pg_cron's own workers.
+SERVICES="usename is not null and not exists (select from pg_roles r where r.rolname = usename and r.rolsuper)
   and coalesce(application_name, '') not like 'pg\_net%' and coalesce(application_name, '') not like 'pg\_cron%'"
 close_connections() {
   one "select count(pg_terminate_backend(pid)) from pg_stat_activity where datname = 'postgres' and pid <> pg_backend_pid() and $SERVICES"
 }
-# What a fresh connection gets: on or off.
+# On or off, on the connection the pooler gives (for the state shown; see fresh below for a check after a change).
 mode() { one 'show default_transaction_read_only'; }
+# The pooler hands one server connection to each client in turn, so a check right after the setting changes could be answered by a
+# connection opened before the change (the move's first attempt, 2026-10-25, was stopped by exactly that). fresh ends the pooler's
+# connection of this script, so the next one is new; setting then says the value and where it comes from ("database" once the
+# database-wide setting is what that connection follows).
+fresh() { one 'select pg_terminate_backend(pg_backend_pid())' > /dev/null 2>&1 || true; }
+setting() { one "select setting || ' (' || source || ')' from pg_settings where name = 'default_transaction_read_only'"; }
 
 case "${1:-}" in
   state)
@@ -40,6 +48,7 @@ case "${1:-}" in
     [ "$(mode)" = off ] || { echo "the cloud is already read-only"; exit 1; }
     one 'alter database postgres set default_transaction_read_only = on'
     echo "connections closed: $(close_connections)"
+    fresh
     # A change already under way when its connection was closed is undone by PostgreSQL; wait until none is open.
     for i in $(seq 1 30); do
       open=$(one "select count(*) from pg_stat_activity where datname = 'postgres' and pid <> pg_backend_pid()
@@ -48,9 +57,10 @@ case "${1:-}" in
       [ "$i" = 30 ] && { echo "changes still open after 30 s: $open"; exit 1; }
       sleep 1
     done
-    [ "$(mode)" = on ] || { echo "the setting did not take"; exit 1; }
+    now=$(setting)
+    [ "$now" = "on (database)" ] || { echo "the setting did not take: a new connection has $now"; exit 1; }
     # The proof: a change from a new connection is refused.
-    if out=$(one 'update public.sheet_hook set id = id where false' 2>&1); then
+    if out=$(one 'create temporary table qs_freeze_test (x int)' 2>&1); then
       echo "a change was still accepted: NOT read-only"; exit 1
     fi
     case "$out" in *read-only*) ;; *) echo "unexpected answer to the test change: $out"; exit 1 ;; esac
@@ -60,7 +70,9 @@ case "${1:-}" in
     # This connection is read-only itself until told otherwise, and ALTER DATABASE is a change.
     printf '%s\n' 'set default_transaction_read_only = off;' 'alter database postgres reset default_transaction_read_only;' | q
     echo "connections closed: $(close_connections)"
-    [ "$(mode)" = off ] || { echo "the cloud is still read-only"; exit 1; }
+    fresh
+    now=$(setting)
+    [ "$now" = "off (default)" ] || { echo "the cloud is still read-only: a new connection has $now"; exit 1; }
     echo "the cloud is writable again"
     ;;
   fingerprint)
