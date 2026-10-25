@@ -32,7 +32,10 @@ ssh "${SSH_OPTS[@]}" "$ORACLE" "bash -s -- $SHA" <<'REMOTE'
 set -euo pipefail
 SHA="$1"
 REL="/srv/quizspace/releases/$SHA"
-ln -sfn /srv/quizspace/shared/.env.local "$REL/.env.local"
+# A release built for our own Supabase (deploy.sh, QS_ENV) runs with this machine's .env.selfhosted, any other with .env.local.
+case "$SHA" in *-selfhosted) ENV_FILE=.env.selfhosted ;; *) ENV_FILE=.env.local ;; esac
+[ -f "/srv/quizspace/shared/$ENV_FILE" ] || { echo "oracle: /srv/quizspace/shared/$ENV_FILE does not exist"; exit 1; }
+ln -sfn "/srv/quizspace/shared/$ENV_FILE" "$REL/.env.local"
 chown -R quiz:quiz "$REL"
 # At the lowest priority, so the copies serving visitors on this machine are not slowed.
 systemd-run --wait --collect --pipe --quiet --unit="quizspace-install-$SHA" -p User=quiz -p Nice=19 -p IOSchedulingClass=idle \
