@@ -3,7 +3,7 @@ import { cache } from 'react'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { supabaseAnonKey, supabaseUrl } from '@/lib/env'
+import { SUPABASE_AUTH_COOKIE, supabaseAnonKey, supabaseServerUrl } from '@/lib/env'
 import type { UserRole } from '@/types/db'
 
 /**
@@ -15,7 +15,8 @@ import type { UserRole } from '@/types/db'
 export async function createClient() {
   const cookieStore = await cookies()
 
-  return createServerClient(supabaseUrl(), supabaseAnonKey(), {
+  return createServerClient(supabaseServerUrl(), supabaseAnonKey(), {
+    cookieOptions: { name: SUPABASE_AUTH_COOKIE },
     cookies: {
       getAll() {
         return cookieStore.getAll()
