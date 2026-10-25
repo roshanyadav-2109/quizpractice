@@ -53,6 +53,59 @@ keys_match() {
   [ "$ours" = "$host_keys" ] && [ "$ours" = "$oracle_keys" ]
 }
 
+# --- the files this repository puts on the machines -------------------------------------------------------------------------------
+# rehearse installs them from this checkout; check (and so go) refuses when any installed copy differs, so the move runs exactly
+# what was rehearsed. Paths: in deploy/supabase, then on the machine.
+ORACLE_FILES=(
+  docker-compose.yml:/srv/supabase/docker-compose.yml parity.sql:/srv/supabase/parity.sql skeleton.sql:/srv/supabase/skeleton.sql
+  reset.sh:/srv/supabase/reset.sh keys.mjs:/srv/supabase/keys.mjs staging.sh:/srv/supabase/staging.sh
+  staging-test.mjs:/srv/supabase/staging-test.mjs supabase.slice:/etc/systemd/system/supabase.slice
+  kong.yml:/srv/supabase/volumes/api/kong.yml kong-entrypoint.sh:/srv/supabase/volumes/api/kong-entrypoint.sh
+  roles.sql:/srv/supabase/volumes/db/roles.sql jwt.sql:/srv/supabase/volumes/db/jwt.sql
+  functions-admin-role.sql:/srv/supabase/volumes/db/functions-admin-role.sql pg_hba.conf:/srv/supabase/volumes/db/pg_hba.conf
+  archive-wal.sh:/srv/supabase/volumes/db/archive-wal.sh
+  copy/dump.sh:/srv/supabase/copy/dump.sh copy/load.sh:/srv/supabase/copy/load.sh copy/verify.sh:/srv/supabase/copy/verify.sh
+  copy/cloud.sh:/srv/supabase/copy/cloud.sh copy/fingerprint.sql:/srv/supabase/copy/fingerprint.sql
+  copy/expected-differences.txt:/srv/supabase/copy/expected-differences.txt
+  backup/wal-push.sh:/usr/local/sbin/qs-wal-push backup/basebackup.sh:/usr/local/sbin/qs-db-basebackup backup/dump.sh:/usr/local/sbin/qs-db-dump
+  backup/qs-wal-push.service:/etc/systemd/system/qs-wal-push.service
+  backup/qs-db-basebackup.service:/etc/systemd/system/qs-db-basebackup.service backup/qs-db-basebackup.timer:/etc/systemd/system/qs-db-basebackup.timer
+  backup/qs-db-dump.service:/etc/systemd/system/qs-db-dump.service backup/qs-db-dump.timer:/etc/systemd/system/qs-db-dump.timer
+)
+HOST_FILES=(
+  standby/docker-compose.yml:/srv/supabase-standby/docker-compose.yml standby/seed.sh:/srv/supabase-standby/seed.sh
+  pg_hba.conf:/srv/supabase-standby/pg_hba.conf
+)
+# The pairs whose installed copy is not this checkout's.
+stale() {
+  local m="$1" p remote dst
+  shift
+  remote=$($m "md5sum $(for p in "$@"; do printf '%s ' "${p#*:}"; done) 2>/dev/null || true")
+  for p in "$@"; do
+    dst="${p#*:}"
+    grep -qx "$(md5 -q "deploy/supabase/${p%%:*}")  $dst" <<< "$remote" || echo "$p"
+  done
+}
+install_files() {
+  local m="$1" p src dst mode changed
+  shift
+  changed=$(stale "$m" "$@")
+  [ -n "$changed" ] || { echo "$m: every file already as in this checkout"; return 0; }
+  for p in $changed; do
+    src="deploy/supabase/${p%%:*}"; dst="${p#*:}"
+    case "$dst" in *.sh | *.mjs | /usr/local/sbin/*) mode=755 ;; *) mode=644 ;; esac
+    if [ "$m" = oracle ]; then
+      "${ORACLE_SSH[@]}" "sudo sh -c 'cat > /tmp/qs-install && install -m $mode -o root -g root /tmp/qs-install $dst && rm /tmp/qs-install'" < "$src"
+    else
+      "${HOST_SSH[@]}" "cat > /tmp/qs-install && install -m $mode /tmp/qs-install $dst && rm /tmp/qs-install" < "$src"
+    fi
+    echo "$m: installed $dst"
+  done
+  if grep -q /etc/systemd/system/ <<< "$changed"; then $m "systemctl daemon-reload"; fi
+  if grep -q /usr/local/sbin/qs-wal-push <<< "$changed"; then $m "systemctl restart qs-wal-push"; fi
+  [ -z "$(stale "$m" "$@")" ] || { echo "$m: files still differ after installing"; exit 1; }
+}
+
 # --- check -------------------------------------------------------------------------------------------------------------------------
 FAILS=0
 need() {
@@ -68,6 +121,8 @@ check() {
   need "Oracle: WAL is being sent to R2 (qs-wal-push)" '[ "$(oracle "systemctl is-active qs-wal-push")" = active ]'
   need "the cloud answers (and is writable)" '[ "$(oracle "$COPY/cloud.sh state" | head -1)" = "read-only: off" ]'
   if [ "$full" = 1 ]; then
+    need "Oracle runs this checkout's files (as rehearsed: rehearse installs them)" '[ -z "$(stale oracle "${ORACLE_FILES[@]}")" ]'
+    need "Hostinger runs this checkout's standby files" '[ -z "$(stale host "${HOST_FILES[@]}")" ]'
     need "this checkout is clean and pushed (the move deploys $SHA)" 'git diff --quiet HEAD -- && [ "$(git rev-parse HEAD)" = "$(git rev-parse @{u})" ]'
     need "release $REL built on Hostinger" 'host "[ -f /srv/quizspace/releases/$REL/.built ]"'
     need "release $REL installed on Oracle, the same build" 'b=$(host "cat /srv/quizspace/releases/$REL/.next/BUILD_ID") && [ -n "$b" ] && [ "$b" = "$(oracle "[ -f /srv/quizspace/releases/$REL/.built ] && cat /srv/quizspace/releases/$REL/.next/BUILD_ID")" ]'
@@ -127,6 +182,9 @@ case "$CMD" in
     ;;
 
   rehearse)
+    step "this checkout's files on both machines"
+    install_files oracle "${ORACLE_FILES[@]}"
+    install_files host "${HOST_FILES[@]}"
     check 0
     step "a sign-in on the cloud, for the test after the copy"
     session take "$STATE/session-$NAME.json"
