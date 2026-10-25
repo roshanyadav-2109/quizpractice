@@ -1,0 +1,51 @@
+# Hostinger: a standby copy of Quiz Space's own database (docs/self-hosted-supabase.md). It follows every change of the main one on
+# Oracle as it happens (streaming replication, through the tunnel), and takes none itself: it is read-only, and nothing uses it
+# unless Oracle is lost and it is promoted. Made (and made again) by seed.sh; lives in /srv/supabase-standby.
+#
+#   cd /srv/supabase-standby && docker compose up -d
+name: supabase-standby
+
+services:
+
+  db:
+    container_name: supabase-standby
+    # The very image of the main database (its amd64 build): same PostgreSQL, extensions and libraries.
+    image: supabase/postgres:17.6.1.166
+    restart: unless-stopped
+    mem_limit: 1200m
+    ports:
+      # This machine only.
+      - 127.0.0.1:5433:5432
+    volumes:
+      - ./data:/var/lib/postgresql/data:Z
+      # The main database's own settings files (copied from it by seed.sh), so a promoted standby runs as it did.
+      - db-config:/etc/postgresql-custom
+      - ./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    environment:
+      POSTGRES_HOST: /var/run/postgresql
+      PGPORT: 5432
+      POSTGRES_PORT: 5432
+      PGDATABASE: postgres
+      POSTGRES_DB: postgres
+    command:
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+      # Smaller than the main one (this machine runs the site's copies and the classes): enough to keep up with every change.
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - effective_cache_size=768MB
+      # A standby must allow at least as many connections as the main database.
+      - -c
+      - max_connections=150
+      - -c
+      - hot_standby=on
+
+volumes:
+  db-config:
