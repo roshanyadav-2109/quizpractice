@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
-import { publicEnv } from '@/lib/env'
+import { publicEnv, SUPABASE_AUTH_COOKIE, supabaseServerUrl } from '@/lib/env'
 
 /**
  * The two gated areas and who may enter each: /admin for staff (admins and
@@ -61,7 +61,8 @@ export async function proxy(request: NextRequest) {
     return response
   }
 
-  const supabase = createServerClient(publicEnv.supabaseUrl, publicEnv.supabaseAnonKey, {
+  const supabase = createServerClient(supabaseServerUrl(), publicEnv.supabaseAnonKey, {
+    cookieOptions: { name: SUPABASE_AUTH_COOKIE },
     cookies: {
       getAll() {
         return request.cookies.getAll()
