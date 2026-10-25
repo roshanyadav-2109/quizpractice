@@ -40,12 +40,14 @@ session() {
     CLOUD_SERVICE_KEY="$(envval SUPABASE_SERVICE_ROLE_KEY)" API_URL="${API_URL:-$API}" ANON_KEY="$(our_anon)" \
     node deploy/supabase/move-session.mjs "$@"
 }
-our_anon() { oracle "grep '^ANON_KEY=' /srv/supabase/.env | cut -d= -f2-"; }
+# /srv/supabase/.env holds each value in single quotes (keys.mjs), as Docker reads them; the quotes are not part of the key.
+ours_env() { oracle "grep '^$1=' /srv/supabase/.env | cut -d= -f2- | sed -E \"s/^'(.*)'\\\$/\\1/\""; }
+our_anon() { ours_env ANON_KEY; }
 
 # Our anon and service keys, as Oracle's /srv/supabase/.env holds them, are the ones both machines' .env.selfhosted give the site.
 keys_match() {
   local ours host_keys oracle_keys
-  ours=$(oracle "grep -E '^(ANON_KEY|SERVICE_ROLE_KEY)=' /srv/supabase/.env | sort | cut -d= -f2- | md5sum")
+  ours=$(printf '%s\n' "$(ours_env ANON_KEY)" "$(ours_env SERVICE_ROLE_KEY)" | md5sum)
   host_keys=$(host "grep -E '^(NEXT_PUBLIC_SUPABASE_ANON_KEY|SUPABASE_SERVICE_ROLE_KEY)=' /srv/quizspace/shared/.env.selfhosted | sort | cut -d= -f2- | md5sum")
   oracle_keys=$(oracle "grep -E '^(NEXT_PUBLIC_SUPABASE_ANON_KEY|SUPABASE_SERVICE_ROLE_KEY)=' /srv/quizspace/shared/.env.selfhosted | sort | cut -d= -f2- | md5sum")
   [ "$ours" = "$host_keys" ] && [ "$ours" = "$oracle_keys" ]
