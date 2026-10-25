@@ -12,7 +12,9 @@ Why and how it fits together: `docs/self-hosted-supabase.md`. On Oracle everythi
 | `parity.sql`, `skeleton.sql` | make a fresh database's foundation like the cloud's, and prove it (no difference) |
 | `keys.mjs` | makes every secret, on the server; writes `/srv/supabase/.env` |
 | `reset.sh` | a fresh database (keeps the keys): before a copy |
-| `copy/` | `dump.sh` (from the cloud, one snapshot), `load.sh` (one transaction), `fingerprint.sql` (the check) |
+| `copy/` | `dump.sh` (from the cloud, one snapshot), `load.sh` (one transaction), `fingerprint.sql` and `verify.sh` (the check: only the lines `expected-differences.txt` names may differ), `cloud.sh` (the cloud read-only and back) |
+| `move.sh`, `move-session.mjs` | the move, run from the laptop: `check`, `rehearse`, `go --yes`, `undo --yes`; a cloud sign-in proven on ours |
+| `standby/` | Hostinger, `/srv/supabase-standby`: the standby copy; `seed.sh` makes it from the main database (after every new one) |
 | `backup/` | WAL to R2 (`qs-wal-push`), nightly full backup and portable dump (timers), `backup.env.example` |
 | `supabase.slice` | the database comes first when the machine is busy; 5 GB for all of it |
 
