@@ -19,7 +19,9 @@ const LIVE = 'https://quizspacee.com'
 const API = 'http://127.0.0.1:8000'
 const email = process.argv[2]
 const env = Object.fromEntries(
-  fs.readFileSync('/srv/supabase/.env', 'utf8').split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]),
+  fs.readFileSync('/srv/supabase/.env', 'utf8').split('\n').filter((l) => l.includes('='))
+    // Each value is in single quotes there (keys.mjs), as Docker reads them.
+    .map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).replace(/^'(.*)'$/, '$1')]),
 )
 let failures = 0
 const ok = (m) => console.log(`ok    ${m}`)
