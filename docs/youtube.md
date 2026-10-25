@@ -177,7 +177,7 @@ has to be uploaded again. Google publishes no timeline; 2–4 weeks is typical.
 
 ## 6. Limits
 
-- **Quota.** 10,000 units a day for reads (a link check is 1 unit) and, since June 2026, a separate bucket of 100 uploads a day. The site stops at **90 uploads a day** and **20 per teacher per 24 hours**.
+- **Quota.** 10,000 units a day for reads (a link check is 1 unit) and, since June 2026, a separate bucket of 100 uploads a day. The site stops at **90 uploads in 24 hours**, for all teachers together; there is no limit per teacher (removed 2026-10-26 at the owner's request).
 - **Unpublished cap.** YouTube has been reported to answer 429 to uploads beyond an unpublished per-channel daily limit. The site shows teachers *"YouTube is not taking more uploads from the site today"* and tells them to try again later: the take stays in their browser for 7 days.
 - **Length.** Videos longer than 15 minutes need the channel to be phone-verified (YouTube Studio → Settings → Channel → Feature eligibility). The recorder stops at 20 minutes.
 - **Hosting transfer.** A recording normally goes from the browser straight to YouTube and costs the site nothing. If the browser cannot do that, it goes through the site in 4 MiB parts, which counts about twice the file size against Vercel's free transfer. The studio says which route it used.
