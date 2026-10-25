@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { supabaseServiceRoleKey, supabaseUrl } from '@/lib/env'
+import { supabaseServiceRoleKey, supabaseServerUrl } from '@/lib/env'
 
 /**
  * Service-role client. Bypasses RLS entirely.
@@ -16,7 +16,7 @@ export function createAdminClient() {
     throw new Error('createAdminClient() must never run in the browser.')
   }
 
-  return createClient(supabaseUrl(), supabaseServiceRoleKey(), {
+  return createClient(supabaseServerUrl(), supabaseServiceRoleKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
   })
 }
