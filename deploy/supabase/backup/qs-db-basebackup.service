@@ -1,0 +1,10 @@
+[Unit]
+Description=Quiz Space: nightly full backup of the database to R2 (deploy/supabase/backup/basebackup.sh)
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/srv/supabase/backup.env
+ExecStart=/usr/local/sbin/qs-db-basebackup
+Nice=10
+IOSchedulingClass=idle
