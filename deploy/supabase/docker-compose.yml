@@ -133,7 +133,8 @@ services:
 
   rest:
     container_name: supabase-rest
-    image: postgrest/postgrest:v14.18
+    # The version the cloud ran (its connections are named "PostgREST 14.5"), so the data API answers exactly as before.
+    image: postgrest/postgrest:v14.5
     restart: unless-stopped
     cgroup_parent: supabase.slice
     mem_limit: 512m
