@@ -54,8 +54,7 @@ export const RECORDING_MAX_MS = 20 * 60_000
 /** How long a claim holds a group for its teacher. */
 export const CLAIM_HOURS = 48
 
-/** Upload sessions a teacher may start in 24 hours, and the site in a day (YouTube allows 100). */
-export const UPLOADS_PER_TEACHER_PER_DAY = 20
+/** Upload sessions the whole site may start in 24 hours (YouTube allows 100). No limit per teacher (owner, 2026-10-26). */
 export const UPLOADS_PER_DAY = 90
 
 // ---------------------------------------------------------------------------
