@@ -2,4 +2,5 @@
 Description=Quiz Space on the Oracle machine: both copies of the app share these limits (docs/oracle-expansion.md)
 
 [Slice]
-MemoryMax=10G
+# Both copies together, as on Hostinger; the database has its own 5 GB (deploy/supabase/supabase.slice).
+MemoryMax=6656M
