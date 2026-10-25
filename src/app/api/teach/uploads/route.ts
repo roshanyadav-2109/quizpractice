@@ -6,14 +6,13 @@ import {
   DIRECT_CHUNK_BYTES,
   PROXY_CHUNK_BYTES,
   UPLOADS_PER_DAY,
-  UPLOADS_PER_TEACHER_PER_DAY,
 } from '@/lib/teach/contracts'
 import {
   RETRY_LATER,
   YouTubeNotConnected,
   createUpload,
   getAccessToken,
-  recentUploadCounts,
+  recentUploadCount,
   updateUpload,
   uploadError,
   uploader,
@@ -28,9 +27,9 @@ import type { VideoMime } from '@/types/db'
  * good for this one file: the browser then sends the bytes straight to
  * YouTube, or through /api/teach/uploads/[id] when it cannot.
  *
- * Refused when the teacher is not assigned the question's subject, has
- * started 20 uploads in a day, or the site has started 90 (YouTube allows
- * 100). Every refusal that is about limits tells the teacher to try again
+ * Refused when the teacher is not assigned the question's subject, or the
+ * site has started 90 uploads in 24 hours (YouTube allows 100); there is no
+ * limit per teacher. A refusal about the limit tells the teacher to try again
  * later: the take stays in their browser for 7 days.
  */
 
@@ -95,20 +94,13 @@ export async function POST(request: NextRequest) {
   if (allowedError) return uploadError(502, 'youtube-error', 'Your access to this question could not be checked. Try again.')
   if (!allowed) return uploadError(403, 'not-assigned', 'You are not assigned to this question’s subject.')
 
-  let counts
+  let started
   try {
-    counts = await recentUploadCounts(profile.id)
+    started = await recentUploadCount()
   } catch {
     return uploadError(502, 'youtube-error', 'The upload could not be started. Try again in a moment.')
   }
-  if (counts.mine >= UPLOADS_PER_TEACHER_PER_DAY) {
-    return uploadError(
-      429,
-      'rate-limited',
-      `You have started ${UPLOADS_PER_TEACHER_PER_DAY} uploads in the last 24 hours, the most allowed. ${RETRY_LATER}`,
-    )
-  }
-  if (counts.all >= UPLOADS_PER_DAY) {
+  if (started >= UPLOADS_PER_DAY) {
     return uploadError(429, 'rate-limited', `The site has used today’s YouTube uploads. ${RETRY_LATER}`)
   }
 
