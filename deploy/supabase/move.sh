@@ -97,8 +97,14 @@ refresh_pages() {
 pause_backups() { oracle "systemctl stop qs-db-basebackup.timer qs-db-dump.timer"; echo "nightly backups paused"; }
 resume_backups() { oracle "systemctl start qs-db-basebackup.timer qs-db-dump.timer"; echo "nightly backups resumed"; }
 fresh_database() {
+  # The standby on Hostinger follows the database about to be replaced: stopped first, made again from the new one (seed).
+  host "if [ -f /srv/supabase-standby/docker-compose.yml ]; then cd /srv/supabase-standby && docker compose down 2>&1 | tail -1; fi"
   step "a fresh database on Oracle"
   oracle "/srv/supabase/reset.sh --yes-wipe-the-database"
+}
+standby() {
+  step "the standby on Hostinger, made again from the new database"
+  host "/srv/supabase-standby/seed.sh" || echo "!! the standby could not be made (see above): the site is unaffected; run /srv/supabase-standby/seed.sh on Hostinger"
 }
 copy_and_load() {
   local mode="$1"   # --rehearsal or empty
@@ -136,6 +142,7 @@ case "$CMD" in
     fi
     session drop "$STATE/session-$NAME.json"
     rm -f "$STATE/session-$NAME.json"
+    standby
     echo; echo "rehearsal $NAME: copied, loaded and identical; our Supabase now holds today's data (users-sheet hook off). Nothing switched."
     ;;
 
@@ -187,6 +194,7 @@ case "$CMD" in
     step "backups of the database as it is now: a full one to R2 and a portable dump"
     oracle "systemctl start qs-db-basebackup.service && systemctl start qs-db-dump.service" && echo "both done" \
       || echo "!! a backup did not complete: see journalctl -u qs-db-basebackup -u qs-db-dump on Oracle (the site is unaffected)"
+    standby
     echo; echo "MOVED ($NAME): the site runs on our own Supabase. The cloud is read-only and untouched: the undo is  move.sh undo --yes"
     ;;
 
