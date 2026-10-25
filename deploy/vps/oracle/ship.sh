@@ -20,6 +20,13 @@ SSH_OPTS=(-i "$KEY" -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=
 # -n: this script is itself read from standard input (deploy.sh runs it with bash -s), which an ssh left to read it would swallow.
 ssh -n "${SSH_OPTS[@]}" "$ORACLE" true || { echo "oracle: the machine does not answer through the tunnel" >&2; exit 1; }
 
+# Already copied and installed (deploy.sh prepare, then the deploy that switches): the very same build, nothing to do.
+BUILD_ID=$(cat "$REL/.next/BUILD_ID")
+if ssh -n "${SSH_OPTS[@]}" "$ORACLE" "[ -f $REL/.built ] && [ \"\$(cat $REL/.next/BUILD_ID 2>/dev/null)\" = $BUILD_ID ]"; then
+  echo "oracle: $SHA already copied and installed (build $BUILD_ID)"
+  exit 0
+fi
+
 # Files that did not change are hard links to the release Oracle runs now, so a deploy sends only what is new.
 PREV=$(ssh -n "${SSH_OPTS[@]}" "$ORACLE" 'basename "$(readlink -f /srv/quizspace/current 2>/dev/null)" 2>/dev/null || true')
 LINK=()
