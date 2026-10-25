@@ -36,11 +36,17 @@ docker volume create supabase-standby_db-config > /dev/null
   | docker run --rm -i --user root --entrypoint tar -v supabase-standby_db-config:/c "$IMAGE" -x -C /c
 
 # The full copy, by the image's own pg_basebackup, as the image's postgres user (whose files they must be). -R makes it a standby
-# of the main database; -C -S gives it its slot, so Oracle keeps every change until the standby has it.
+# of the main database; -C -S gives it its slot, so Oracle keeps every change until the standby has it. Docker here maps container
+# users onto a range of host users (userns-remap, /etc/docker/daemon.json): the folder belongs to postgres as mapped. The container's
+# own network reaches Oracle through the tunnel (the host network is refused under that mapping).
 uid=$(docker run --rm --entrypoint id "$IMAGE" -u postgres)
 gid=$(docker run --rm --entrypoint id "$IMAGE" -g postgres)
+if docker info --format '{{.SecurityOptions}}' | grep -q 'name=userns'; then
+  uid=$(( $(awk -F: '$1 == "dockremap" { print $2 }' /etc/subuid) + uid ))
+  gid=$(( $(awk -F: '$1 == "dockremap" { print $2 }' /etc/subgid) + gid ))
+fi
 rm -rf "$S/data" && mkdir -p "$S/data" && chown "$uid:$gid" "$S/data" && chmod 700 "$S/data"
-docker run --rm --network host --user postgres -v "$S/data":/data -e PGPASSWORD="$REPLICATOR_PASSWORD" --entrypoint pg_basebackup "$IMAGE" \
+docker run --rm --user postgres -v "$S/data":/data -e PGPASSWORD="$REPLICATOR_PASSWORD" --entrypoint pg_basebackup "$IMAGE" \
   -h 10.66.0.2 -p 5432 -U qs_replicator -D /data -X stream -R -C -S "$SLOT" --checkpoint=fast
 [ -f "$S/data/standby.signal" ] || { echo "the copy is not set up as a standby"; exit 1; }
 
