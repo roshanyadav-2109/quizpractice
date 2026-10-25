@@ -3,7 +3,7 @@ import { cache } from 'react'
 import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
-import { supabaseAnonKey, supabaseUrl } from '@/lib/env'
+import { supabaseAnonKey, supabaseServerUrl } from '@/lib/env'
 import { bumpContentVersion } from '@/lib/content-version'
 import { purgeEdgeForTags } from '@/lib/edge/purge'
 import { notifyPeers } from '@/lib/edge/peers'
@@ -80,7 +80,7 @@ const currentStudent = cache(async (): Promise<{ id: string; token: string } | n
 
 /** A client that reads as the student, from their token alone — no cookies, so it works inside a cache. */
 function asStudent(token: string): Db {
-  return createSupabaseClient(supabaseUrl(), supabaseAnonKey(), {
+  return createSupabaseClient(supabaseServerUrl(), supabaseAnonKey(), {
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   }) as unknown as Db
