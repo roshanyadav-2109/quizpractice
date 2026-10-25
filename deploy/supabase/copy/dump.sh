@@ -30,10 +30,13 @@ read -r SNAP <&"${HOLD[0]}"
 [ -n "$SNAP" ] || { echo "no snapshot"; exit 1; }
 echo "snapshot $SNAP"
 
-run pg_dump "$CLOUD" --snapshot="$SNAP" --schema-only --schema=public --no-publications --no-subscriptions > "$OUT/public-schema.sql"
-run pg_dump "$CLOUD" --snapshot="$SNAP" --data-only --schema=public --schema=auth --exclude-table=auth.schema_migrations > "$OUT/data.sql"
+# < /dev/null: pg_dump reads nothing, and must not swallow the input of whatever runs this script.
+run pg_dump "$CLOUD" --snapshot="$SNAP" --schema-only --schema=public --no-publications --no-subscriptions > "$OUT/public-schema.sql" < /dev/null
+run pg_dump "$CLOUD" --snapshot="$SNAP" --data-only --schema=public --schema=auth --exclude-table=auth.schema_migrations > "$OUT/data.sql" < /dev/null
 cat >&"${HOLD[1]}" <<SQL
 \o /tmp/qs-cloud-meta.txt
+-- An empty search path makes every name in the definitions schema-qualified (public.handle_new_user()), as the load needs.
+set search_path = '';
 select pg_get_triggerdef(t.oid) || ';'
 from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'auth' and not t.tgisinternal order by t.tgname;
@@ -47,12 +50,16 @@ $(cat "$HERE/fingerprint.sql")
 commit;
 select 'qs-done';
 SQL
-while read -r line <&"${HOLD[0]}"; do [ "$line" = qs-done ] && break; done
+done=0
+while read -r line <&"${HOLD[0]}"; do [ "$line" = qs-done ] && { done=1; break; }; done
+[ "$done" = 1 ] || { echo "the snapshot session stopped before the end: nothing usable was copied"; exit 1; }
 echo '\q' >&"${HOLD[1]}"
 wait "$HOLD_PID" 2>/dev/null || true
 docker exec supabase-db cat /tmp/qs-cloud-meta.txt > "$OUT/auth-triggers.sql"
 docker exec supabase-db cat /tmp/qs-cloud-cron.txt > "$OUT/cron.sql"
 docker exec supabase-db cat /tmp/qs-cloud-fingerprint.txt > "$OUT/fingerprint.cloud.txt"
 docker exec supabase-db rm -f /tmp/qs-cloud-meta.txt /tmp/qs-cloud-cron.txt /tmp/qs-cloud-fingerprint.txt
+grep -q '^rows public\.' "$OUT/fingerprint.cloud.txt" || { echo "the cloud's fingerprint is empty"; exit 1; }
+tail -c 200 "$OUT/data.sql" | grep -q 'PostgreSQL database dump complete' || { echo "the data copy is incomplete"; exit 1; }
 echo "copied: public schema $(wc -c < "$OUT/public-schema.sql") bytes, $(grep -c 'CREATE TRIGGER' "$OUT/auth-triggers.sql") auth triggers," \
   "data $(wc -c < "$OUT/data.sql") bytes, $(grep -c 'cron.schedule' "$OUT/cron.sql") scheduled jobs, fingerprint $(wc -l < "$OUT/fingerprint.cloud.txt") lines"
