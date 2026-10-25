@@ -48,4 +48,7 @@ services:
       - hot_standby=on
 
 volumes:
+  # Made by seed.sh (with the main database's settings files in it), so Compose uses it and never makes its own.
   db-config:
+    name: supabase-standby_db-config
+    external: true
