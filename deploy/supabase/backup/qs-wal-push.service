@@ -1,0 +1,13 @@
+[Unit]
+Description=Quiz Space: send the database's WAL files to R2, encrypted (deploy/supabase/backup/wal-push.sh)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/srv/supabase/backup.env
+ExecStart=/usr/local/sbin/qs-wal-push
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
