@@ -94,6 +94,8 @@ theirs lost. At 02:30 IST that is about one person.
   sign-ups. (Cloudflare's bot filter is on for the zone; in tests it did not stop calls from servers.)
 - **Secrets:** reset the cloud database password (it was pasted into a chat) and rotate the users-sheet webhook secret (`sheet_hook`
   in all four databases and the `SECRET` property).
+- **Email sign-in off** (`GOTRUE_EXTERNAL_EMAIL_ENABLED=false` in `docker-compose.yml`, then `docker compose up -d auth`): Google only.
+  The two accounts made with an email address (not Google) can then sign in only with Google, on the same address.
 - **Settings elsewhere:** the laptop's `.env.local` and the other developer's: our address and keys.
 - **Hostinger KVM 2 expires on 2026-11-02:** the standby and half the site's copies are there.
 
@@ -101,5 +103,5 @@ theirs lost. At 02:30 IST that is about one person.
 
 - Studio (the dashboard) is the self-hosted one: tables, SQL, users, policies; no usage graphs or advisors.
 - The other developer's database changes go to our database now (through the tunnel), not the cloud project.
-- Sign-in emails: the cloud sent them for us; here none are configured (648 of 649 accounts use Google; only the 2 email
-  accounts would need password-reset mail).
+- Sign-in is Google only (owner, 2026-10-25): no email is ever sent and none is configured. Email sign-in stays on for the move
+  itself (as on the cloud; the move's tests sign in with a magic link made and used at once) and is switched off after it.
