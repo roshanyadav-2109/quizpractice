@@ -26,7 +26,8 @@ site copies on Hostinger ──tunnel─ 10.66.0.2:8000 ──►      └─►
   `api.quizspacee.com/auth/v1/*` and `/rest/v1/*` exist, through Cloudflare (Caddy's origin lock); the dashboard is reached with
   `ssh -L 3010:127.0.0.1:3010 ubuntu@130.210.45.46`.
 - **New keys.** Our backend has its own keys (made on Oracle, never on a laptop). The cloud project's public key is kept for
-  checking only, so every session issued before the move stays valid until it renews (an hour at most) and nobody is signed out.
+  checking only, so every session issued before the move stays valid until it renews (an hour at most), and renews on ours
+  (see "Signed-in visitors" for the one exception).
   The sign-in cookie keeps its old name (`SUPABASE_AUTH_COOKIE` in `src/lib/env.ts`): a new address would otherwise rename it.
 - **Google sign-in** uses Google's own button (`signInWithIdToken`): only the client ID is needed, no secret, no redirect address,
   so nothing changes in Google Cloud.
@@ -44,21 +45,57 @@ the laptop's `.env.local`: **without them no backup can be read.**
 
 ## The move (cutover), step by step
 
-Everything below is scripted and rehearsed on a full copy first. Night, outside exam days and class hours.
+All of it is `deploy/supabase/move.sh`, run from the laptop: every step checks itself and the first failure stops it. At night,
+outside class hours (the script refuses 15:30-23:00 IST), best around 02:30 IST: the quietest hour (about one signed-in visitor an
+hour then, against 5-7 by day).
 
-1. **Before the window:** `reset.sh` (a fresh database: foundation, parity, the sign-in schema); the release built for our own
-   Supabase (`QS_ENV=.env.selfhosted deploy/vps/deploy.sh` builds and ships it; **it is not switched yet**).
-2. **Window starts:** the cloud database is made read-only, so nothing can be written there and lost.
-3. `copy/dump.sh`: the copy and the cloud's fingerprint from one snapshot. `copy/load.sh`: loaded in one transaction.
-4. **Check:** `copy/fingerprint.sql` on ours must equal the cloud's, line for line: every table's rows, every function, policy,
-   trigger, index, constraint, view and permission. Any difference: stop, the cloud goes back to writable, nothing has changed.
-5. **Switch:** the prepared release is switched in (Oracle first, then Hostinger); Cloudflare is cleared and every cache refreshed.
-6. **Tests** on the live site: pages, a session from before the move still signed in, a new Google sign-in, a paper attempt saved,
-   a teacher's save, an admin page, a Java run.
-7. **Window ends.** The cloud project stays read-only (untouched) as the undo for a week, then it can go.
+**Before, the same evening:**
 
-**Undo:** `deploy/vps/deploy.sh rollback` (the previous release, with its old settings) and the cloud back to writable. Changes
-made on our own Supabase after the switch would then have to be copied back, so the decision is made within the first half hour.
+1. `move.sh rehearse`: today's data copied into ours and proven identical, a cloud sign-in proven on ours, the standby made. The
+   cloud is not touched and the site stays on it.
+2. `QS_ENV=.env.selfhosted deploy/vps/deploy.sh prepare`: the release for our own Supabase, built (on that copy) and installed on
+   both machines, not switched. No commit after this, or it is prepared again: the move deploys exactly the checked-out commit.
+3. `move.sh check`: everything the move needs, one line each.
+
+**`move.sh go --yes`** (about ten minutes):
+
+1. A test sign-in made on the cloud: the proof, at the end, that sessions carry over.
+2. Nightly backups paused, WAL-G's store emptied (it holds only rehearsal copies), the standby stopped, a fresh database.
+3. **The cloud made read-only** (its services' connections closed, a test change refused): from here nothing can be written there
+   and lost. Should anything fail before the switch, the script makes the cloud writable again; the site never left it.
+4. The copy (one snapshot), loaded in one transaction, compared line by line with the cloud (every table's rows, every object), the
+   foundation compared, and the cloud fingerprinted once more: unchanged since the copy.
+5. **The switch**: the prepared release, Oracle then Hostinger. `shared/env-default` on Hostinger then names `.env.selfhosted`, so a
+   plain `deploy.sh` stays on our own Supabase from now on.
+6. Every page refreshed (they were built on the rehearsal copy) and Cloudflare cleared.
+7. Tests on the live site: the home page, the data API at `api.quizspacee.com`, and the sign-in from step 1: accepted, seen by the
+   site, renewed by ours, signed out.
+8. A full backup and a portable dump of the new database, then the standby made again from it.
+
+During those minutes the site shows everything but saves nothing: a test being marked keeps its answers in the browser, and marking
+it again after the switch works.
+
+**Undo** (`move.sh undo --yes`): ours made read-only (nothing more is written where the cloud would not have it), the site back on
+the last cloud release (`deploy.sh rollback --switch-backend`), the cloud writable again, every page refreshed, and a count per table
+of what ours took after the switch: that would have to be carried back by hand, so the decision is made within the first half hour.
+The cloud project stays read-only and untouched for a week as this undo, then it can go.
+
+## Signed-in visitors
+
+Sessions are copied with everything else, and the cloud's key is kept for checking, so nobody who comes back after the move is
+signed out. One exception: a tab left open across the switch keeps running the page code it loaded, which renews its sign-in with
+the cloud; the cloud, read-only, refuses, and that tab's sign-in is dropped. One Google click brings them back, with nothing of
+theirs lost. At 02:30 IST that is about one person.
+
+## After the move, by hand
+
+- **Users sheet:** the Apps Script properties `quizspace_URL` (`https://api.quizspacee.com`) and `quizspace_KEY` (our anon key), then
+  the nightly rebuild run once to see it reads ours. Until then it reads the frozen cloud and would rebuild the tab without newer
+  sign-ups. (Cloudflare's bot filter is on for the zone; in tests it did not stop calls from servers.)
+- **Secrets:** reset the cloud database password (it was pasted into a chat) and rotate the users-sheet webhook secret (`sheet_hook`
+  in all four databases and the `SECRET` property).
+- **Settings elsewhere:** the laptop's `.env.local` and the other developer's: our address and keys.
+- **Hostinger KVM 2 expires on 2026-11-02:** the standby and half the site's copies are there.
 
 ## Things to know
 
