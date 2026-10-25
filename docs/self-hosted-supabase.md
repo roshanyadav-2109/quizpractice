@@ -4,6 +4,12 @@
 first, Hostinger, Cloudflare R2), until a big VPS arrives; with no data lost, nobody signed out, nothing broken, every step
 rehearsed before it is done for real. Setup files and exact steps: `deploy/supabase/` (its README).
 
+**Status: MOVED on 2026-10-25 at 23:23 IST** (`move.sh go`, log `go-20261025-231752`, release `24e8d8d-selfhosted`). The cloud was
+read-only from 23:18:57 to the switch at 23:23:39 (4 minutes 42 seconds); the copy matched it line for line and the cloud was unchanged
+after it; every live test passed (a sign-in made on the cloud before the move accepted, seen by the site and renewed by ours). The
+cloud project stays read-only and untouched as the undo. A first attempt at 23:01 stopped itself at the freeze and made the cloud
+writable again within seconds (see "Things to know": the pooler).
+
 ## What runs where
 
 ```
@@ -101,6 +107,11 @@ theirs lost. At 02:30 IST that is about one person.
 
 ## Things to know
 
+- **The cloud's pooler reuses its server connections** from one client to the next (Supavisor, session mode): a check run right after
+  changing a database setting can be answered by a connection opened before the change. `copy/cloud.sh` therefore ends its own
+  connection after a change and checks the setting's source on a new one ("on (database)"). The move's first attempt stopped on this.
+- Database changes (migrations) now go to our own database, not the cloud: `npm run db:push` and the Supabase CLI point at the cloud
+  project and would fail on its read-only database. Apply them through the tunnel or Studio (`ssh -L 3010:...`).
 - Studio (the dashboard) is the self-hosted one: tables, SQL, users, policies; no usage graphs or advisors.
 - The other developer's database changes go to our database now (through the tunnel), not the cloud project.
 - Sign-in is Google only (owner, 2026-10-25): no email is ever sent and none is configured. Email sign-in stays on for the move
