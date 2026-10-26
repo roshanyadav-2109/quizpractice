@@ -1,0 +1,19 @@
+[Unit]
+Description=Quiz Space backend dashboard: only the allowed Cloudflare Access sign-in gets in (deploy/monitor/access-check.mjs)
+After=network.target
+
+[Service]
+User=nobody
+Group=nogroup
+# CF_TEAM, CF_AUD, ALLOWED_EMAIL (no secrets: the team's public keys are fetched from Cloudflare).
+EnvironmentFile=-/srv/qs-monitor/access.env
+ExecStart=/usr/bin/node /srv/qs-monitor/access-check.mjs
+Restart=always
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target
