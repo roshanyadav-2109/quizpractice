@@ -1,0 +1,10 @@
+[Unit]
+Description=Quiz Space backend dashboard: collect once a minute
+
+[Timer]
+OnCalendar=*-*-* *:*:05
+AccuracySec=1s
+Persistent=false
+
+[Install]
+WantedBy=timers.target
