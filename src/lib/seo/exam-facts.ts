@@ -1,3 +1,5 @@
+import { DS_GRADING, EXAM_LINKS, OPPE_FORMAT, OPPE_RULES, SCT_RULES } from './oppe-facts'
+
 /**
  * What each kind of exam is, in words a student — or an assistant quoting
  * the page — can rely on. Every statement is taken from IIT Madras's own
@@ -198,19 +200,19 @@ const FACTS: Record<string, ExamFacts> = {
     ],
     sources: [ACADEMICS],
   },
+  // Checked in October 2026, from the documents oppe-facts.ts names; the course-by-course weightage is there too.
   oppe: {
     scope: 'OPPE is the online proctored programming exam, solved by writing and running code.',
     weeks: null,
     about:
-      'The OPPE (Online Proctored Programming Exam) is taken remotely under proctoring in the programming courses — Python, PDSA, DBMS, Java, System Commands and others. Students write and run code against test cases, and must first pass a System Compatibility Test.',
-    format: ['Remote, online and proctored.', 'Code is written and run against test cases.', 'A System Compatibility Test comes first.'],
+      'The OPPE (Online Proctored Programming Exam) is the exam of the IIT Madras BS courses that teach programming — Python, PDSA, DBMS, Java, System Commands, Machine Learning Practice, C and others. It is taken online from home under proctoring: you write and run code instead of choosing options. A System Compatibility Test comes first, and each course sets its own eligibility and weightage.',
+    format: OPPE_FORMAT,
     faq: [
-      {
-        q: 'What is OPPE in the IITM BS?',
-        a: 'The Online Proctored Programming Exam: a remote, proctored exam in the programming courses where you write and run code instead of choosing options.',
-      },
+      { q: 'What is OPPE in the IITM BS?', a: OPPE_RULES.what },
+      { q: 'Is the OPPE online or at an exam centre?', a: OPPE_RULES.where },
+      { q: 'When is the OPPE?', a: OPPE_RULES.when },
     ],
-    sources: [ACADEMICS],
+    sources: [DS_GRADING, SCT_RULES, EXAM_LINKS],
   },
 }
 
