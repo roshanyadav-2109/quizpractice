@@ -3,7 +3,7 @@
     {
       "ref": "qs-cache-public-pages",
       "description": "Public pages, sitemaps and llms files (never with rsc in the query): stored when the server says they may be (s-maxage). [managed by scripts/cloudflare, do not edit by hand]",
-      "expression": "((http.host eq \"quizspacee.com\") and ((http.request.uri.path in {\"/\" \"/about\" \"/mock-test\" \"/quiz-practice\" \"/answer-key\" \"/sitemap.xml\" \"/llms.txt\" \"/llms-full.txt\"}) or (starts_with(http.request.uri.path, \"/pyq/\") or starts_with(http.request.uri.path, \"/exam/\") or starts_with(http.request.uri.path, \"/program/\") or starts_with(http.request.uri.path, \"/year/\") or starts_with(http.request.uri.path, \"/sitemaps/\"))) and (not (lower(http.request.uri.query) contains \"rsc\")))",
+      "expression": "((http.host eq \"quizspacee.com\") and ((http.request.uri.path in {\"/\" \"/about\" \"/mock-test\" \"/quiz-practice\" \"/answer-key\" \"/oppe\" \"/sitemap.xml\" \"/llms.txt\" \"/llms-full.txt\"}) or (starts_with(http.request.uri.path, \"/pyq/\") or starts_with(http.request.uri.path, \"/exam/\") or starts_with(http.request.uri.path, \"/program/\") or starts_with(http.request.uri.path, \"/year/\") or starts_with(http.request.uri.path, \"/sitemaps/\"))) and (not (lower(http.request.uri.query) contains \"rsc\")))",
       "action": "set_cache_settings",
       "action_parameters": {
         "cache": true,
