@@ -1,0 +1,13 @@
+[Unit]
+Description=Supabase Studio on the tunnel address, for backend.quizspacee.com on Hostinger only (deploy/monitor/README.md)
+After=wg-quick@wg0.service docker.service
+Requires=wg-quick@wg0.service
+
+[Service]
+ExecStart=/usr/bin/socat TCP-LISTEN:3010,bind=10.66.0.2,fork,reuseaddr TCP:127.0.0.1:3010
+Restart=always
+RestartSec=3
+DynamicUser=yes
+
+[Install]
+WantedBy=multi-user.target
