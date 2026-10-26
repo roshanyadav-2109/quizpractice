@@ -5,8 +5,10 @@ import { titles } from '@/lib/seo/titles'
 import { getSeoCatalogue, type PaperEntry } from '@/lib/seo/catalogue'
 import { pageMetadata } from '@/lib/seo/metadata'
 import { collectionPage, courseEntity } from '@/lib/seo/jsonld'
-import { listOf, plural, shortName, sittingDate, termName, termRange, yearSpan, listJoin } from '@/lib/seo/names'
+import { isOppe, listOf, plural, shortName, sittingDate, termName, termRange, yearSpan, listJoin } from '@/lib/seo/names'
 import { examFact } from '@/lib/seo/exam-facts'
+import { DS_GRADING, OPPE_SERIES, OPPE_TERM, oppeCourse } from '@/lib/seo/oppe-facts'
+import { oppePattern } from '@/lib/seo/oppe-pattern'
 import { paths } from '@/lib/seo/paths'
 import { absolute } from '@/lib/seo/site'
 import { formatCount } from '@/lib/format'
@@ -15,7 +17,7 @@ import { getActiveStudents } from '@/lib/queries'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { PaperTable } from '@/components/seo/PaperTable'
 import { Faq, type FaqItem } from '@/components/seo/Faq'
-import { ArticleTable, SeoArticle, SeoHeading, SeoIntro } from '@/components/catalogue/SeoArticle'
+import { ArticleTable, FactTable, SeoArticle, SeoHeading, SeoIntro } from '@/components/catalogue/SeoArticle'
 import { SubjectPaperFinder } from '@/components/catalogue/SubjectPaperFinder'
 import { toFinderPapers } from '@/components/catalogue/finder-papers'
 import { ActiveCount } from '@/components/site/ActiveCount'
@@ -55,11 +57,12 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const short = shortName(node.subject)
   const count = exam.papers.length
   const span = yearSpan(yearsOf(exam.papers))
+  const questions = formatCount(exam.papers.reduce((sum, paper) => sum + paper.questionCount, 0))
   return pageMetadata({
     title: titles.subjectExam(node.subject, exam.examType),
-    description: `All ${count} IITM BS ${short} ${exam.examType.name} PYQs with solutions, ${span}: ${formatCount(
-      exam.papers.reduce((sum, paper) => sum + paper.questionCount, 0),
-    )} questions with answer keys, plus free ${exam.examType.name} mock tests with a Google sign-in.`,
+    description: isOppe(exam.examType.slug)
+      ? `All ${count} IITM BS ${short} ${exam.examType.name} PYQs, ${span}: ${questions} questions to code and run against the test cases, with video solutions, the OPPE pattern and how it counts. Free.`
+      : `All ${count} IITM BS ${short} ${exam.examType.name} PYQs with solutions, ${span}: ${questions} questions with answer keys, plus free ${exam.examType.name} mock tests with a Google sign-in.`,
     path: exam.path,
   })
 }
@@ -93,6 +96,10 @@ export default async function SubjectExamHub({ params }: { params: Params }) {
   const fact = examFact(exam.examType.slug)
 
   const papers = exam.papers
+  // An OPPE's own sections: how its papers are made up, and how it counts in the course.
+  const oppe = isOppe(exam.examType.slug)
+  const pattern = oppe ? await oppePattern(papers) : null
+  const course = oppe ? oppeCourse(subject.slug) : null
   const years = yearsOf(papers)
   const terms = [...new Map(papers.flatMap((paper) => (paper.term ? [[paper.term.key, paper.term]] : []))).values()].sort(
     (a, b) => a.order - b.order,
@@ -132,6 +139,36 @@ export default async function SubjectExamHub({ params }: { params: Params }) {
         </>
       ),
     },
+    ...(pattern
+      ? [
+          {
+            q: `What is the ${short} ${examName} pattern?`,
+            a: (
+              <>
+                {pattern.questions ? `A ${short} ${examName} paper has about ${plural(pattern.questions, 'question')}` : `A ${short} ${examName} paper is`}{' '}
+                written in {listOf(pattern.languages)}
+                {pattern.sections.length > 1
+                  ? `, in ${plural(pattern.sections.length, 'section')}: ${listOf(pattern.sections.map((section) => section.name))}`
+                  : ''}
+                . That is worked out from the {plural(pattern.papers, 'paper')} here, not an official pattern.
+              </>
+            ),
+          },
+        ]
+      : []),
+    ...(course
+      ? [
+          {
+            q: `How does the ${short} OPPE count in the final grade?`,
+            a: (
+              <>
+                {course.detail} This is from IIT Madras&rsquo;s grading document for the {OPPE_TERM} term; it is revised
+                from term to term, so check the current one.
+              </>
+            ),
+          },
+        ]
+      : []),
     ...(fact
       ? [
           {
@@ -300,6 +337,90 @@ export default async function SubjectExamHub({ params }: { params: Params }) {
           )
         })}
 
+        {pattern ? (
+          <section aria-labelledby="pattern">
+            <SeoHeading id="pattern">
+              {short} {examName} pattern
+            </SeoHeading>
+            <FactTable
+              head={['', `A ${short} ${examName} paper`]}
+              rows={[
+                ...(pattern.questions ? [['Questions', `About ${pattern.questions}`] as [string, string]] : []),
+                ...(pattern.marks ? [['Marks', String(pattern.marks)] as [string, string]] : []),
+                ['Written in', listOf(pattern.languages)],
+                ['Run against test cases', `${formatCount(pattern.runnable)} of ${formatCount(questions)} questions`],
+                ...(pattern.hidden > 0 ? [['With hidden test cases too', `${formatCount(pattern.hidden)} of ${formatCount(questions)} questions`] as [string, string]] : []),
+              ]}
+            />
+            {pattern.sections.length > 1 ? (
+              <>
+                <h3 className="mt-6 mb-2 text-[1.125rem] leading-snug font-bold text-ink">
+                  {short} {examName} sections
+                </h3>
+                <ArticleTable
+                  caption={`${short} ${examName} questions by section`}
+                  head={['Section', 'Questions', 'Share']}
+                  widths={['50%', '25%', '25%']}
+                  minWidth="24rem"
+                  rows={pattern.sections.map((section) => ({
+                    key: section.name,
+                    cells: [
+                      section.name,
+                      <span key="questions" className="tabular-nums">
+                        {formatCount(section.questions)}
+                      </span>,
+                      <span key="share" className="tabular-nums">
+                        {Math.round(section.share * 100)}%
+                      </span>,
+                    ],
+                  }))}
+                />
+              </>
+            ) : null}
+            <p className="mt-4">
+              Worked out from the {plural(pattern.papers, `${short} ${examName} paper`)} here, not an official pattern: a
+              term&rsquo;s paper can differ. Every question runs in the editor on the page, nothing to install; how OPPE
+              practice works, and the OPPEs of other courses, are on <Link href="/oppe">IITM BS OPPE</Link>.
+            </p>
+          </section>
+        ) : null}
+
+        {course ? (
+          <section aria-labelledby="counts">
+            <SeoHeading id="counts">How the {short} OPPE counts</SeoHeading>
+            <p>{course.detail}</p>
+            <p className="mt-4 text-ui text-ink-muted">
+              From the{' '}
+              <a href={DS_GRADING.url} rel="noopener">
+                {DS_GRADING.label}
+              </a>{' '}
+              (IIT Madras). The weightage is revised from term to term, so check the current document before you plan
+              around it.
+            </p>
+          </section>
+        ) : null}
+
+        {pattern ? (
+          <section aria-labelledby="practise">
+            <SeoHeading id="practise">How to practise the {short} {examName}</SeoHeading>
+            <ul className="flex list-disc flex-col gap-1.5 pl-6">
+              <li>Solve the papers above newest first, in learning mode, with each question&rsquo;s test cases and video solution.</li>
+              <li>Then take one as a timed test, the way the OPPE is sat, and check every answer against the hidden test cases.</li>
+              <li>
+                Print exactly what a question asks for: the test cases compare your output with the expected output line by
+                line.
+              </li>
+              <li>
+                Watch the{' '}
+                <a href={OPPE_SERIES} rel="noopener">
+                  free OPPE series by Unknown IITians
+                </a>{' '}
+                on YouTube.
+              </li>
+            </ul>
+          </section>
+        ) : null}
+
         {otherExams.length > 0 || sameExamElsewhere.length > 0 ? (
           <section aria-label="Related papers">
             {otherExams.length > 0 ? (
@@ -355,6 +476,12 @@ export default async function SubjectExamHub({ params }: { params: Params }) {
         <p className="mt-12 text-ui text-ink-muted">
           {listOf([subject.name, subject.code ?? ''].filter(Boolean))} — {inBody('level', level.name)}, IIT Madras {inBody('name', program.name)}.{' '}
           <Link href={paths.exam(exam.examType.slug)}>Every {examName} paper, all subjects</Link>.
+          {oppe ? (
+            <>
+              {' '}
+              <Link href="/oppe">Every OPPE course</Link>.
+            </>
+          ) : null}
         </p>
       </SeoArticle>
     </div>
