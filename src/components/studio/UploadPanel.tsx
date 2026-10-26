@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   YouTubeUploadError,
   abandonYouTubeUpload,
@@ -136,6 +136,21 @@ function OneClickUpload({
     return pending && pending.bytes === take.blob.size ? pending.uploadId : null
   })
   const handle = useRef<UploadHandle | null>(null)
+  // Recent progress reports, to say how fast it is going and how long is left.
+  const samples = useRef<{ at: number; sent: number }[]>([])
+  const [speed, setSpeed] = useState(0)
+  const meter = useRef<HTMLDivElement | null>(null)
+
+  function track(next: UploadProgress) {
+    const now = Date.now()
+    const list = samples.current
+    list.push({ at: now, sent: next.sent })
+    while (list.length > 2 && now - list[0].at > 8000) list.shift()
+    const first = list[0]
+    const seconds = (now - first.at) / 1000
+    if (seconds >= 1 && next.sent > first.sent) setSpeed((next.sent - first.sent) / seconds)
+    setProgress(next)
+  }
 
   const descriptionBytes = utf8Length(description)
   const titleTrimmed = title.trim()
@@ -149,6 +164,8 @@ function OneClickUpload({
 
   async function run(next: UploadHandle) {
     handle.current = next
+    samples.current = []
+    setSpeed(0)
     setPhase('uploading')
     setError(null)
     try {
@@ -200,7 +217,7 @@ function OneClickUpload({
         title: titleTrimmed.slice(0, TITLE_MAX_CHARS),
         description,
         privacy,
-        onProgress: setProgress,
+        onProgress: track,
       }),
     )
   }
@@ -208,7 +225,7 @@ function OneClickUpload({
   function resume() {
     if (!resumable) return
     onActivity()
-    void run(resumeYouTubeUpload(resumable, take.blob, setProgress))
+    void run(resumeYouTubeUpload(resumable, take.blob, track))
   }
 
   async function startOver() {
@@ -221,6 +238,19 @@ function OneClickUpload({
 
   const percent = progress && progress.total > 0 ? Math.floor((progress.sent / progress.total) * 100) : 0
   const busy = phase === 'uploading'
+
+  // The percentage in the tab's title, so an upload can be followed from another tab; and the meter in view when it starts.
+  useEffect(() => {
+    if (phase !== 'uploading') return
+    const original = document.title
+    meter.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    return () => {
+      document.title = original
+    }
+  }, [phase])
+  useEffect(() => {
+    if (phase === 'uploading') document.title = `${percent}% uploaded, ${document.title.replace(/^\d+% uploaded, /, '')}`
+  }, [phase, percent])
   const field = 'w-full rounded-control border border-rule bg-surface px-3 py-2 text-ui text-ink outline-none focus:border-accent disabled:opacity-60'
 
   if (phase === 'done' && outcome) {
@@ -268,6 +298,12 @@ function OneClickUpload({
         <YoutubeLogo size={20} aria-hidden="true" className="text-incorrect" />
         Upload to YouTube
       </p>
+
+      {phase === 'uploading' || phase === 'stopped' || (phase === 'failed' && progress) ? (
+        <div ref={meter}>
+          <UploadMeter progress={progress} size={take.blob.size} phase={phase} speed={speed} />
+        </div>
+      ) : null}
 
       <label className="flex flex-col gap-1">
         <span className="flex justify-between text-meta text-ink-muted">
@@ -340,31 +376,6 @@ function OneClickUpload({
         </span>
       </label>
 
-      {phase === 'uploading' || phase === 'stopped' || (phase === 'failed' && progress) ? (
-        <div aria-live="polite">
-          <div
-            role="progressbar"
-            aria-label="Upload progress"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent}
-            className="h-2 w-full overflow-hidden rounded-full bg-surface-2"
-          >
-            <div className="h-full bg-accent transition-[width]" style={{ width: `${percent}%` }} />
-          </div>
-          <p className="mt-1 text-meta text-ink-faint tabular-nums">
-            {percent}% · {formatBytes(progress?.sent ?? 0)} of {formatBytes(take.blob.size)}
-            {phase === 'stopped' ? ' · stopped' : ''}
-          </p>
-          {progress?.transport === 'proxy' ? (
-            <p className="mt-1 text-meta text-ink-muted">
-              YouTube would not take the file straight from this browser, so it is going through the site. That is
-              slower and uses the site’s hosting allowance — keep this tab open until it finishes.
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-
       {error ? (
         <p className="flex items-start gap-2 text-meta text-incorrect" aria-live="polite">
           <Warning size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
@@ -394,6 +405,74 @@ function OneClickUpload({
           </button>
         )}
       </div>
+    </div>
+  )
+}
+
+/** How long a time left is, in words: "8 s", "2 min 5 s". */
+function timeLeft(seconds: number): string {
+  const whole = Math.max(1, Math.round(seconds))
+  if (whole < 60) return `${whole} s`
+  const minutes = Math.floor(whole / 60)
+  return minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min ${whole % 60} s`
+}
+
+/**
+ * The upload meter: how much is up, how fast, how long is left, and what is happening now. Big enough to see from
+ * across the desk, and it stays at the top of the panel while the form below is locked.
+ */
+function UploadMeter({ progress, size, phase, speed }: { progress: UploadProgress | null; size: number; phase: Phase; speed: number }) {
+  const total = progress?.total || size
+  const sent = Math.min(progress?.sent ?? 0, total)
+  const fraction = total > 0 ? sent / total : 0
+  const percent = Math.floor(fraction * 100)
+  const finishing = phase === 'uploading' && sent >= total
+  const left = speed > 0 && total > sent ? (total - sent) / speed : null
+  const heading =
+    phase === 'stopped'
+      ? `Stopped at ${percent}%`
+      : phase === 'failed'
+        ? `Interrupted at ${percent}%`
+        : finishing
+          ? 'Sent. YouTube is finishing the upload'
+          : sent === 0
+            ? 'Starting the upload'
+            : 'Uploading to YouTube'
+  return (
+    <div className="rounded-control border border-rule bg-surface-2/60 p-3" aria-live="polite">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-ui font-medium text-ink">{heading}</span>
+        <span className="text-[1.5rem] leading-none font-light text-ink tabular-nums">{percent}%</span>
+      </div>
+      <div
+        role="progressbar"
+        aria-label="Upload progress"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        className="mt-2 h-3 w-full overflow-hidden rounded-full bg-surface-3"
+      >
+        <div
+          className={`h-full rounded-full bg-accent transition-[width] duration-300 ${finishing ? 'animate-pulse' : ''}`}
+          style={{ width: `${Math.min(100, fraction * 100).toFixed(1)}%` }}
+        />
+      </div>
+      <p className="mt-2 text-meta text-ink-muted tabular-nums">
+        {sent === 0 ? '0 MB' : formatBytes(sent)} of {formatBytes(total)}
+        {phase === 'uploading' && speed > 0 && !finishing ? `, ${formatBytes(speed)}/s` : ''}
+        {phase === 'uploading' && left !== null ? `, about ${timeLeft(left)} left` : ''}
+      </p>
+      {phase === 'uploading' ? (
+        <p className="mt-1 text-meta text-ink-faint">Keep this tab open until it says Uploaded. The percentage is also in the tab’s title.</p>
+      ) : phase === 'stopped' || phase === 'failed' ? (
+        <p className="mt-1 text-meta text-ink-faint">What is already up is kept: Carry on uploading sends only the rest.</p>
+      ) : null}
+      {progress?.transport === 'proxy' ? (
+        <p className="mt-1 text-meta text-ink-muted">
+          YouTube would not take the file straight from this browser, so it is going through the site. That is slower and
+          uses the site’s hosting allowance — keep this tab open until it finishes.
+        </p>
+      ) : null}
     </div>
   )
 }
