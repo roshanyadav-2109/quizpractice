@@ -25,7 +25,7 @@ import type { ModerationStatus, QuestionType, SolutionKind } from '@/types/db'
 
 export const dynamic = 'force-dynamic'
 
-type SearchParams = Promise<{ status?: string; subject?: string; author?: string; page?: string }>
+type SearchParams = Promise<{ status?: string; subject?: string; author?: string; page?: string; open?: string }>
 
 type Tab = 'review' | 'drafts' | 'approved' | 'rejected' | 'all'
 
@@ -89,6 +89,43 @@ interface SolutionRecord {
   } | null
 }
 
+/**
+ * One row of the list: who, which question, where it stands. No question text, options or explanation, so the list is small and
+ * quick however many explanations there are; the one being reviewed is read in full beside it.
+ */
+interface ListRecord {
+  id: string
+  kind: SolutionKind
+  status: ModerationStatus
+  created_at: string
+  updated_at: string
+  submitted_at: string | null
+  video_url: string | null
+  author: { display_name: string | null } | null
+  question: {
+    id: string
+    number: number
+    question_sets: {
+      set_code: string
+      question_papers: {
+        session_date: string | null
+        subjects: { name: string } | null
+        exam_types: { name: string } | null
+      } | null
+    } | null
+  } | null
+}
+
+/** What is read in full for the one open: the question with its options, the explanation and who reviewed it. */
+const FULL_SELECT = `id, kind, body, video_url, status, created_at, updated_at, submitted_at, review_note, reviewed_at,
+       author:profiles!solutions_author_id_fkey(display_name),
+       reviewer:profiles!solutions_reviewed_by_fkey(display_name),
+       question:questions!solutions_question_id_fkey(
+         id, number, type, marks, body, correct_answer, answer_tolerance, set_id,
+         question_options(id, label, content, is_correct, sort_order),
+         question_sets(set_code, question_papers(session_date, subjects(name), exam_types(name)))
+       )`
+
 /** Who else in the group has something live, and every copy the explanation reaches. */
 interface GroupContext {
   members: GroupMember[] | null
@@ -113,6 +150,7 @@ export default async function AdminSolutionsPage({ searchParams }: { searchParam
   const subjectId = UUID.test(params.subject ?? '') ? (params.subject as string) : null
   const authorId = UUID.test(params.author ?? '') ? (params.author as string) : null
   const page = Math.max(1, Math.min(1000, Number.parseInt(params.page ?? '1', 10) || 1))
+  const openId = UUID.test(params.open ?? '') ? (params.open as string) : null
 
   const supabase = await createClient()
   const profile = await getCurrentProfile()
@@ -124,12 +162,10 @@ export default async function AdminSolutionsPage({ searchParams }: { searchParam
   let query = supabase
     .from('solutions')
     .select(
-      `id, kind, body, video_url, status, created_at, updated_at, submitted_at, review_note, reviewed_at,
+      `id, kind, status, created_at, updated_at, submitted_at, video_url,
        author:profiles!solutions_author_id_fkey(display_name),
-       reviewer:profiles!solutions_reviewed_by_fkey(display_name),
        question:questions!solutions_question_id_fkey${inner}(
-         id, number, type, marks, body, correct_answer, answer_tolerance, set_id,
-         question_options(id, label, content, is_correct, sort_order),
+         id, number,
          question_sets${inner}(set_code, question_papers${inner}(session_date, subject_id, subjects(name), exam_types(name)))
        )`,
       { count: 'exact' },
@@ -170,18 +206,24 @@ export default async function AdminSolutionsPage({ searchParams }: { searchParam
 
   if (result.error) console.error(`admin solutions: ${result.error.message}`)
   if (authorsResult.error) console.error(`admin solutions authors: ${authorsResult.error.message}`)
-  const solutions = (result.data ?? []) as unknown as SolutionRecord[]
-  const total = result.count ?? solutions.length
+  const rows = (result.data ?? []) as unknown as ListRecord[]
+  const total = result.count ?? rows.length
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const authors = (authorsResult.data ?? []) as { id: string; display_name: string | null; role: string }[]
 
-  const groups = await Promise.all(solutions.map((solution) => groupContext(supabase, solution)))
+  // The one open is the one asked for if it is on this page, else the first: after approving one, the next is already open.
+  const selectedId = rows.find((row) => row.id === openId)?.id ?? rows[0]?.id ?? null
+  const selected = selectedId
+    ? (((await supabase.from('solutions').select(FULL_SELECT).eq('id', selectedId).maybeSingle()).data ?? null) as unknown as SolutionRecord | null)
+    : null
+  const group = selected ? await groupContext(supabase, selected) : { members: null, otherLive: [] }
 
-  const href = (next: Partial<{ status: Tab; page: number }>) => {
+  const href = (next: Partial<{ status: Tab; page: number; open: string }>) => {
     const search = new URLSearchParams({ status: next.status ?? tab })
     if (subjectId) search.set('subject', subjectId)
     if (authorId) search.set('author', authorId)
     if (next.page && next.page > 1) search.set('page', String(next.page))
+    if (next.open) search.set('open', next.open)
     return `${ROUTES.adminSolutions}?${search}`
   }
 
@@ -273,7 +315,7 @@ export default async function AdminSolutionsPage({ searchParams }: { searchParam
         <p className="rounded-md bg-incorrect-soft px-3 py-2 text-xs text-incorrect">
           The explanations could not be loaded: {result.error.message}
         </p>
-      ) : solutions.length === 0 && page > 1 ? (
+      ) : rows.length === 0 && page > 1 ? (
         // Past the end, usually after approving the last few on a later page.
         <EmptyState
           size="sm"
@@ -285,7 +327,7 @@ export default async function AdminSolutionsPage({ searchParams }: { searchParam
             </Link>
           }
         />
-      ) : solutions.length === 0 ? (
+      ) : rows.length === 0 ? (
         <EmptyState size="sm" art="all-clear" title="Nothing in this queue">
           {tab === 'review' ? 'All caught up.' : 'No explanations match.'}
         </EmptyState>
@@ -293,35 +335,40 @@ export default async function AdminSolutionsPage({ searchParams }: { searchParam
         <>
           <p className="mb-3 text-xs text-ink-muted tabular-nums">
             {total.toLocaleString('en-IN')} explanation{total === 1 ? '' : 's'}
-            {pages > 1 ? ` · page ${page} of ${pages}` : ''}
+            {pages > 1 ? `, page ${page} of ${pages}` : ''}
           </p>
-          <ul className="flex flex-col gap-3">
-            {solutions.map((solution, index) => (
-              <SolutionCard
-                key={solution.id}
-                solution={solution}
-                group={groups[index]}
-                openQuestion={tab === 'review'}
-                canEdit={profile?.role === 'admin'}
-              />
-            ))}
-          </ul>
-          {pages > 1 ? (
-            <nav className="mt-5 flex items-center justify-between text-xs" aria-label="Pages">
-              {page > 1 ? (
-                <Link href={href({ page: page - 1 })} className="text-accent hover:underline">
-                  Previous
-                </Link>
-              ) : (
-                <span />
-              )}
-              {page < pages ? (
-                <Link href={href({ page: page + 1 })} className="text-accent hover:underline">
-                  Next
-                </Link>
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(17rem,22rem)_minmax(0,1fr)]">
+            <nav aria-label="Explanations" className="min-w-0 lg:sticky lg:top-3">
+              <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto pr-1 lg:max-h-[calc(100vh-11rem)]">
+                {rows.map((row) => (
+                  <ListItem key={row.id} row={row} active={row.id === selectedId} href={href({ open: row.id })} />
+                ))}
+              </ul>
+              {pages > 1 ? (
+                <div className="mt-3 flex items-center justify-between text-xs" aria-label="Pages">
+                  {page > 1 ? (
+                    <Link href={href({ page: page - 1 })} className="text-accent hover:underline">
+                      Previous
+                    </Link>
+                  ) : (
+                    <span />
+                  )}
+                  {page < pages ? (
+                    <Link href={href({ page: page + 1 })} className="text-accent hover:underline">
+                      Next
+                    </Link>
+                  ) : null}
+                </div>
               ) : null}
             </nav>
-          ) : null}
+            <div className="min-w-0">
+              {selected ? (
+                <SolutionCard solution={selected} group={group} canEdit={profile?.role === 'admin'} />
+              ) : (
+                <p className="rounded-md bg-incorrect-soft px-3 py-2 text-xs text-incorrect">This explanation could not be opened.</p>
+              )}
+            </div>
+          </div>
         </>
       )}
     </div>
@@ -357,17 +404,35 @@ async function groupContext(
   }
 }
 
-function SolutionCard({
-  solution,
-  group,
-  openQuestion,
-  canEdit,
-}: {
-  solution: SolutionRecord
-  group: GroupContext
-  openQuestion: boolean
-  canEdit: boolean
-}) {
+function ListItem({ row, active, href }: { row: ListRecord; active: boolean; href: string }) {
+  const state = reviewState(row)
+  const paper = row.question?.question_sets?.question_papers
+  const when = new Date(row.submitted_at ?? row.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+  return (
+    <li>
+      <Link
+        href={href}
+        aria-current={active ? 'true' : undefined}
+        className={`block rounded-md border px-2.5 py-2 transition-colors ${
+          active ? 'border-accent bg-accent-soft' : 'border-rule bg-surface hover:border-rule-strong'
+        }`}
+      >
+        <span className="flex items-center gap-2 text-sm text-ink">
+          <span className="font-mono text-xs">Q{row.question?.number ?? '?'}</span>
+          <span className="min-w-0 flex-1 truncate">{paper?.subjects?.name ?? 'Question deleted'}</span>
+          <span className={`shrink-0 rounded-full px-1.5 py-px text-[0.625rem] ${STATE_TONES[state]}`}>{EXPLANATION_STATE_LABELS[state]}</span>
+        </span>
+        <span className="mt-0.5 block truncate text-xs text-ink-muted">
+          {[paper?.exam_types?.name, paper?.session_date, row.author?.display_name ?? KIND_LABELS[row.kind], when, row.video_url ? 'video' : null]
+            .filter(Boolean)
+            .join(', ')}
+        </span>
+      </Link>
+    </li>
+  )
+}
+
+function SolutionCard({ solution, group, canEdit }: { solution: SolutionRecord; group: GroupContext; canEdit: boolean }) {
   const state = reviewState(solution)
   const question = solution.question
   const paper = question?.question_sets?.question_papers
@@ -378,7 +443,7 @@ function SolutionCard({
     new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
   return (
-    <li className="rounded-lg border border-rule bg-surface p-4">
+    <article className="rounded-lg border border-rule bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
@@ -460,22 +525,24 @@ function SolutionCard({
         </p>
       ) : null}
 
-      {question ? (
-        <details open={openQuestion} className="mt-3 rounded-md border border-rule">
-          <summary className="cursor-pointer px-3 py-2 text-xs text-ink-muted hover:text-ink">
-            The question and its answer
-          </summary>
-          <div className="border-t border-rule px-3 py-3">
-            <QuestionAndAnswer question={question} />
+      <div className="mt-3 grid gap-3 xl:grid-cols-2">
+        {question ? (
+          <section aria-label="The question and its answer" className="min-w-0 rounded-md border border-rule">
+            <h3 className="border-b border-rule px-3 py-1.5 text-xs text-ink-muted">The question and its answer</h3>
+            <div className="max-h-[70vh] overflow-y-auto px-3 py-3">
+              <QuestionAndAnswer question={question} />
+            </div>
+          </section>
+        ) : null}
+        <section aria-label="The explanation" className="min-w-0 rounded-md bg-surface-2">
+          <h3 className="border-b border-rule px-3 py-1.5 text-xs text-ink-muted">The explanation</h3>
+          <div className="max-h-[70vh] overflow-y-auto p-3">
+            <SolutionPanel
+              solutions={[{ id: solution.id, kind: solution.kind, body: parseBlocks(solution.body), video_url: solution.video_url }]}
+              question={question ? cardQuestion(question) : null}
+            />
           </div>
-        </details>
-      ) : null}
-
-      <div className="mt-3 rounded-md bg-surface-2 p-3">
-        <SolutionPanel
-          solutions={[{ id: solution.id, kind: solution.kind, body: parseBlocks(solution.body), video_url: solution.video_url }]}
-          question={question ? cardQuestion(question) : null}
-        />
+        </section>
       </div>
 
       {others.length ? (
@@ -516,7 +583,7 @@ function SolutionCard({
           ) : null}
         </div>
       ) : null}
-    </li>
+    </article>
   )
 }
 
