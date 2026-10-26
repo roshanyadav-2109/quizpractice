@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Quiz Space backend</title>
+<style>
+  :root { --bg: #121212; --side: #171717; --panel: #1c1c1c; --line: #2e2e2e; --text: #ededed; --muted: #8f8f8f;
+          --green: #3ecf8e; --amber: #f5a524; --red: #f87171; --blue: #60a5fa; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .app { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+  aside { background: var(--side); border-right: 1px solid var(--line); padding: 14px 10px; position: sticky; top: 0; height: 100vh; }
+  .brand { display: flex; align-items: center; gap: 9px; padding: 4px 8px 16px; font-weight: 600; }
+  .logo { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(135deg, #3ecf8e, #1f8f5f); }
+  nav a { display: block; color: var(--muted); text-decoration: none; padding: 7px 10px; border-radius: 6px; font-size: 13px; }
+  nav a:hover, nav a.on { background: #232323; color: var(--text); }
+  nav .group { color: #6b6b6b; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; padding: 14px 10px 4px; }
+  main { padding: 0 0 40px; min-width: 0; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 28px; border-bottom: 1px solid var(--line); }
+  .crumb { color: var(--muted); } .crumb b { color: var(--text); font-weight: 500; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 12px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px #3ecf8e22; }
+  .dot.warn { background: var(--amber); box-shadow: 0 0 0 3px #f5a52422; } .dot.bad { background: var(--red); box-shadow: 0 0 0 3px #f8717122; }
+  section { padding: 22px 28px 6px; }
+  h1 { font-size: 22px; font-weight: 500; margin: 6px 0 2px; } h2 { font-size: 15px; font-weight: 500; margin: 0 0 12px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  .grid.wide { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0; }
+  .label { color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; gap: 8px; }
+  .value { font-size: 24px; font-weight: 500; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .value small { font-size: 13px; color: var(--muted); font-weight: 400; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .bar { height: 6px; background: #2a2a2a; border-radius: 99px; overflow: hidden; margin-top: 10px; }
+  .bar i { display: block; height: 100%; background: var(--green); }
+  svg { width: 100%; height: 110px; display: block; margin-top: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; color: var(--muted); font-weight: 400; border-bottom: 1px solid var(--line); padding: 7px 8px; }
+  td { border-bottom: 1px solid #262626; padding: 7px 8px; vertical-align: top; font-variant-numeric: tabular-nums; }
+  td.q { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; color: #cfcfcf; word-break: break-all; }
+  .copies { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .copy { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 12px; display: flex; justify-content: space-between; align-items: center; }
+  .ok { color: var(--green); } .warn { color: var(--amber); } .bad { color: var(--red); }
+  @media (max-width: 760px) { .app { grid-template-columns: 1fr; } aside { display: none; } header, section { padding-left: 16px; padding-right: 16px; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand"><span class="logo"></span>Quiz Space</div>
+    <nav>
+      <a href="#overview" class="on">Project overview</a>
+      <div class="group">Backend</div>
+      <a href="#database">Database</a>
+      <a href="#auth">Authentication</a>
+      <a href="#api">API &amp; site copies</a>
+      <a href="#backups">Backups</a>
+      <a href="#servers">Servers</a>
+      <div class="group">Reports</div>
+      <a href="#queries">Query performance</a>
+    </nav>
+  </aside>
+  <main>
+    <header>
+      <div class="crumb">quizspacee.com / <b>Production</b></div>
+      <div style="display:flex;gap:8px;align-items:center"><span class="pill" id="health"><span class="dot"></span>Loading</span><span class="pill" id="age">-</span></div>
+    </header>
+
+    <section id="overview">
+      <h1>Project overview</h1>
+      <div class="sub">Everything the backend is doing, refreshed every minute.</div>
+      <div class="grid" style="margin-top:14px" id="cards"></div>
+    </section>
+
+    <section>
+      <div class="grid wide" id="charts"></div>
+    </section>
+
+    <section id="database"><h2>Database</h2><div class="grid" id="dbcards"></div></section>
+    <section id="auth"><h2>Authentication</h2><div class="grid" id="authcards"></div></section>
+    <section id="api"><h2>API &amp; site copies</h2><div class="card"><div class="label"><span>Copies (requests in progress now)</span><span id="copysum"></span></div><div class="copies" id="copies" style="margin-top:10px"></div></div></section>
+    <section id="backups"><h2>Backups</h2><div class="grid" id="backupcards"></div></section>
+    <section id="servers"><h2>Servers</h2><div class="grid wide" id="servers-cards"></div></section>
+    <section id="queries"><h2>Query performance</h2><div class="card"><table><thead><tr><th>Query</th><th>Calls</th><th>Mean</th><th>Total</th></tr></thead><tbody id="qrows"></tbody></table></div></section>
+    <section><h2>Largest tables</h2><div class="card"><table><thead><tr><th>Table</th><th>Rows</th><th>Size</th></tr></thead><tbody id="trows"></tbody></table></div></section>
+  </main>
+</div>
+<script>
+const $ = (id) => document.getElementById(id)
+const fmt = (n) => n == null ? '-' : Number(n).toLocaleString('en-IN')
+const bytes = (b) => b == null ? '-' : b > 2 ** 30 ? (b / 2 ** 30).toFixed(1) + ' GB' : b > 2 ** 20 ? (b / 2 ** 20).toFixed(0) + ' MB' : (b / 1024).toFixed(0) + ' kB'
+const ago = (s) => s < 90 ? Math.round(s) + ' s' : s < 5400 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1) + ' h'
+const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+const card = (label, value, note = '', cls = '', pct = null) => `<div class="card"><div class="label"><span>${label}</span></div>
+  <div class="value ${cls}">${value}</div>${note ? `<div class="note">${note}</div>` : ''}${pct != null ? `<div class="bar"><i style="width:${Math.min(100, pct)}%;background:${pct > 85 ? 'var(--red)' : pct > 65 ? 'var(--amber)' : 'var(--green)'}"></i></div>` : ''}</div>`
+
+function chart(title, points, series, unit = '') {
+  const w = 600, h = 110, n = points.length
+  if (n < 2) return `<div class="card"><div class="label"><span>${title}</span></div><div class="note">Collecting…</div></div>`
+  const all = series.flatMap((s) => points.map((p) => p[s.i] ?? 0))
+  const max = Math.max(1, ...all) * 1.1
+  const x = (k) => (k / (n - 1)) * w, y = (v) => h - (v / max) * (h - 6)
+  const paths = series.map((s) => {
+    const line = points.map((p, k) => `${k ? 'L' : 'M'}${x(k).toFixed(1)},${y(p[s.i] ?? 0).toFixed(1)}`).join('')
+    return `<path d="${line}L${w},${h}L0,${h}Z" fill="${s.c}" fill-opacity=".10"/><path d="${line}" fill="none" stroke="${s.c}" stroke-width="1.6"/>`
+  }).join('')
+  const last = series.map((s) => `<span style="color:${s.c}">${s.name} ${fmt(points[n - 1][s.i])}${unit}</span>`).join(' · ')
+  return `<div class="card"><div class="label"><span>${title}</span><span>${last}</span></div>
+    <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${paths}</svg><div class="label"><span>${new Date(points[0][0] * 1000).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span><span>now</span></div></div>`
+}
+
+async function load() {
+  let d
+  try { d = await (await fetch('data.json?' + Date.now(), { cache: 'no-store' })).json() } catch { $('health').innerHTML = '<span class="dot bad"></span>No data'; return }
+  const age = Date.now() / 1000 - d.at
+  const db = d.db || {}, o = d.oracle || {}, v = d.vps || {}, r = d.requests || {}, up = d.copies.filter((c) => c.up).length
+  const problems = []
+  if (!o.up) problems.push('Oracle unreachable')
+  if (up < d.copies.length) problems.push(`${d.copies.length - up} copy down`)
+  if (!d.standby?.up) problems.push('standby down')
+  const behind = (db.replication || [])[0]?.behind
+  if (behind > 64 * 2 ** 20) problems.push('standby behind')
+  if (age > 180) problems.push('data is old')
+  const fullAge = d.backups?.full ? (Date.now() - Date.parse(d.backups.full)) / 1000 : null
+  if (fullAge > 26 * 3600) problems.push('backup missed')
+  $('health').innerHTML = problems.length ? `<span class="dot ${problems.length > 1 ? 'bad' : 'warn'}"></span>${problems.join(', ')}` : '<span class="dot"></span>All systems healthy'
+  $('age').textContent = 'updated ' + ago(age) + ' ago'
+
+  const conns = Object.values(db.conns || {}).reduce((a, b) => a + b, 0)
+  $('cards').innerHTML = [
+    card('Site copies up', `${up}<small> / ${d.copies.length}</small>`, `${d.copies.reduce((a, c) => a + c.in_progress, 0)} requests in progress`, up === d.copies.length ? 'ok' : 'bad'),
+    card('Requests', `${fmt(r.per_min)}<small> /min</small>`, `p50 ${r.p50_ms} ms · p95 ${r.p95_ms} ms · ${r.errors_5xx} errors`),
+    card('Database', bytes(db.size), `${conns} connections · ${db.tps ?? '-'} transactions/s`),
+    card('Accounts', fmt(db.users), `${fmt(db.users_today)} new today · ${fmt(db.signins_today)} signed in today`),
+    card('Papers submitted today', fmt(db.attempts_today)),
+    card('Standby (Hostinger)', d.standby?.up ? (behind === 0 ? 'In sync' : bytes(behind) + ' behind') : 'Down', `streaming from Oracle`, d.standby?.up ? 'ok' : 'bad'),
+  ].join('')
+
+  const P = d.history.points
+  $('charts').innerHTML = [
+    chart('CPU, last 24 h (%)', P, [{ name: 'VPS', i: 1, c: '#3ecf8e' }, { name: 'Oracle', i: 2, c: '#60a5fa' }], '%'),
+    chart('Requests per minute', P, [{ name: 'requests', i: 3, c: '#3ecf8e' }, { name: '5xx', i: 4, c: '#f87171' }]),
+    chart('Response time p95 (ms)', P, [{ name: 'p95', i: 5, c: '#f5a524' }], ' ms'),
+    chart('Database connections & transactions/s', P, [{ name: 'connections', i: 6, c: '#60a5fa' }, { name: 'tx/s', i: 7, c: '#3ecf8e' }]),
+  ].join('')
+
+  $('dbcards').innerHTML = [
+    card('Size', bytes(db.size)),
+    card('Connections', `${conns}<small> / ${db.max_conns ?? '-'}</small>`, Object.entries(db.conns || {}).map(([k, n]) => `${n} ${k}`).join(' · '), '', db.max_conns ? (100 * conns) / db.max_conns : null),
+    card('Cache hit rate', `${db.hit ?? '-'}<small>%</small>`, 'reads served from memory'),
+    card('Replication', (db.replication || []).map((x) => esc(x.state)).join(', ') || 'none', (db.replication || []).map((x) => `${esc(x.name)}: ${bytes(x.behind)} behind`).join(' · '), (db.replication || []).length ? 'ok' : 'bad'),
+  ].join('')
+  $('authcards').innerHTML = [card('Total users', fmt(db.users)), card('New today', fmt(db.users_today)), card('Signed in today', fmt(db.signins_today))].join('')
+
+  $('copies').innerHTML = d.copies.map((c) => `<div class="copy"><span>${c.name.startsWith('127.') ? 'VPS' : 'Oracle'} :${c.name.split(':')[1]}</span>
+    <span class="${c.up ? (c.in_progress >= 6 ? 'warn' : 'ok') : 'bad'}">${c.up ? c.in_progress + ' now' : 'down'}</span></div>`).join('')
+  $('copysum').textContent = `${up} of ${d.copies.length} up · full at 6`
+
+  const dumpAt = d.backups?.dump ? Date.parse(d.backups.dump.replace(/^(\d{4}-\d{2}-\d{2})T(\d{2})(\d{2})Z.*$/, '$1T$2:$3:00Z')) : null
+  $('backupcards').innerHTML = [
+    card('Last full backup (WAL-G → R2)', fullAge != null ? ago(fullAge) + ' ago' : '-', 'nightly 03:15 IST · any minute of 14 days', fullAge != null && fullAge < 26 * 3600 ? 'ok' : 'bad'),
+    card('Last portable dump (R2)', dumpAt ? ago((Date.now() - dumpAt) / 1000) + ' ago' : '-', 'nightly 04:00 IST · kept 30 days', dumpAt && Date.now() - dumpAt < 26 * 3600e3 ? 'ok' : 'warn'),
+    card('Changes waiting to upload', fmt(o.wal_waiting), `uploader ${esc(o.wal_push || '-')}`, o.wal_waiting > 5 || o.wal_push !== 'active' ? 'bad' : 'ok'),
+  ].join('')
+
+  const server = (name, m) => m && m.cpu !== undefined ? `<div class="card"><div class="label"><span>${name}</span><span>${m.cores} cores · ${m.mem_gb} GB</span></div>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:8px">
+      <div><div class="note">CPU</div><div class="value">${m.cpu ?? '-'}<small>%</small></div><div class="bar"><i style="width:${m.cpu ?? 0}%"></i></div></div>
+      <div><div class="note">Memory</div><div class="value">${m.mem}<small>%</small></div><div class="bar"><i style="width:${m.mem}%"></i></div></div>
+      <div><div class="note">Disk</div><div class="value">${m.disk}<small>%</small></div><div class="bar"><i style="width:${m.disk}%"></i></div></div>
+    </div><div class="note" style="margin-top:8px">load ${(m.load || []).join(' ')}</div></div>` : `<div class="card"><div class="label"><span>${name}</span></div><div class="value bad">Unreachable</div></div>`
+  $('servers-cards').innerHTML = server('VPS (Hostinger): front door, 6 copies, standby, Jitsi', v) + server('Oracle: database, data & sign-in services, 2 copies', o)
+    + card('Blocked addresses', fmt(d.banned), 'fail2ban, right now') + card('Jitsi', d.jitsi >= 4 ? 'Running' : `${d.jitsi} of 4 parts`, 'meet.unknowniitians.com', d.jitsi >= 4 ? 'ok' : 'bad')
+
+  $('qrows').innerHTML = (db.queries || []).map((q) => `<tr><td class="q">${esc(q.query)}</td><td>${fmt(q.calls)}</td><td>${q.mean_ms} ms</td><td>${q.total_s} s</td></tr>`).join('')
+  $('trows').innerHTML = (db.tables || []).map((t) => `<tr><td>${esc(t.name)}</td><td>${fmt(t.rows)}</td><td>${bytes(t.bytes)}</td></tr>`).join('')
+}
+load()
+setInterval(load, 30000)
+</script>
+</body>
+</html>
