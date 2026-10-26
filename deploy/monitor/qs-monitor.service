@@ -1,0 +1,8 @@
+[Unit]
+Description=Quiz Space backend dashboard: collect every figure once (deploy/monitor/README.md)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /srv/qs-monitor/collect.py
+Nice=10
+TimeoutStartSec=50
