@@ -111,6 +111,11 @@ export async function SiteFooter() {
                     IITM BS answer keys
                   </Link>
                 </li>
+                <li>
+                  <Link href="/oppe" className={link}>
+                    IITM BS OPPE
+                  </Link>
+                </li>
               </Group>
             ) : null}
 
