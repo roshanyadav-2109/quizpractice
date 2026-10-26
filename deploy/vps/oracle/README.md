@@ -34,20 +34,23 @@ runs there and the steps that set it up, so it can be rebuilt from nothing.
    - Oracle's security list: ingress UDP 51820 from 62.72.29.5/32.
    - Oracle's own iptables (saved with `netfilter-persistent save`), before the final REJECT: UDP 51820 from 62.72.29.5; on `wg0`,
      TCP 22, 3100, 3101 from 10.66.0.1.
-   - Hostinger's ufw: `allow in on wg0 from 10.66.0.2 to 10.66.0.1 port 3100,3101,4100 proto tcp`.
+   - Hostinger's ufw: `allow in on wg0 from 10.66.0.2 to 10.66.0.1 port 3100,3101,4100 proto tcp`, and `port 3102,3103,3104,3105` for
+     the extra copies (2026-10-26).
 5. **The other way round**: the Oracle copies tell Hostinger's copies about changes, which listen on 127.0.0.1 only.
-   `qs-tunnel@.service` on Hostinger (socat) puts ports 3100 and 3101 (and 4100, Hostinger's Java runner, kept as a spare) on
-   10.66.0.1, for the tunnel alone: `systemctl enable --now qs-tunnel@3100 qs-tunnel@3101 qs-tunnel@4100`.
+   `qs-tunnel@.service` on Hostinger (socat) puts ports 3100 to 3105 (and 4100, Hostinger's Java runner, kept as a spare) on
+   10.66.0.1, for the tunnel alone: `systemctl enable --now qs-tunnel@3100 qs-tunnel@3101 qs-tunnel@4100`, and `qs-tunnel@3102` to
+   `qs-tunnel@3105` for the extra copies.
 6. **Deploy key**: `/root/.ssh/quizspace_oracle_deploy` on Hostinger; its public half in Oracle's `/root/.ssh/authorized_keys` with
    `from="10.66.0.1"`.
 7. **Settings**: Oracle's `/srv/quizspace/shared/.env.local` is Hostinger's with two lines changed:
-   `APP_PEER_URLS=http://10.66.0.2:3100,http://10.66.0.2:3101,http://10.66.0.1:3100,http://10.66.0.1:3101` and
+   `APP_PEER_URLS=http://10.66.0.2:3100,http://10.66.0.2:3101,http://10.66.0.1:3100,...,http://10.66.0.1:3105` (every copy) and
    `JAVA_RUNNER_URL=http://127.0.0.1:4100` (its own runner, step 12) (owner `quiz`, mode 600). Hostinger's `APP_PEER_URLS` lists the
    two Oracle copies too.
    **A setting changed on Hostinger has to be changed here as well.**
 8. **Services**: `quizspace.service`, `quizspace-b.service`, `quizspace.slice` from this folder into `/etc/systemd/system/`, enabled.
    The first `deploy/vps/deploy.sh` puts a release there and starts them (`ship.sh`, `switch.sh`).
-9. **Caddy** (`deploy/vps/quizspace.caddy`, `qs_app`): the Oracle copies first in the list. Installed only once they answer.
+9. **Caddy** (`deploy/vps/quizspace.caddy`, `qs_app`): Oracle's copies in the list (first until 2026-10-26, last since, after
+   Hostinger's six). Installed only once they answer.
 10. **Watchdog** on Hostinger: `watch.sh` as `/usr/local/sbin/qs-oracle-watch`, `qs-oracle-watch.service` enabled. When Oracle misses
     3 pings through the tunnel it cuts Caddy's open connections to it, so requests already sent there go to Hostinger's copies.
 11. **TCP**: `net.ipv4.tcp_slow_start_after_idle = 0` on both machines (Hostinger: `/etc/sysctl.d/90-quizspace-tunnel.conf`;
