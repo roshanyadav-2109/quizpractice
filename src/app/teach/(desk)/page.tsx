@@ -97,7 +97,7 @@ export default async function TeachDashboardPage({ searchParams }: { searchParam
   // explained. "12 papers done, 40 left" is a goal a teacher can see the end of.
   const sets = valid.flatMap((combo) => setsBySubject.get(combo.subjectId) ?? [])
   const totals = countPapers(sets)
-  const percent = totals.total > 0 ? (totals.done / totals.total) * 100 : 0
+  const percent = totals.percent
 
   // Done and left, exam by exam for one subject; subject by subject for several.
   const breakdown =
@@ -182,16 +182,19 @@ export default async function TeachDashboardPage({ searchParams }: { searchParam
                 <Figure label="Sent back" value={changes.length} />
               </dl>
 
-              <DoneLeftBar done={totals.done} total={totals.total} className="mt-5" thick />
+              <DoneLeftBar done={totals.explained} total={totals.questions} className="mt-5" thick />
+              <p className="mt-2 text-meta text-ink-muted tabular-nums">
+                {formatCount(totals.explained)} of {formatCount(totals.questions)} questions done, {formatCount(totals.worth)} papers' worth
+              </p>
 
               {breakdown.length > 1 ? (
                 <ul className="mt-6 flex flex-col gap-3 border-t border-rule pt-5">
                   {breakdown.map((row) => (
                     <li key={row.key} className="grid grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-3 text-meta">
                       <span className="truncate text-ink">{row.name}</span>
-                      <DoneLeftBar done={row.done} total={row.total} />
+                      <DoneLeftBar done={row.explained} total={row.questions} />
                       <span className="text-ink-faint tabular-nums">
-                        <span className="text-ink">{formatCount(row.done)}</span> done, {formatCount(row.left)} left
+                        <span className="text-ink">{row.percent}%</span>, {formatCount(row.done)} papers done
                       </span>
                     </li>
                   ))}
@@ -200,7 +203,7 @@ export default async function TeachDashboardPage({ searchParams }: { searchParam
             </Panel>
 
             <Panel compact title="Done so far">
-              <Gauge value={percent} label="Papers done" color="var(--color-desk)" track="var(--color-desk-soft)" />
+              <Gauge value={percent} label="Questions done" color="var(--color-desk)" track="var(--color-desk-soft)" />
               <p className="mt-3 text-center text-meta text-ink-muted">
                 {totals.left > 0 ? `${formatCount(totals.left)} to go` : 'All done'}
               </p>

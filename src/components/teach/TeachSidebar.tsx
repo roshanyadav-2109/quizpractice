@@ -55,7 +55,7 @@ export function TeachSidebar({
           <p className="px-3 pb-2 text-micro font-medium tracking-[0.08em] text-ink-faint uppercase">Your subjects</p>
           <ul className="flex flex-col gap-0.5">
             {subjects.map((subject) => {
-              const { left, total } = subject.papers
+              const { left, total, percent } = subject.papers
               return (
                 <li key={`${subject.programId}:${subject.subjectId}`}>
                   <DeskNavLink
@@ -66,7 +66,7 @@ export function TeachSidebar({
                     <span className="flex items-center justify-between gap-2">
                       <span className="leading-snug">{subject.subjectName}</span>
                       <span className="shrink-0 text-micro tabular-nums opacity-70">
-                        {total === 0 ? '' : left === 0 ? 'Done' : `${left} left`}
+                        {total === 0 ? '' : left === 0 ? 'Done' : `${percent}%`}
                       </span>
                     </span>
                   </DeskNavLink>

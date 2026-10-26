@@ -223,19 +223,34 @@ export function setDone(set: SetProgress): boolean {
   return set.groups > 0 && set.explained >= set.groups
 }
 
-/** Papers done, started and left: how the desk counts work. */
+/**
+ * Papers done, started and left, and how far the work really is. A paper counts as done only when every question in it
+ * is, so a paper at 20 of 40 added nothing to "done": the questions are counted too. Each question carries the same
+ * share of its paper, so the percentage and the papers' worth below move with every question finished.
+ */
 export interface PaperCount {
   total: number
   done: number
   /** Some questions explained, not all. */
   started: number
   left: number
+  /** Questions to explain (groups of copies) and how many are explained, over all these papers. */
+  questions: number
+  explained: number
+  /** explained / questions, 0 to 100, whole numbers; 100 only when nothing is left. */
+  percent: number
+  /** The papers' worth of work done: each paper counts explained / groups, so 20 of 40 questions is half a paper. */
+  worth: number
 }
 
 export function countPapers(sets: SetProgress[]): PaperCount {
   const done = sets.filter(setDone).length
   const started = sets.filter((set) => !setDone(set) && set.explained > 0).length
-  return { total: sets.length, done, started, left: sets.length - done }
+  const questions = sets.reduce((sum, set) => sum + set.groups, 0)
+  const explained = sets.reduce((sum, set) => sum + Math.min(set.explained, set.groups), 0)
+  const worth = sets.reduce((sum, set) => sum + (set.groups > 0 ? Math.min(set.explained / set.groups, 1) : 0), 0)
+  const percent = questions > 0 ? (explained >= questions ? 100 : Math.min(Math.floor((explained / questions) * 100), 99)) : 0
+  return { total: sets.length, done, started, left: sets.length - done, questions, explained, percent, worth: Math.round(worth * 10) / 10 }
 }
 
 /**
