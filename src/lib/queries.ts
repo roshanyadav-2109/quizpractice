@@ -1245,6 +1245,49 @@ async function questionFacts(ids: string[]): Promise<Map<string, QuestionFacts>>
   return facts
 }
 
+/** At most this many of a student's answers are read (20 pages of 1,000). */
+const ANSWER_ROWS_CAP = 20_000
+
+type MyAnswerRow = {
+  attempt_id: string
+  question_id: string
+  is_correct: boolean | null
+  response: unknown
+  time_spent_seconds: number | null
+  attempts: { user_id: string; submitted_at: string }
+}
+
+/**
+ * Every answer of the student's submitted papers, oldest first, read as the
+ * student. The dashboard's analytics and its mistake bank both start from
+ * these rows (each in its own cache): one read in a request serves both, where
+ * a dashboard after a submit read them twice. Outside a page render React's
+ * cache does not hold, and each caller reads them itself, as before.
+ */
+const myAnswerRowsHeld = cache((userId: string): { userId: string; rows?: Promise<MyAnswerRow[]> } => ({ userId }))
+
+function myAnswerRows(supabase: Awaited<ReturnType<typeof createClient>>, userId: string): Promise<MyAnswerRow[]> {
+  const held = myAnswerRowsHeld(userId)
+  held.rows ??= (async () => {
+    const rows: MyAnswerRow[] = []
+    const PAGE = 1000
+    for (let from = 0; from < ANSWER_ROWS_CAP; from += PAGE) {
+      const { data } = await supabase
+        .from('attempt_answers')
+        .select('attempt_id, question_id, is_correct, response, time_spent_seconds, attempts!inner(user_id, submitted_at)')
+        .eq('attempts.user_id', userId)
+        .not('attempts.submitted_at', 'is', null)
+        .order('id')
+        .range(from, from + PAGE - 1)
+      const page = (data ?? []) as unknown as MyAnswerRow[]
+      rows.push(...page)
+      if (page.length < PAGE) break
+    }
+    return rows
+  })()
+  return held.rows
+}
+
 /**
  * Every answer this student has submitted, reduced to what the dashboard
  * shows: how answers split between right, wrong and skipped, the time spent,
@@ -1265,20 +1308,8 @@ export async function getMyAnswerAnalytics(topicLimit = 6): Promise<MyAnswerAnal
       questions: QuestionFacts | null
     }
 
-    const rows: Raw[] = []
-    const PAGE = 1000
-    for (let from = 0; from < 20_000; from += PAGE) {
-      const { data } = await supabase
-        .from('attempt_answers')
-        .select('attempt_id, question_id, is_correct, response, time_spent_seconds, attempts!inner(user_id, submitted_at)')
-        .eq('attempts.user_id', userId)
-        .not('attempts.submitted_at', 'is', null)
-        .order('id')
-        .range(from, from + PAGE - 1)
-      const page = (data ?? []) as unknown as Omit<Raw, 'questions'>[]
-      rows.push(...page.map((row) => ({ ...row, questions: null })))
-      if (page.length < PAGE) break
-    }
+    // Copies: the rows are shared with the mistake bank, and each gets its question's facts below.
+    const rows: Raw[] = (await myAnswerRows(supabase, userId)).map((row) => ({ ...row, questions: null }))
     // The answers are the student's own; what each question was — its type, marks
     // and topics — is read by the server (0035 keeps questions off the student's key).
     const facts = await questionFacts(rows.map((row) => row.question_id))
@@ -1352,6 +1383,14 @@ export interface SuggestedSet {
 /**
  * Papers in the student's own subjects that they have not sat yet, newest
  * sitting first — what to practise next, rather than whatever came first.
+ *
+ * Taken from the shared catalogue (every published paper with its sets, read
+ * once and cleared the moment a paper is published), so the dashboard costs
+ * the database nothing here: read as the student, row-level security checked
+ * each of 2,000+ sets one by one, most of a dashboard's database time in the
+ * load test of 2026-10-26. The same papers a student's own read gives:
+ * published, in an active subject, an inactive exam type shown as "Exam"; and
+ * all of them, where that read stopped at 400 in no order before sorting.
  */
 export async function getSuggestedSets(
   subjectSlugs: string[],
@@ -1359,41 +1398,35 @@ export async function getSuggestedSets(
   limit = 10,
 ): Promise<SuggestedSet[]> {
   if (!subjectSlugs.length) return []
-  const supabase = await createClient()
-  const { data } = await supabase
-    .from('question_sets')
-    .select(
-      'id, set_code, question_papers!inner(session_date, term, status, exam_types(name), subjects!inner(name, slug))',
-    )
-    .eq('question_papers.status', 'published')
-    .in('question_papers.subjects.slug', subjectSlugs)
-    .limit(400)
+  const wanted = new Set(subjectSlugs)
+  const [papers, examTypes] = await Promise.all([
+    loadPaperRows().catch((error: Error) => {
+      console.error(`getSuggestedSets failed — ${error.message}`)
+      return [] as Awaited<ReturnType<typeof loadPaperRows>>
+    }),
+    loadExamTypes().catch(() => [] as ExamType[]),
+  ])
+  const examName = new Map(examTypes.map((exam) => [exam.id, exam.name]))
 
-  type Raw = {
-    id: string
-    set_code: string
-    question_papers: {
-      session_date: string | null
-      exam_types: { name: string } | null
-      subjects: { name: string; slug: string } | null
-    } | null
-  }
-
-  return ((data ?? []) as unknown as Raw[])
-    .flatMap((set) => {
-      const paper = set.question_papers
-      if (!paper?.subjects || attemptedSetIds.has(set.id)) return []
-      return [
-        {
+  return papers
+    .flatMap((paper) => {
+      // A paper of an inactive subject comes without its subject, as students do not see the subject.
+      const subject = paper.subject as PaperListing['subject'] | null
+      if (!subject || !wanted.has(subject.slug)) return []
+      const session = paperDate(paper)
+      return [...(paper.sets ?? [])]
+        .sort((a, b) => a.sort_order - b.sort_order || a.set_code.localeCompare(b.set_code))
+        .filter((set) => !attemptedSetIds.has(set.id))
+        .map((set) => ({
           set_id: set.id,
           set_code: set.set_code,
-          subject_name: paper.subjects.name,
-          subject_slug: paper.subjects.slug,
-          exam_type_name: paper.exam_types?.name ?? 'Exam',
-          session_date: paperDate(paper),
-        },
-      ]
+          subject_name: subject.name,
+          subject_slug: subject.slug,
+          exam_type_name: examName.get(paper.exam_type_id) ?? 'Exam',
+          session_date: session,
+        }))
     })
+    // The catalogue is newest sitting first already; a stable sort keeps its order within a date.
     .sort((a, b) => (b.session_date ?? '').localeCompare(a.session_date ?? ''))
     .slice(0, limit)
 }
@@ -1470,16 +1503,101 @@ export interface LeaderboardRow {
   isYou: boolean
 }
 
+/** How long a scope's shared ranking is used before it is read again. */
+const RANKING_SECONDS = 2 * 60
+
+/** Rows of a ranking kept in the shared cache (a cache entry must stay under 2 MB); a longer one is used only this far. */
+const RANKING_ROWS_KEPT = 5_000
+
+type RankedStudent = { userId: string } & Omit<LeaderboardRow, 'isYou'>
+
+/**
+ * A scope's whole ranking, the same for everyone (0067): ranked once and shared
+ * by every student for a few minutes, where each student's dashboard used to
+ * rank everyone itself, up to five times. Holds every student's id, so it never
+ * leaves the server. `complete` is false when the ranking is longer than what
+ * is kept.
+ */
+const loadRanking = shared(
+  'leaderboard-ranking',
+  [],
+  async (scope: LeaderboardScope, scopeKey: string | null): Promise<{ rows: RankedStudent[]; complete: boolean }> => {
+    type Raw = {
+      user_id: string
+      rank: number
+      display_name: string
+      avatar_url: string | null
+      papers: number
+      avg_percentage: number | string
+    }
+    const rows: RankedStudent[] = []
+    for (let from = 0; from < RANKING_ROWS_KEPT; from += 1000) {
+      const { data, error } = await contentClient()
+        .rpc('leaderboard_ranking', { scope, scope_key: scopeKey, min_papers: 1 })
+        .order('rank')
+        .order('papers', { ascending: false })
+        .order('user_id')
+        .range(from, from + 999)
+      if (error) throw new Error(`leaderboard_ranking failed — ${error.message}`)
+      const page = (data ?? []) as Raw[]
+      for (const row of page) {
+        rows.push({
+          userId: row.user_id,
+          rank: Number(row.rank),
+          displayName: row.display_name,
+          avatarUrl: row.avatar_url,
+          papers: Number(row.papers),
+          avgPercentage: Number(row.avg_percentage),
+        })
+      }
+      if (page.length < 1000) return { rows, complete: true }
+    }
+    return { rows, complete: false }
+  },
+  RANKING_SECONDS,
+)
+
+/** The signed-in student's id, once per request. */
+const signedInId = cache(async (): Promise<string | null> => {
+  const { data } = await (await createClient()).auth.getClaims()
+  const sub = data?.claims?.sub
+  return typeof sub === 'string' ? sub : null
+})
+
 /**
  * Students ranked by their average best score per paper, overall or within a
  * subject, exam type, level (by id — level slugs repeat across branches) or
  * branch. The top rows, plus the caller's own row wherever they stand.
+ *
+ * From the scope's shared ranking, so a student's own row can be up to two
+ * minutes behind their latest paper (other students' rows were up to half an
+ * hour behind before, in each student's own copy). A student beyond the rows
+ * kept of a very long ranking gets the board read for them alone, as before.
  */
 export async function getLeaderboard(
   scope: LeaderboardScope,
   scopeKey: string | null = null,
   topN = 10,
 ): Promise<LeaderboardRow[]> {
+  const me = await signedInId()
+  if (!me) return []
+  let ranking: { rows: RankedStudent[]; complete: boolean }
+  try {
+    ranking = await loadRanking(scope, scopeKey)
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error)
+    return []
+  }
+  if (!ranking.complete && !ranking.rows.some((row) => row.userId === me)) return getOwnLeaderboard(scope, scopeKey, topN)
+  // As leaderboard() picks them: the top rows (at most 100), and the caller's own.
+  const top = Math.min(Math.max(topN, 1), 100)
+  return ranking.rows
+    .filter((row) => row.rank <= top || row.userId === me)
+    .map(({ userId, ...row }) => ({ ...row, isYou: userId === me }))
+}
+
+/** The board read as the student, by leaderboard(): only for a student beyond the rows kept of a very long ranking. */
+async function getOwnLeaderboard(scope: LeaderboardScope, scopeKey: string | null, topN: number): Promise<LeaderboardRow[]> {
   return personal(`leaderboard:${scope}:${scopeKey ?? ''}:${topN}`, async (supabase) => {
     const { data, error } = await supabase.rpc('leaderboard', { scope, scope_key: scopeKey, top_n: topN, min_papers: 1 })
     if (error || !data) return []
@@ -1545,22 +1663,31 @@ export async function getMistakeBank(): Promise<MistakeItem[]> {
     const add = (questionId: string, event: Event) => history.set(questionId, [...(history.get(questionId) ?? []), event])
 
     const PAGE = 1000
-    for (let from = 0; from < 20_000; from += PAGE) {
-      const { data } = await supabase
-        .from('attempt_answers')
-        .select('question_id, is_correct, attempts!inner(user_id, submitted_at)')
-        .eq('attempts.user_id', userId)
-        .not('attempts.submitted_at', 'is', null)
-        .not('is_correct', 'is', null)
-        .order('id')
-        .range(from, from + PAGE - 1)
-      const page = (data ?? []) as unknown as {
-        question_id: string
-        is_correct: boolean
-        attempts: { submitted_at: string }
-      }[]
-      for (const row of page) add(row.question_id, { at: row.attempts.submitted_at, correct: row.is_correct })
-      if (page.length < PAGE) break
+    // The marked answers, from the rows the analytics read too. Only a student with the cap's worth of answers or
+    // more (where those rows may stop short of every marked one) has them read here on their own, as before.
+    const answers = await myAnswerRows(supabase, userId)
+    if (answers.length < ANSWER_ROWS_CAP) {
+      for (const row of answers) {
+        if (row.is_correct !== null) add(row.question_id, { at: row.attempts.submitted_at, correct: row.is_correct })
+      }
+    } else {
+      for (let from = 0; from < 20_000; from += PAGE) {
+        const { data } = await supabase
+          .from('attempt_answers')
+          .select('question_id, is_correct, attempts!inner(user_id, submitted_at)')
+          .eq('attempts.user_id', userId)
+          .not('attempts.submitted_at', 'is', null)
+          .not('is_correct', 'is', null)
+          .order('id')
+          .range(from, from + PAGE - 1)
+        const page = (data ?? []) as unknown as {
+          question_id: string
+          is_correct: boolean
+          attempts: { submitted_at: string }
+        }[]
+        for (const row of page) add(row.question_id, { at: row.attempts.submitted_at, correct: row.is_correct })
+        if (page.length < PAGE) break
+      }
     }
     for (let from = 0; from < 20_000; from += PAGE) {
       const { data } = await supabase
