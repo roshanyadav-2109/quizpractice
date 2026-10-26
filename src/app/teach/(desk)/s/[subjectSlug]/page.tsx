@@ -37,7 +37,7 @@ import { ContinueButton } from '@/components/teach/ContinueButton'
 import { CoverageBar } from '@/components/teach/CoverageBar'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { buttonClass } from '@/components/ui/primitives'
-import { formatCount } from '@/lib/format'
+import { formatCount, formatPapers } from '@/lib/format'
 
 type Params = Promise<{ subjectSlug: string }>
 type SearchParams = Promise<{
@@ -372,7 +372,7 @@ function ExamProgressStrip({
                 <span className="block h-full rounded-full bg-desk" style={{ width: `${share}%` }} />
               </span>
               <span className="mt-2 block text-meta font-light text-ink-muted tabular-nums">
-                {formatCount(row.papers.done)} of {formatCount(row.papers.total)} papers done, {formatCount(row.papers.explained)} of {formatCount(row.papers.questions)} questions
+                {formatPapers(row.papers.worth)} of {formatCount(row.papers.total)} papers done, {formatCount(row.papers.explained)} of {formatCount(row.papers.questions)} questions
               </span>
             </Link>
           </li>
