@@ -1,7 +1,9 @@
 import type { WhiteboardHandle } from '@/components/board/Whiteboard'
 
 /**
- * The picture that is recorded: one 1280 × 720 canvas, drawn in layers.
+ * The picture that is recorded: one canvas, drawn in layers, laid out on a 1280 × 720 grid and recorded at 1920 × 1080 (every
+ * measure below is in grid units; the canvas scales them by 1.5, so handwriting and text are drawn sharp at 1080p, not
+ * enlarged from 720p). A device that cannot keep up with 1080p records at 720p instead.
  *
  *   1. The board, over the whole frame, from its vectors at this size
  *      (WhiteboardHandle.paint) — never an upscaled copy of the screen.
@@ -16,14 +18,28 @@ import type { WhiteboardHandle } from '@/components/board/Whiteboard'
  *
  * Only this canvas is recorded: never the rest of the screen, the tabs, or
  * the notifications. The frame is redrawn whenever the board changes, on
- * every webcam frame while the camera is on, and twice a second otherwise, so
- * the encoder always has frames even when the teacher is only talking.
+ * every webcam frame while the camera is on, and otherwise an invisible one-pixel change every
+ * 33 ms is drawn, so the encoder gets a steady 30 frames a second even when the teacher is only
+ * talking (a still canvas gives a browser about 0.2 frames a second, and a redraw every half second
+ * gives 2: YouTube then keeps such videos at its lowest quality).
  *
  * Browser only.
  */
 
 export const FRAME_W = 1280
 export const FRAME_H = 720
+
+/** 1080p is 1.5 times the layout grid. */
+const FULL_HD_SCALE = 1.5
+
+/**
+ * How many canvas pixels there are to a grid unit: 1.5 (1920 × 1080), or 1 (1280 × 720) on a device with fewer than four
+ * processor threads, which cannot draw and encode 1080p at 30 frames a second without dropping frames.
+ */
+export function outputScale(): number {
+  const threads = typeof navigator === 'undefined' ? 4 : navigator.hardwareConcurrency || 4
+  return threads >= 4 ? FULL_HD_SCALE : 1
+}
 
 /** Space between the card or bubble and the frame's edge. */
 const MARGIN = 20
@@ -38,8 +54,10 @@ const BRAND_LOGO = 44
 const BRAND_ALPHA = 0.7
 /** The webcam bubble's diameter. */
 const BUBBLE = 168
-/** How often the frame is redrawn when nothing is happening. */
+/** How often the whole frame is redrawn when nothing is happening. */
 const IDLE_REPAINT_MS = 500
+/** Between those, how often a frame is emitted: 30 a second. */
+const PULSE_MS = 33
 
 /** A picture of the question card, `width` × `height` pixels. */
 export interface CardImage {
@@ -77,14 +95,18 @@ export class Compositor {
   private unsubscribeBoard: (() => void) | null = null
   private disposed = false
   private brandLogo: HTMLImageElement | null = null
+  private pulseFlip = false
+  private lastPulse = 0
+  /** Canvas pixels to a grid unit. */
+  readonly scale = outputScale()
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly getBoard: () => WhiteboardHandle | null,
     private readonly options: { label: string; fontFamily: string },
   ) {
-    canvas.width = FRAME_W
-    canvas.height = FRAME_H
+    canvas.width = Math.round(FRAME_W * this.scale)
+    canvas.height = Math.round(FRAME_H * this.scale)
     const ctx = canvas.getContext('2d', { alpha: false })
     if (!ctx) throw new Error('This browser cannot draw the recording.')
     this.ctx = ctx
@@ -101,8 +123,10 @@ export class Compositor {
     this.draw()
     this.idleTimer = setInterval(() => {
       this.follow()
-      if (performance.now() - this.lastDraw >= IDLE_REPAINT_MS - 50) this.draw()
-    }, IDLE_REPAINT_MS)
+      const now = performance.now()
+      if (now - this.lastDraw >= IDLE_REPAINT_MS - 50) this.draw()
+      else if (now - this.lastPulse >= PULSE_MS - 4 && now - this.lastDraw >= PULSE_MS - 4) this.pulse()
+    }, PULSE_MS)
   }
 
   dispose(): void {
@@ -216,11 +240,25 @@ export class Compositor {
     }
   }
 
+  /** A frame for the encoder when nothing changed: one corner pixel flips between two whites, which no one can see. */
+  private pulse(): void {
+    if (this.disposed) return
+    this.lastPulse = performance.now()
+    const ctx = this.ctx
+    ctx.save()
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    this.pulseFlip = !this.pulseFlip
+    ctx.fillStyle = this.pulseFlip ? '#fefefe' : '#ffffff'
+    ctx.fillRect(0, 0, 1, 1)
+    ctx.restore()
+  }
+
   draw = (): void => {
     if (this.disposed) return
     this.lastDraw = performance.now()
+    this.lastPulse = this.lastDraw
     const ctx = this.ctx
-    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.setTransform(this.scale, 0, 0, this.scale, 0, 0)
     ctx.globalAlpha = 1
     ctx.globalCompositeOperation = 'source-over'
     ctx.fillStyle = '#ffffff'
