@@ -8,6 +8,8 @@ export function staticPages(): SitemapUrl[] {
     { loc: absolute('/mock-test'), changefreq: 'daily', priority: 0.8 },
     { loc: absolute('/quiz-practice'), changefreq: 'daily', priority: 0.8 },
     { loc: absolute('/answer-key'), changefreq: 'daily', priority: 0.8 },
+    // Every OPPE paper of every course, and how the OPPE works and counts.
+    { loc: absolute('/oppe'), changefreq: 'daily', priority: 0.8 },
     { loc: absolute('/about'), changefreq: 'monthly', priority: 0.5 },
     { loc: absolute('/privacy'), changefreq: 'yearly', priority: 0.2 },
     { loc: absolute('/terms'), changefreq: 'yearly', priority: 0.2 },
