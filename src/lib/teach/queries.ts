@@ -239,8 +239,10 @@ export interface PaperCount {
   explained: number
   /** explained / questions, 0 to 100, whole numbers; 100 only when nothing is left. */
   percent: number
-  /** The papers' worth of work done: each paper counts explained / groups, so 20 of 40 questions is half a paper. */
+  /** Papers of work done, each paper out of 1 (explained / groups): 20 of 40 questions is 0.5. One decimal, rounded down. */
   worth: number
+  /** Papers of work left: total - worth, one decimal, rounded up, so worth + worthLeft is the total. */
+  worthLeft: number
 }
 
 export function countPapers(sets: SetProgress[]): PaperCount {
@@ -249,8 +251,9 @@ export function countPapers(sets: SetProgress[]): PaperCount {
   const questions = sets.reduce((sum, set) => sum + set.groups, 0)
   const explained = sets.reduce((sum, set) => sum + Math.min(set.explained, set.groups), 0)
   const worth = sets.reduce((sum, set) => sum + (set.groups > 0 ? Math.min(set.explained / set.groups, 1) : 0), 0)
+  const exact = Math.round(worth * 1e6) / 1e6
   const percent = questions > 0 ? (explained >= questions ? 100 : Math.min(Math.floor((explained / questions) * 100), 99)) : 0
-  return { total: sets.length, done, started, left: sets.length - done, questions, explained, percent, worth: Math.round(worth * 10) / 10 }
+  return { total: sets.length, done, started, left: sets.length - done, questions, explained, percent, worth: Math.floor(exact * 10) / 10, worthLeft: Math.ceil((sets.length - exact) * 10) / 10 }
 }
 
 /**

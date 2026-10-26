@@ -1,4 +1,4 @@
-import { formatCount } from '@/lib/format'
+import { formatCount, formatPapers } from '@/lib/format'
 import type { PaperCount } from '@/lib/teach/queries'
 
 /**
@@ -20,8 +20,7 @@ export function CoverageBar({ papers, className = '' }: { papers: PaperCount; cl
     <div className={className}>
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-meta text-ink">
-          {formatCount(done)} of {formatCount(total)} papers done
-          {worth > done ? <span className="text-ink-muted">, {formatCount(worth)} papers' worth of questions</span> : null}
+          {formatPapers(worth)} of {formatCount(total)} papers done
         </span>
         <span className="text-meta text-ink-faint tabular-nums">{percent}%</span>
       </div>

@@ -22,7 +22,7 @@ import { Art } from '@/components/ui/Art'
 import { ArrowRight, CaretRight, CheckCircle, PencilSimpleLine, Warning } from '@/components/ui/icons'
 import { buttonClass } from '@/components/ui/primitives'
 import { artFor } from '@/lib/art'
-import { formatCount, istDayKey } from '@/lib/format'
+import { formatCount, formatPapers, istDayKey } from '@/lib/format'
 
 /** Questions shown under "Up next". */
 const UP_NEXT = 6
@@ -174,8 +174,8 @@ export default async function TeachDashboardPage({ searchParams }: { searchParam
           <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
             <Panel compact title="Your papers">
               <dl className="grid grid-cols-3 gap-y-4 sm:grid-cols-6">
-                <Figure label="Done" value={totals.done} strong />
-                <Figure label="Left" value={totals.left} strong />
+                <Figure label="Done" value={totals.worth} strong decimal />
+                <Figure label="Left" value={totals.worthLeft} strong decimal />
                 <Figure label="Started" value={totals.started} />
                 <Figure label="Total" value={totals.total} />
                 <Figure label="In review" value={inReview} />
@@ -184,7 +184,7 @@ export default async function TeachDashboardPage({ searchParams }: { searchParam
 
               <DoneLeftBar done={totals.explained} total={totals.questions} className="mt-5" thick />
               <p className="mt-2 text-meta text-ink-muted tabular-nums">
-                {formatCount(totals.explained)} of {formatCount(totals.questions)} questions done, {formatCount(totals.worth)} papers' worth
+                {formatCount(totals.explained)} of {formatCount(totals.questions)} questions done
               </p>
 
               {breakdown.length > 1 ? (
@@ -194,7 +194,7 @@ export default async function TeachDashboardPage({ searchParams }: { searchParam
                       <span className="truncate text-ink">{row.name}</span>
                       <DoneLeftBar done={row.explained} total={row.questions} />
                       <span className="text-ink-faint tabular-nums">
-                        <span className="text-ink">{row.percent}%</span>, {formatCount(row.done)} papers done
+                        <span className="text-ink">{formatPapers(row.worth)}</span> of {formatCount(row.total)} papers, {row.percent}%
                       </span>
                     </li>
                   ))}
@@ -342,12 +342,12 @@ function Marked({ children }: { children: ReactNode }) {
 }
 
 /** A number in the progress panel; the two that matter most, done and left, set large. */
-function Figure({ label, value, strong = false }: { label: string; value: number; strong?: boolean }) {
+function Figure({ label, value, strong = false, decimal = false }: { label: string; value: number; strong?: boolean; decimal?: boolean }) {
   return (
     <div>
       <dt className="text-meta text-ink-muted">{label}</dt>
       <dd className={`mt-0.5 leading-none font-light text-ink tabular-nums ${strong ? 'text-[2.5rem]' : 'text-[1.75rem] text-ink-muted'}`}>
-        {formatCount(value)}
+        {decimal ? formatPapers(value) : formatCount(value)}
       </dd>
     </div>
   )

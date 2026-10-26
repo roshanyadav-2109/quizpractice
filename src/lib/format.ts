@@ -15,6 +15,13 @@ export function formatCount(value: number): string {
   return counts.format(value)
 }
 
+const papers = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 })
+
+/** Papers of work, each paper out of 1: "7.3", "12". Already rounded down by the caller, so a paper not finished never shows as whole. */
+export function formatPapers(value: number): string {
+  return papers.format(value)
+}
+
 const monthOnly = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })
 const sessions = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
