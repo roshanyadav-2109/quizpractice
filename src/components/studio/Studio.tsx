@@ -65,6 +65,7 @@ import { RecordPanel, type RecordPhase } from './RecordPanel'
 import { ReferencePane } from './ReferencePane'
 import { ReviewPanel } from './ReviewPanel'
 import { UploadPanel } from './UploadPanel'
+import { ConfirmVideoDialog } from './ConfirmVideoDialog'
 
 /** Where the question sits in the catalogue. */
 export interface StudioPlace {
@@ -333,6 +334,8 @@ export function Studio({
   const [videoSaving, setVideoSaving] = useState(false)
   const [videoError, setVideoError] = useState<string | null>(null)
   const [videoNotice, setVideoNotice] = useState<string | null>(null)
+  // Asking "make it live?": opens when a video has just landed as a draft, and from the Publish button.
+  const [confirmVideo, setConfirmVideo] = useState(false)
 
   // Recording.
   const [phase, setPhase] = useState<RecordPhase>('idle')
@@ -557,6 +560,8 @@ export function Studio({
         else if (change.status === 'pending' && (current.status === null || current.status === 'rejected')) submittedAt = null
         return { ...current, solutionId: change.solutionId, status: change.status, url: change.videoUrl, submittedAt }
       })
+      // A video that has just landed as a draft is not out yet: ask now, so it is not left waiting on the Write tab.
+      if (change.videoUrl && change.status !== 'approved') setConfirmVideo(true)
       return
     }
     // An admin took the video off someone's video explanation: it is gone, so back to their own.
@@ -924,7 +929,7 @@ export function Studio({
                         {videoState === 'draft' || videoState === 'rejected' ? (
                           <button
                             type="button"
-                            onClick={() => void submitVideo()}
+                            onClick={() => setConfirmVideo(true)}
                             disabled={videoSaving || blocked !== null}
                             className={buttonClass('primary', 'md')}
                           >
@@ -953,6 +958,17 @@ export function Studio({
                           </p>
                         ) : null}
                       </div>
+                      <ConfirmVideoDialog
+                        open={confirmVideo && blocked === null && (videoState === 'draft' || videoState === 'rejected')}
+                        trusted={viewer.trusted}
+                        copies={members.length}
+                        busy={videoSaving}
+                        onCancel={() => setConfirmVideo(false)}
+                        onConfirm={() => {
+                          setConfirmVideo(false)
+                          void submitVideo()
+                        }}
+                      />
                     </div>
                   ) : null}
                 </section>
