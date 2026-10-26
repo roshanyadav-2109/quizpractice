@@ -1,7 +1,7 @@
 import type { ExamType, Level, Program, Subject } from '@/types/db'
 import type { PaperEntry } from './catalogue'
 import { examFact } from './exam-facts'
-import { listOf, shortName, sittingDate, yearSpan } from './names'
+import { isOppe, listOf, shortName, sittingDate, yearSpan } from './names'
 
 /**
  * Every page title and main heading, from one set of patterns — the ones
@@ -123,8 +123,17 @@ export const titles = {
     )
   },
 
-  subjectExam: (subject: Named, exam: Pick<ExamType, 'name'>) => {
+  subjectExam: (subject: Named, exam: Pick<ExamType, 'name' | 'slug'>) => {
     const short = shortName(subject)
+    // An OPPE is practised by sitting the paper, so it is searched as a mock test as often as a PYQ.
+    if (isOppe(exam.slug)) {
+      return fit([
+        `${short} ${exam.name} PYQ with Video Solutions & Mock Test | IITM BS`,
+        `${short} ${exam.name} PYQ with Video Solutions | IITM BS`,
+        `${short} ${exam.name} PYQ & Mock Test | IITM BS`,
+        `${short} ${exam.name} PYQ | IITM BS`,
+      ])
+    }
     return fit([
       `${short} ${exam.name} PYQ with Solutions | IITM BS`,
       `${short} ${exam.name} PYQ | IITM BS`,
@@ -190,6 +199,9 @@ export const titles = {
       case 'end-term':
         return 'IITM BS End Term PYQ with Video Solutions: All Courses'
       default:
+        if (isOppe(exam.slug)) {
+          return fit([`IITM BS ${exam.name} PYQ with Video Solutions: All Courses`, `IITM BS ${exam.name} PYQ with Video Solutions`])
+        }
         return fit([`IITM BS ${exam.name} PYQ with Solutions: All Subjects`, `IITM BS ${exam.name} PYQ with Solutions`])
     }
   },
