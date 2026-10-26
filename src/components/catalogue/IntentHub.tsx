@@ -83,6 +83,7 @@ export async function IntentHub({
   children,
   latestTitle,
   faq,
+  paged = true,
 }: {
   data: IntentData
   path: string
@@ -102,6 +103,11 @@ export async function IntentHub({
   children?: ReactNode
   latestTitle: string
   faq: FaqItem[]
+  /**
+   * Whether the cards page on to the all-papers list. Off for a hub of papers from more than one exam but not all of
+   * them (OPPE 1 and OPPE 2), which that list cannot show by itself: the hub's own tables then reach every paper.
+   */
+  paged?: boolean
 }) {
   const { catalogue, papers, exams, years } = data
   const active = await getActiveStudents()
@@ -139,6 +145,7 @@ export async function IntentHub({
           options: years.map((year) => ({ value: String(year), label: String(year), href: paths.year(year) })),
         }}
         {...browser}
+        pages={paged ? browser.pages : 1}
       />
 
       <SeoArticle title={article}>
