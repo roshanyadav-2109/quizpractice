@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import {
   ArrowClockwise,
   ArrowCounterClockwise,
@@ -9,6 +9,7 @@ import {
   Gauge,
   Pause,
   Play,
+  SlidersHorizontal,
   SpeakerHigh,
   SpeakerSlash,
 } from '@/components/ui/icons'
@@ -51,6 +52,7 @@ interface YTPlayer {
   isMuted(): boolean
   setVolume(volume: number): void
   getVolume(): number
+  getPlaybackQuality(): string
   destroy(): void
 }
 
@@ -120,6 +122,57 @@ function savedSpeed(): number {
     return 1
   }
 }
+type QualityChoice = 'auto' | 'high' | 'standard' | 'saver'
+const QUALITY_CHOICES: { value: QualityChoice; label: string; note: string }[] = [
+  { value: 'auto', label: 'Auto', note: 'follows your connection' },
+  { value: 'high', label: 'High', note: 'up to 1080p' },
+  { value: 'standard', label: 'Standard', note: 'up to 720p' },
+  { value: 'saver', label: 'Data saver', note: 'smaller picture' },
+]
+/** The quality a student last chose, kept on the device. Auto is the default and is not stored. */
+const QUALITY_KEY = 'qs-video-quality'
+
+function savedQuality(): QualityChoice {
+  try {
+    const value = localStorage.getItem(QUALITY_KEY)
+    return value === 'high' || value === 'standard' || value === 'saver' ? value : 'auto'
+  } catch {
+    return 'auto'
+  }
+}
+
+/**
+ * YouTube's own Auto picks a stream from the size of its frame and from the connection, and an embed cannot be told
+ * a quality (that call is gone). So the quality is steered through the frame: it is drawn at this many CSS pixels
+ * wide and scaled to fit the picture, and YouTube chooses within what the connection allows.
+ */
+const FRAME_WIDTH = { high: 1920, standard: 1280, saver: 640 } as const
+
+type NetworkInformation = EventTarget & { saveData?: boolean; effectiveType?: string; downlink?: number }
+const connectionOf = () => (navigator as Navigator & { connection?: NetworkInformation }).connection
+
+/** Is the connection good enough to give YouTube's Auto a full-size frame? Browsers without the API are assumed to be. */
+function connectionAllowsFullFrame(): boolean {
+  const connection = connectionOf()
+  if (!connection) return true
+  if (connection.saveData) return false
+  if (connection.effectiveType && connection.effectiveType !== '4g') return false
+  return connection.downlink === undefined || connection.downlink >= 3
+}
+
+/** What YouTube calls the quality it is playing, in the words on its own menu. */
+const LEVEL_NAMES: Record<string, string> = {
+  tiny: '144p',
+  small: '240p',
+  medium: '360p',
+  large: '480p',
+  hd720: '720p',
+  hd1080: '1080p',
+  hd1440: '1440p',
+  hd2160: '2160p',
+  highres: '4K',
+}
+
 /** How long the video plays under the cover, muted, before it is shown: YouTube's start-up marks are gone by then. */
 const WARM_MS = 2500
 const HIDE_CONTROLS_MS = 2500
@@ -169,6 +222,15 @@ export function CleanPlayer({
   const [loaded, setLoaded] = useState(0)
   const [speed, setSpeed] = useState(1)
   const [speedOpen, setSpeedOpen] = useState(false)
+  const [qualityOpen, setQualityOpen] = useState(false)
+  const [quality, setQuality] = useState<QualityChoice>('auto')
+  /** Whether Auto may use a full-size frame now: it follows the connection as it changes. */
+  const [fullFrame, setFullFrame] = useState(true)
+  /** What YouTube is playing now, as it names it ("360p"). */
+  const [level, setLevel] = useState('')
+  /** The width of the visible picture. */
+  const [pictureWidth, setPictureWidth] = useState(0)
+  const picture = useRef<HTMLDivElement>(null)
   const [muted, setMuted] = useState(false)
   /** In the browser's own full screen. */
   const [native, setNative] = useState(false)
@@ -204,6 +266,9 @@ export function CleanPlayer({
   const start = useCallback(async () => {
     teardown()
     const mine = session.current
+    // The student's saved choice, and the connection as it is now.
+    setQuality(savedQuality())
+    setFullFrame(connectionAllowsFullFrame())
     setPhase('loading')
     setProblem(null)
     setBuffering(false)
@@ -326,6 +391,34 @@ export function CleanPlayer({
 
   useEffect(() => () => window.clearTimeout(hideTimer.current), [])
 
+  // The picture's width, so the frame handed to YouTube can be scaled to fit it.
+  useLayoutEffect(() => {
+    const element = picture.current
+    if (!element) return
+    const measure = () => setPictureWidth(element.clientWidth)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
+  // Auto follows the connection as it changes while the video plays.
+  useEffect(() => {
+    const connection = connectionOf()
+    const onChange = () => setFullFrame(connectionAllowsFullFrame())
+    connection?.addEventListener('change', onChange)
+    return () => connection?.removeEventListener('change', onChange)
+  }, [])
+
+  // What YouTube is playing, for the menu.
+  useEffect(() => {
+    if (phase !== 'playing' && phase !== 'paused') return
+    const read = () => setLevel(LEVEL_NAMES[player.current?.getPlaybackQuality() ?? ''] ?? '')
+    read()
+    const timer = window.setInterval(read, 2000)
+    return () => window.clearInterval(timer)
+  }, [phase])
+
   /** Controls show on any movement or touch, and fade after a moment while the video plays. */
   const wake = useCallback(() => {
     setControlsShown(true)
@@ -361,6 +454,18 @@ export function CleanPlayer({
     const target = Math.min(Math.max(0, to), Math.max(0, duration - 0.5))
     p.seekTo(target, true)
     setTime(target)
+    wake()
+  }
+
+  function changeQuality(choice: QualityChoice) {
+    setQuality(choice)
+    setQualityOpen(false)
+    try {
+      if (choice === 'auto') localStorage.removeItem(QUALITY_KEY)
+      else localStorage.setItem(QUALITY_KEY, choice)
+    } catch {
+      // Storage off: the choice holds for this video only.
+    }
     wake()
   }
 
@@ -428,7 +533,12 @@ export function CleanPlayer({
   }
 
   const covered = phase === 'loading' || phase === 'cover' || phase === 'ended' || phase === 'error'
-  const showControls = !covered && (controlsShown || phase === 'paused' || speedOpen)
+  const showControls = !covered && (controlsShown || phase === 'paused' || speedOpen || qualityOpen)
+
+  // The frame YouTube is given: on Auto never smaller than the picture, and as large as 1080p while the connection
+  // allows; where the student chose, that size.
+  const frameWidth = quality === 'auto' ? Math.max(pictureWidth, fullFrame ? FRAME_WIDTH.high : 0) || 1 : FRAME_WIDTH[quality]
+  const frameScale = pictureWidth > 0 ? pictureWidth / frameWidth : 1
   const ratio = duration > 0 ? Math.min(1, time / duration) : 0
 
   return (
@@ -451,8 +561,22 @@ export function CleanPlayer({
 
       {/* The picture: always 16:9 and whole, centred with black bars where the box is another shape (full screen on a
           wider or taller screen). Inside it, YouTube's player is three pictures tall, the middle one showing. */}
-      <div className="pointer-events-none absolute top-1/2 left-1/2 aspect-video w-[min(100cqw,calc(100cqh*16/9))] -translate-x-1/2 -translate-y-1/2 overflow-hidden">
-        <div ref={host} aria-hidden="true" className="absolute inset-x-0 top-[-100%] h-[300%] [&_iframe]:h-full [&_iframe]:w-full" />
+      <div
+        ref={picture}
+        className="pointer-events-none absolute top-1/2 left-1/2 aspect-video w-[min(100cqw,calc(100cqh*16/9))] -translate-x-1/2 -translate-y-1/2 overflow-hidden"
+      >
+        <div
+          ref={host}
+          aria-hidden="true"
+          className="absolute top-0 left-0 [&_iframe]:h-full [&_iframe]:w-full"
+          // Three pictures tall, the middle one showing, drawn at the frame width and scaled down to the picture.
+          style={{
+            width: frameWidth,
+            height: ((frameWidth * 9) / 16) * 3,
+            transformOrigin: '0 0',
+            transform: `scale(${frameScale}) translateY(-33.3333%)`,
+          }}
+        />
       </div>
 
       {/* The clear layer: every click is ours, none reaches YouTube. */}
@@ -543,7 +667,10 @@ export function CleanPlayer({
           <div className="relative ml-auto">
             <button
               type="button"
-              onClick={() => setSpeedOpen((open) => !open)}
+              onClick={() => {
+                setSpeedOpen((open) => !open)
+                setQualityOpen(false)
+              }}
               aria-expanded={speedOpen}
               aria-label={`Playback speed, now ${speed}× (< and > keys)`}
               title="Playback speed (< and > keys)"
@@ -569,6 +696,45 @@ export function CleanPlayer({
                   </li>
                 ))}
               </ul>
+            ) : null}
+          </div>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setQualityOpen((open) => !open)
+                setSpeedOpen(false)
+              }}
+              aria-expanded={qualityOpen}
+              aria-label={`Video quality, ${quality}${level ? `, now ${level}` : ''}`}
+              title="Video quality"
+              className={`flex h-8 items-center gap-1.5 rounded-[4px] px-2 text-meta font-medium tabular-nums hover:bg-white/15 ${
+                quality === 'auto' ? 'text-white/90' : 'bg-white/15 text-white'
+              }`}
+            >
+              <SlidersHorizontal size={16} aria-hidden="true" />
+              <span className="max-sm:hidden">Quality</span>
+              {level}
+            </button>
+            {qualityOpen ? (
+              <div className="absolute right-0 bottom-full mb-1 w-60 overflow-hidden rounded-[6px] bg-black/90 py-1 text-meta shadow-lg">
+                <p className="px-4 pt-1 pb-1.5 text-white/60">{level ? `Playing at ${level}` : 'Starting'}</p>
+                <ul>
+                  {QUALITY_CHOICES.map((choice) => (
+                    <li key={choice.value}>
+                      <button
+                        type="button"
+                        onClick={() => changeQuality(choice.value)}
+                        className={`block w-full px-4 py-1.5 text-left hover:bg-white/15 ${choice.value === quality ? 'font-semibold text-white' : 'text-white/75'}`}
+                      >
+                        {choice.label}
+                        <span className="ml-1.5 font-normal text-white/50">{choice.note}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <p className="px-4 pt-1.5 pb-1 text-white/50">YouTube makes the final choice from your connection.</p>
+              </div>
             ) : null}
           </div>
           <ControlButton label={full ? 'Exit full screen (F)' : 'Full screen (F)'} onClick={toggleFull}>
