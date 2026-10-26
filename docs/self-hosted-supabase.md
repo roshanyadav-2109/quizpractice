@@ -96,8 +96,11 @@ of what ours took after the switch: that would have to be carried back by hand, 
 The cloud project stays read-only and untouched for a week as this undo, then it can go.
 
 On 2026-10-26 the cloud was fingerprinted again (identical to the switch, 0 of 1,203 lines) and its final state was put in R2
-(`cloud-final/`: the move's copy, its fingerprints and the cloud's sign-in and data API settings), so deleting the project loses
-nothing. It held no stored files, edge functions or vault secrets, and no other project refers to it. Its organisation
+(`cloud-final/`: the move's copy, its fingerprints and the cloud's sign-in settings), so deleting the project loses nothing. The
+owner also keeps a full backup on the laptop, `~/Downloads/quizspacesupabasebackup` (its README): every schema of the database
+(`pg_dump` 17, all 88 public and auth tables checked row for row), the move's copy, the fingerprints and every project setting
+Supabase's API gives (the keys that only open the cloud left out). It held no stored files, edge functions or vault secrets, and
+no other project refers to it. Its organisation
 (`UIofficialwebsite's Org`, Pro) also holds the ERP portal's project: deleting Quiz Space's project does not touch it; changing the
 organisation's plan does.
 
