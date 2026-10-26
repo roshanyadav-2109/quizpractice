@@ -86,6 +86,26 @@ cron and fail2ban files in `/srv/quizspace/backups` (root only). `deploy/vps/pul
 - Certificate renewal runs inside Caddy and is not affected by the lock; check `journalctl -u caddy` if a certificate warning ever appears.
 - The Cashfree webhook (`/api/payments/webhook`) may be challenged by Bot Fight Mode once real payments exist.
 
+## Six copies on 8 cores (from 2026-10-26)
+
+The owner upgraded this VPS to KVM 8 (8 cores, AMD EPYC, 31 GB, 387 GB; same machine, same address). It now runs six copies of the
+app: A (3100), B (3101) and four more from one unit template, `quizspace@3102` to `quizspace@3105` (`deploy/vps/quizspace@.service`,
+the same as copy B but for the port).
+
+- **Limits:** `quizspace.slice` gives all six together at most 6 of the 8 cores and 16 GB, so Caddy, Jitsi's classes, the other site,
+  the standby database and the Java runner always keep two cores, however busy Quiz Space is.
+- **Caddy** (`deploy/vps/quizspace.caddy`) takes the six copies here first, then the two on Oracle. Oracle's two cores also run the
+  database and the data API that every page needs, and those come first there (`supabase.slice`, CPU weight 400 against 100). A copy
+  is full at 6 requests in progress (was 12), so a rush spreads over the copies sooner.
+- **Every copy hears every change:** `APP_PEER_URLS` lists all eight copies on both machines (Oracle reaches the new ones through
+  `qs-tunnel@3102`-`3105` and the matching ufw rule on `wg0`). Checked from each machine: 8 of 8 took a refresh.
+- **Deploys** restart and check every copy on this machine in turn: A, B, then each `quizspace@<port>` found by systemd. The build gets
+  3 cores and 6 GB (was 1 and 3).
+- **To add or remove a copy:** `systemctl enable --now quizspace@<port>` (or `disable --now`), the port in Caddy's two lists, in
+  `APP_PEER_URLS` on both machines (then restart every copy), `qs-tunnel@<port>` and the ufw rule. Keep the slice's cores in step.
+- Measured capacity before and after: `docs/capacity.md`.
+- Backups of the files changed that day: `/root/backup-pre-8core-20261026-1421` (here) and `/root/backup-pre-8core-*` (Oracle).
+
 ## Two copies of the app, 6.5 GB (from 2026-10-03)
 
 A load test (4,000 test students, 2026-10-03) showed the app was one Node process: it topped out at about 1.1 cores and about 7.5 papers
