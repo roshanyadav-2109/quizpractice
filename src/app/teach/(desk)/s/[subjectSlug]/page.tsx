@@ -354,7 +354,7 @@ function ExamProgressStrip({
     <ul className="grid gap-2 sm:grid-cols-3">
       {exams.map((row) => {
         const active = view.exam === row.examSlug
-        const share = row.papers.total ? Math.round((row.papers.done / row.papers.total) * 100) : 0
+        const share = row.papers.percent
         return (
           <li key={row.examSlug}>
             <Link
@@ -372,7 +372,7 @@ function ExamProgressStrip({
                 <span className="block h-full rounded-full bg-desk" style={{ width: `${share}%` }} />
               </span>
               <span className="mt-2 block text-meta font-light text-ink-muted tabular-nums">
-                {formatCount(row.papers.done)} of {formatCount(row.papers.total)} papers done
+                {formatCount(row.papers.done)} of {formatCount(row.papers.total)} papers done, {formatCount(row.papers.explained)} of {formatCount(row.papers.questions)} questions
               </span>
             </Link>
           </li>

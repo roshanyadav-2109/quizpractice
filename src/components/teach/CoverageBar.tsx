@@ -8,20 +8,20 @@ import type { PaperCount } from '@/lib/teach/queries'
  * nothing rests on colour alone.
  */
 export function CoverageBar({ papers, className = '' }: { papers: PaperCount; className?: string }) {
-  const { total, done, started } = papers
+  const { total, done, started, questions, explained, percent, worth } = papers
   const parts = [
     { key: 'done', label: 'Done', count: done, swatch: 'bg-desk' },
     { key: 'started', label: 'Started', count: started, swatch: 'bg-desk/45' },
     { key: 'todo', label: 'Not started', count: Math.max(total - done - started, 0), swatch: 'bg-surface-3' },
   ]
   const shown = parts.filter((part) => part.count > 0)
-  const percent = total > 0 ? Math.round((done / total) * 100) : 0
 
   return (
     <div className={className}>
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-meta text-ink">
           {formatCount(done)} of {formatCount(total)} papers done
+          {worth > done ? <span className="text-ink-muted">, {formatCount(worth)} papers' worth of questions</span> : null}
         </span>
         <span className="text-meta text-ink-faint tabular-nums">{percent}%</span>
       </div>
@@ -37,6 +37,12 @@ export function CoverageBar({ papers, className = '' }: { papers: PaperCount; cl
           />
         ))}
       </div>
+
+      {questions > 0 ? (
+        <p className="mt-2 text-micro text-ink-muted tabular-nums">
+          {formatCount(explained)} of {formatCount(questions)} questions done
+        </p>
+      ) : null}
 
       <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1" aria-hidden="true">
         {parts.map((part) => (
