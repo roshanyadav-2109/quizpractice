@@ -2,8 +2,10 @@
 Description=Quiz Space: every copy of the app shares these limits (separate from the other sites on this server)
 
 [Slice]
-# Up to 6.5 GB of the 7.9 GB for all copies together; no swap, so a runaway copy is stopped, not slowed to a crawl.
-MemoryMax=6500M
+# Six copies (A, B and quizspace@3102-3105) on the 8-core, 31 GB machine (KVM 8, from 2026-10-26): up to 16 GB for all of them,
+# about 1.5 GB each at their busiest, so a runaway copy is stopped, not the machine. No swap: stopped, not slowed to a crawl.
+MemoryMax=16G
 MemorySwapMax=0
-# Two copies of the app can use almost both cores; a sliver stays free for the system and the other site.
-CPUQuota=190%
+# Six of the eight cores at most: two always stay free for Caddy, Jitsi's classes, the other site, the standby database and the
+# Java runner, however busy Quiz Space is.
+CPUQuota=600%
