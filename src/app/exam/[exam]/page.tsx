@@ -6,7 +6,7 @@ import { getSeoCatalogue, type PaperEntry } from '@/lib/seo/catalogue'
 import { pageMetadata } from '@/lib/seo/metadata'
 import { collectionPage } from '@/lib/seo/jsonld'
 import { paths } from '@/lib/seo/paths'
-import { listOf, plural, shortName, sittingDate, termName, yearSpan, listJoin } from '@/lib/seo/names'
+import { isOppe, listOf, plural, shortName, sittingDate, termName, yearSpan, listJoin } from '@/lib/seo/names'
 import { examFact } from '@/lib/seo/exam-facts'
 import { getActiveStudents } from '@/lib/queries'
 import { formatCount } from '@/lib/format'
@@ -241,6 +241,12 @@ export default async function ExamHub({ params }: { params: Params }) {
                 <li key={line}>{line}</li>
               ))}
             </ul>
+            {isOppe(examType.slug) ? (
+              <p className="mt-4">
+                The dates, how the OPPE counts in each course and how to practise it are on{' '}
+                <Link href="/oppe">IITM BS OPPE</Link>, with every OPPE course in one place.
+              </p>
+            ) : null}
           </section>
         ) : null}
 
