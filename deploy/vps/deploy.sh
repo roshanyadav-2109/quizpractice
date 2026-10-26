@@ -6,10 +6,10 @@
 #   deploy/vps/deploy.sh rollback   go back to the previous release on the same database
 #   deploy/vps/deploy.sh rollback --switch-backend   go back to the previous release on the other one (only to undo a database move)
 #
-# The new release is built beside the running one, in a cgroup capped at 1 CPU and 3 GB so the other site on
-# the server is never starved. The site keeps serving the old release until the build has succeeded, then it
-# switches, restarts the two copies of the app one after the other (A on 3100, then B on 3101, so one always
-# answers) and checks the home page of each; if that fails it switches straight back.
+# The new release is built beside the running one, in a cgroup capped at 3 of the 8 CPUs and 6 GB so the other site
+# and the copies serving visitors are never starved. The site keeps serving the old release until the build has succeeded,
+# then it switches, restarts the copies of the app one after the other (A on 3100, B on 3101, then each quizspace@<port>, so
+# the others always answer) and checks the home page of each; if that fails it switches straight back.
 # The Oracle machine (docs/oracle-expansion.md), which takes visitors first, runs the very same build: it is copied there and
 # switched over just before Hostinger (deploy/vps/oracle/ship.sh, switch.sh). If anything goes wrong there, its two copies are stopped
 # and Hostinger takes every visitor, as before Oracle existed; the two machines never run different releases.
@@ -33,7 +33,10 @@ if [ "${1:-}" = "rollback" ]; then
         prev=$(ls -1t | grep -v "^$cur$" | while read -r r; do [ "$(backend "$r")" = "$want" ] && echo "$r"; done | head -1 || true)
         [ -n "$prev" ] || { echo "no earlier release on the $want database to go back to"; exit 1; }
         ln -sfn "/srv/quizspace/releases/$prev" /srv/quizspace/current && chown -h quiz:quiz /srv/quizspace/current
-        systemctl restart quizspace && sleep 8 && systemctl restart quizspace-b && echo "rolled back from $cur to $prev"
+        for unit in quizspace quizspace-b $(systemctl list-units --all --no-legend --plain 'quizspace@*.service' | awk '{print $1}' | sort -V); do
+          systemctl restart "$unit" && sleep 8
+        done
+        echo "rolled back from $cur to $prev"
 ROLLBACK
   # Oracle follows onto the same release, or is stopped if it does not have it (then Hostinger takes everyone).
   now=$(ssh_ 'basename "$(readlink -f /srv/quizspace/current)"')
@@ -70,7 +73,7 @@ if [ "$BUILT" = 0 ]; then
     ssh_ "cat > /srv/quizspace/shared/catalogue.json.new && mv /srv/quizspace/shared/catalogue.json.new /srv/quizspace/shared/catalogue.json && chown quiz:quiz /srv/quizspace/shared/catalogue.json" < "$CAT"
   fi
   ssh_ "REL=/srv/quizspace/releases/$RELEASE; if [ -f /srv/quizspace/shared/catalogue.json ]; then cp /srv/quizspace/shared/catalogue.json \$REL/src/lib/music/catalogue.json; else echo '{\"builtAt\":\"\",\"count\":0,\"tags\":{},\"tracks\":[]}' > \$REL/src/lib/music/catalogue.json; fi; chown quiz:quiz \$REL/src/lib/music/catalogue.json"
-  ssh_ "systemd-run --wait --collect --pipe --unit=quizspace-build-$RELEASE -p User=quiz -p MemoryMax=3G -p CPUQuota=100% -p Nice=19 -p WorkingDirectory=/srv/quizspace/releases/$RELEASE -p Environment=HOME=/srv/quizspace -p Environment=NODE_OPTIONS=--max-old-space-size=2560 /bin/bash -c 'npm ci --no-audit --no-fund --loglevel=error && npm run build && touch .built'"
+  ssh_ "systemd-run --wait --collect --pipe --unit=quizspace-build-$RELEASE -p User=quiz -p MemoryMax=6G -p CPUQuota=300% -p Nice=19 -p WorkingDirectory=/srv/quizspace/releases/$RELEASE -p Environment=HOME=/srv/quizspace -p Environment=NODE_OPTIONS=--max-old-space-size=2560 /bin/bash -c 'npm ci --no-audit --no-fund --loglevel=error && npm run build && touch .built'"
 fi
 
 # The hashed script and style files of this release join the pool Caddy serves them from, beside those of earlier releases (see
@@ -103,7 +106,12 @@ fi
 if ! ssh_ "set -e
   PREV=\$(readlink -f /srv/quizspace/current || true)
   ln -sfn /srv/quizspace/releases/$RELEASE /srv/quizspace/current && chown -h quiz:quiz /srv/quizspace/current
-  for unit_port in quizspace:3100 quizspace-b:3101; do
+  # Every copy on this machine, in port order: A, B, and each extra copy enabled (quizspace@<port>, deploy/vps/quizspace@.service).
+  COPIES=\"quizspace:3100 quizspace-b:3101\"
+  for u in \$(systemctl list-units --all --no-legend --plain 'quizspace@*.service' | awk '{print \$1}' | sort -V); do
+    p=\${u#quizspace@}; COPIES=\"\$COPIES \${u%.service}:\${p%.service}\"
+  done
+  for unit_port in \$COPIES; do
     unit=\${unit_port%%:*}; port=\${unit_port##*:}
     systemctl restart \$unit
     for i in \$(seq 1 30); do
@@ -113,12 +121,12 @@ if ! ssh_ "set -e
       sleep 2
       if [ \$i = 30 ]; then
         echo \"the new release did not come up on \$unit: going back\"
-        [ -n \"\$PREV\" ] && ln -sfn \"\$PREV\" /srv/quizspace/current && chown -h quiz:quiz /srv/quizspace/current && systemctl restart quizspace quizspace-b
+        [ -n \"\$PREV\" ] && ln -sfn \"\$PREV\" /srv/quizspace/current && chown -h quiz:quiz /srv/quizspace/current && systemctl restart \$(for c in \$COPIES; do echo \${c%%:*}; done)
         exit 1
       fi
     done
   done
-  echo 'both copies answer 200: deploy ok'
+  echo \"every copy here answers 200 (\$(echo \$COPIES | wc -w) of them): deploy ok\"
   ls -1dt /srv/quizspace/releases/*/ | tail -n +4 | xargs -r rm -rf   # keep the newest three"; then
   # Hostinger went back to the release before: Oracle goes back with it (or out of rotation if it does not have that one).
   [ "$ORACLE" = 1 ] && { ssh_ "bash -s -- $HPREV" < "$(dirname "$0")/oracle/switch.sh" || true; }
