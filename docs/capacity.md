@@ -4,7 +4,27 @@ Measured on the live site on 2026-10-26 with test students only (method and tool
 real moment is a mock test that everyone starts in the same minute and finishes together. The test acts that out: each student
 opens the site, checks who they are, opens the dashboard, opens the paper, answers, submits, opens the result.
 
-## The answer
+## The answer (since the 8-core Hostinger, 2026-10-26 20:00 IST)
+
+**1,000 students can start a mock test in the same minute and submit together** (1 request in 5,999 failed; 1,000 of 1,000
+papers opened, 999 of 1,000 tests saved), but slowly: the dashboard 1.6 s typical and 6.4 s for the slowest 5%, a submit 2.6 s
+typical and 9.7 s for the slowest 5%. **600 in a minute is fast**: 0 of 3,600 failed, the dashboard 0.17 s (0.9 s), opening the
+paper 0.3 s (0.8 s). 1,500 in a minute broke: 7.4% of requests over 30 s, 311 tests not saved in time.
+
+| Students starting in the same minute | 4 copies (19:05 IST) | 8 copies, 6 on the 8-core Hostinger (20:00 IST) |
+|---|---|---|
+| 600 | worked, slow (dashboard 2.1 s / 4.3 s) | fast (dashboard 0.17 s / 0.9 s), 0 failed |
+| 1,000 | broke (6.4% over 30 s) | works, slow (dashboard 1.6 s / 6.4 s), 1 request failed |
+| 1,500 | | broke (7.4% over 30 s) |
+
+**The limit now is the Oracle machine's 2 cores**, which run the database and the data and sign-in services that every page needs.
+At 1,000 and 1,500 Oracle was at 100% while Hostinger had room (32-50% busy during the submits). During a wave of submits a quarter
+of Oracle went to the sign-in service: `POST /api/attempts` checks the student with `auth.getUser()` (a call to GoTrue, which reads the
+database), where pages check the signed token locally (`getClaims()`). Next steps, each bigger: that check made locally (a session
+signed out or banned in the last hour would then still submit until its token expires, at most an hour); the database and its
+services on the 8-core machine, with Oracle as the standby.
+
+## Before the 8-core machine
 
 | | Before the fixes (17:30 IST) | After the fixes (19:05 IST) |
 |---|---|---|
