@@ -45,9 +45,18 @@ site copies on Hostinger ──tunnel─ 10.66.0.2:8000 ──►      └─►
 | Standby copy | Hostinger (Docker, the same image) | every change, within seconds | always current | a machine to switch to in minutes |
 | WAL + full backups (WAL-G, encrypted) | R2 `quizspace-db-backups/wal-g` | WAL within ~1 min; full nightly 03:15 IST | 14 days | any minute of those 14 days |
 | Portable dump (`pg_dump`, encrypted) | R2 `quizspace-db-backups/dumps` | nightly 04:00 IST | 30 days | any machine, any processor |
+| The cloud's final state (encrypted) | R2 `quizspace-db-backups/cloud-final` | once, 2026-10-26 | until deleted by hand | the cloud project as it was at the move |
 
-The two encryption secrets (`WALG_LIBSODIUM_KEY`, `DUMP_PASSPHRASE`) are on Oracle (`/srv/supabase/backup.env`), on Hostinger and in
-the laptop's `.env.local`: **without them no backup can be read.**
+The two encryption secrets (`WALG_LIBSODIUM_KEY`, `DUMP_PASSPHRASE`) are on Oracle (`/srv/supabase/backup.env`), on Hostinger
+(`/root/quizspace-backup-keys.env`) and in the laptop's `.env.local` (as `DB_BACKUP_WALG_LIBSODIUM_KEY`, `DB_BACKUP_DUMP_PASSPHRASE`):
+**without them no backup can be read.** The dumps and the cloud's final state open with
+`openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:DUMP_PASSPHRASE`.
+
+**Restore tested on 2026-10-26** (Oracle, a throwaway copy with no network and nothing preloaded): the night's full backup and its WAL
+from R2, replayed to 04:00:36 IST in 67 seconds; the copy opened, and its fingerprint against the live database showed every
+function, policy, trigger, index, column, permission and job identical, all 86 tables present, and only the rows and counters written
+since 04:00 different. The night's dump decrypted and read through to the end; `wal-g wal-verify integrity timeline` found every WAL
+segment from the move to that minute (1,029, no gap).
 
 ## The move (cutover), step by step
 
@@ -86,6 +95,12 @@ the last cloud release (`deploy.sh rollback --switch-backend`), the cloud writab
 of what ours took after the switch: that would have to be carried back by hand, so the decision is made within the first half hour.
 The cloud project stays read-only and untouched for a week as this undo, then it can go.
 
+On 2026-10-26 the cloud was fingerprinted again (identical to the switch, 0 of 1,203 lines) and its final state was put in R2
+(`cloud-final/`: the move's copy, its fingerprints and the cloud's sign-in and data API settings), so deleting the project loses
+nothing. It held no stored files, edge functions or vault secrets, and no other project refers to it. Its organisation
+(`UIofficialwebsite's Org`, Pro) also holds the ERP portal's project: deleting Quiz Space's project does not touch it; changing the
+organisation's plan does.
+
 ## Signed-in visitors
 
 Sessions are copied with everything else, and the cloud's key is kept for checking, so nobody who comes back after the move is
@@ -113,6 +128,10 @@ theirs lost. At 02:30 IST that is about one person.
 - Database changes (migrations) now go to our own database, not the cloud: `npm run db:push` and the Supabase CLI point at the cloud
   project and would fail on its read-only database. Apply them through the tunnel or Studio (`ssh -L 3010:...`).
 - Studio (the dashboard) is the self-hosted one: tables, SQL, users, policies; no usage graphs or advisors.
+- Who still calls a cloud project: the Management API's `GET /v1/projects/<ref>/analytics/endpoints/logs` (`sql`,
+  `iso_timestamp_start`, `iso_timestamp_end`; ClickHouse SQL on the table `logs`, the source in `source`, e.g. `edge_logs`, and the
+  fields in `log_attributes['request.path']`, `['request.headers.user_agent']`, `['request.cf.asOrganization']`...). The old
+  `logs.all` endpoint answers only with a "removed" message, which looks like an empty result to a script that expects rows.
 - The other developer's database changes go to our database now (through the tunnel), not the cloud project.
 - Sign-in is Google only (owner, 2026-10-25): no email is ever sent and none is configured. Email sign-in stays on for the move
   itself (as on the cloud; the move's tests sign in with a magic link made and used at once) and is switched off after it.
