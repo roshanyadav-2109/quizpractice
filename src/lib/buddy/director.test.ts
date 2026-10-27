@@ -4,6 +4,7 @@ import {
   CODE_STUCK_AFTER_SECONDS,
   QUIET_AFTER_ANSWER_SECONDS,
   STUCK_AFTER_SECONDS,
+  clickOffer,
   nextCue,
   type BuddyCueKind,
   type BuddyInput,
@@ -76,4 +77,12 @@ test('programming questions: longer before stuck, tests decide, help points at t
   assert.equal(cue({ code: true, verdict: 'partial' })?.kind, 'wrong')
   assert.equal(cue({ code: true, verdict: 'partial', done: done('wrong') }), null)
   assert.equal(cue({ code: true, verdict: 'right', done: done('wrong') })?.line, 'All tests pass!')
+})
+
+test('a click on a help turn offers the answer, then the steps and the video in turn', () => {
+  assert.equal(clickOffer({ code: false, revealed: false, solutions: null, turn: 0 })?.action, 'reveal')
+  assert.equal(clickOffer({ code: false, revealed: true, solutions: both, turn: 0 })?.action, 'solution')
+  assert.equal(clickOffer({ code: false, revealed: true, solutions: both, turn: 1 })?.action, 'video')
+  assert.equal(clickOffer({ code: false, revealed: true, solutions: { worked: false, video: false }, turn: 0 }), null)
+  assert.equal(clickOffer({ code: true, revealed: false, solutions: null, turn: 0 }), null)
 })

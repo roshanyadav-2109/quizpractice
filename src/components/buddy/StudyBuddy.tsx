@@ -5,7 +5,7 @@ import { X } from '@/components/ui/icons'
 import { loadSolutions } from '@/components/question/LazySolutionPanel'
 import type { SolutionView } from '@/components/question/SolutionPanel'
 import { parseYouTubeUrl } from '@/lib/youtube/url'
-import { nextCue, type BuddyCue, type BuddyCueKind } from '@/lib/buddy/director'
+import { clickOffer, nextCue, type BuddyAction, type BuddyCue, type BuddyCueKind } from '@/lib/buddy/director'
 import { OPEN_VIDEO_EVENT } from '@/lib/buddy/events'
 import { BuddyEngine } from './engine'
 
@@ -14,6 +14,33 @@ const TUCKED_KEY = 'qs-buddy-tucked'
 const BORED_AFTER_MS = 120_000
 /** Phone and programming questions: a small panda that stays in its corner. */
 const COMPACT_H = 64
+
+/** What it says when clicked, in turn, so a line does not come round again too soon. */
+const CLICK_LINES = [
+  'Hi! Take your time with this one.',
+  'Work it out on paper first, then pick.',
+  'Read every option before you choose.',
+  'If you get stuck, I will offer help after a minute.',
+  'Small steps. You are doing fine.',
+  'Tap me any time. I like the company.',
+]
+const CODE_CLICK_LINES = [
+  'Hi! Test small parts of your code first.',
+  'Read the sample input and output once more.',
+  'If you get stuck, the Solution tab has the approach.',
+  'Tap me any time. I like the company.',
+]
+const WAKE_LINE = 'Oh! I was napping. Back to it?'
+const KICK_LINE = 'Watch this!'
+/** Every third click on a laptop, it kicks the ball. */
+const KICK_EVERY = 3
+
+/** What a click brought: a line, or (on a help turn) an offer of help when there is one to make. */
+interface Said {
+  text: string
+  /** A help turn: every other plain click. `turn` counts them, so the steps and the video take turns. */
+  help: { turn: number } | null
+}
 
 export interface StudyBuddyProps {
   questionId: string
@@ -52,6 +79,34 @@ export function StudyBuddy(props: StudyBuddyProps) {
   const holding = useRef(false)
   const [h, setH] = useState(compact ? COMPACT_H : 110)
   const [tucked, setTucked] = useState(false)
+  // A click gets a word back, folded away after a moment.
+  const clicks = useRef(0)
+  const plain = useRef(0)
+  const lineAt = useRef(0)
+  const helpAt = useRef(0)
+  const [said, setSaid] = useState<Said | null>(null)
+  const saidOpen = useRef(false)
+  useEffect(() => {
+    saidOpen.current = said !== null
+    if (!said) return
+    // An offer stays long enough to be taken up; a passing word goes sooner.
+    const timer = setTimeout(() => setSaid(null), said.help ? 7_000 : 3_500)
+    return () => clearTimeout(timer)
+  }, [said])
+  const clicked = () => {
+    const n = ++clicks.current
+    const kick = !compact && n % KICK_EVERY === 0
+    const wasAsleep = engine.current?.poke({ kick }) ?? false
+    if (wasAsleep) return setSaid({ text: WAKE_LINE, help: null })
+    if (kick) return setSaid({ text: KICK_LINE, help: null })
+    const lines = props.code ? CODE_CLICK_LINES : CLICK_LINES
+    // Plain clicks take turns: a friendly line (the next one each time), then an offer of help.
+    // A help turn keeps the next line in hand (said only if there is no help to offer), so no line is skipped.
+    const helpTurn = ++plain.current % 2 === 0
+    const text = lines[lineAt.current % lines.length]
+    if (!helpTurn) lineAt.current++
+    setSaid({ text, help: helpTurn ? { turn: helpAt.current++ } : null })
+  }
 
   // As tall as the strip allows: its box is 1.25 times as wide as it is tall.
   useLayoutEffect(() => {
@@ -83,7 +138,8 @@ export function StudyBuddy(props: StudyBuddyProps) {
     const created = new BuddyEngine(parts as { [K in keyof typeof parts]: HTMLElement }, {
       compact,
       boredAfterMs: BORED_AFTER_MS,
-      holding: () => holding.current,
+      // No play while a bubble is up: help, or a word after a click.
+      holding: () => holding.current || saidOpen.current,
       onTucked: (value) => {
         setTucked(value)
         try {
@@ -114,11 +170,20 @@ export function StudyBuddy(props: StudyBuddyProps) {
       className={`qs-buddy-stage pointer-events-none absolute bottom-0 z-20 ${compact ? 'right-2 w-24' : 'right-3'}`}
       style={compact ? { height: COMPACT_H * 3 } : { width: 'calc((100% - 56rem) / 2 + 0.5rem)', height: 300 }}
     >
-      <Cues key={questionId} {...props} engineRef={engine} holdingRef={holding} tucked={tucked} h={h} />
+      <Cues
+        key={questionId}
+        {...props}
+        engineRef={engine}
+        holdingRef={holding}
+        tucked={tucked}
+        h={h}
+        said={said}
+        onSaidClose={() => setSaid(null)}
+      />
       <div ref={buddy} className={`qs-buddy ${compact ? 'qs-buddy-compact' : ''}`} style={{ '--h': `${h}px` } as React.CSSProperties}>
         <div ref={shadow} className="qs-buddy-shadow" />
         <div ref={ballShadow} className="qs-buddy-ball-shadow" style={compact ? { opacity: 0 } : undefined} />
-        <div ref={body} className="qs-buddy-body pointer-events-auto" onClick={() => engine.current?.poke()} role="presentation">
+        <div ref={body} className="qs-buddy-body pointer-events-auto" onClick={clicked} role="presentation">
           <div ref={stack} className="qs-buddy-breathe" />
         </div>
         <div className="qs-buddy-zzz" aria-hidden="true">
@@ -183,7 +248,17 @@ function Cues({
   holdingRef,
   tucked,
   h,
-}: StudyBuddyProps & { engineRef: React.RefObject<BuddyEngine | null>; holdingRef: React.RefObject<boolean>; tucked: boolean; h: number }) {
+  said,
+  onSaidClose,
+}: StudyBuddyProps & {
+  engineRef: React.RefObject<BuddyEngine | null>
+  holdingRef: React.RefObject<boolean>
+  tucked: boolean
+  h: number
+  /** What a click brought, shown when there is no help cue of its own to give. */
+  said: Said | null
+  onSaidClose: () => void
+}) {
   const [seconds, setSeconds] = useState(0)
   const [loaded, setLoaded] = useState<{ worked: boolean; video: boolean } | null>(null)
   const [done, setDone] = useState<ReadonlySet<BuddyCueKind>>(() => new Set())
@@ -251,13 +326,58 @@ function Cues({
     return () => clearTimeout(timer)
   }, [kind, hideAfter])
 
-  if (!cue) return null
+  const run = (action: BuddyAction | null) => {
+    if (action === 'reveal') onReveal()
+    else if (action === 'solution') onShowSolution()
+    else if (action === 'video') window.dispatchEvent(new Event(OPEN_VIDEO_EVENT))
+  }
+
+  if (!cue) {
+    if (!said || tucked) return null
+    // A help turn offers what fits where the student is; with nothing to offer, the friendly line instead.
+    const offer = said.help
+      ? clickOffer({ code, revealed, solutions: canLoadSolutions ? loaded : NO_SOLUTIONS, turn: said.help.turn })
+      : null
+    const text = offer?.line ?? said.text
+    return (
+      <div
+        key={text}
+        role="status"
+        className={`qs-buddy-bubble pointer-events-auto absolute right-0 rounded-[14px] border border-rule bg-surface px-3.5 py-3 text-ui text-ink shadow-[0_10px_30px_-12px_rgb(15_18_32/0.35)] ${
+          compact ? 'w-[15rem] max-w-[calc(100vw-1.5rem)]' : 'w-[max(100%,15rem)]'
+        }`}
+        style={{ bottom: Math.round(h * 0.95) }}
+      >
+        <div className="flex items-start gap-2">
+          <p className="min-w-0 flex-1 leading-snug">{text}</p>
+          <button
+            type="button"
+            onClick={onSaidClose}
+            aria-label="Close"
+            className="-mt-1 -mr-1.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ink-faint hover:bg-surface-2 hover:text-ink"
+          >
+            <X size={12} />
+          </button>
+        </div>
+        {offer ? (
+          <button
+            type="button"
+            onClick={() => {
+              onSaidClose()
+              run(offer.action)
+            }}
+            className="mt-2.5 inline-flex h-8 items-center rounded-full bg-ink px-3.5 text-meta font-medium text-surface transition-opacity hover:opacity-85"
+          >
+            {offer.actionLabel}
+          </button>
+        ) : null}
+      </div>
+    )
+  }
   const finish = () => setDone((current) => new Set(current).add(cue.kind))
   const act = (shown: BuddyCue) => {
     finish()
-    if (shown.action === 'reveal') onReveal()
-    else if (shown.action === 'solution') onShowSolution()
-    else if (shown.action === 'video') window.dispatchEvent(new Event(OPEN_VIDEO_EVENT))
+    run(shown.action)
   }
 
   return (

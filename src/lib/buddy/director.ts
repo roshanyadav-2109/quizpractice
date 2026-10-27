@@ -122,3 +122,30 @@ export function nextCue(input: BuddyInput): BuddyCue | null {
   }
   return null
 }
+
+export interface ClickOffer {
+  line: string
+  action: BuddyAction
+  actionLabel: string
+}
+
+/**
+ * What the buddy offers when clicked on a help turn (every other click): the answer while it is still hidden, then the
+ * worked steps and the teacher's video in turn. Nothing on a programming question, whose help is on its Solution tab,
+ * and nothing when there is nothing to offer (then the click gets a friendly line instead).
+ */
+export function clickOffer(input: {
+  code: boolean
+  revealed: boolean
+  solutions: { worked: boolean; video: boolean } | null
+  /** Counts the help turns, so steps and video take turns. */
+  turn: number
+}): ClickOffer | null {
+  const { code, revealed, solutions, turn } = input
+  if (code) return null
+  if (!revealed) return { line: 'Want to see the answer and how it is done?', action: 'reveal', actionLabel: 'Show me' }
+  const offers: ClickOffer[] = []
+  if (solutions?.worked) offers.push({ line: 'The steps are just below.', action: 'solution', actionLabel: 'Take me there' })
+  if (solutions?.video) offers.push({ line: 'A teacher explained this one. Watch it?', action: 'video', actionLabel: 'Watch it' })
+  return offers.length > 0 ? offers[turn % offers.length] : null
+}
