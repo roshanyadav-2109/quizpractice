@@ -1257,34 +1257,76 @@ type MyAnswerRow = {
   attempts: { user_id: string; submitted_at: string }
 }
 
+/** Attempts per page of `submittedAnswers`: each carries every one of its answers, so a page stays a few thousand rows. */
+const ATTEMPTS_PAGE = 100
+
 /**
- * Every answer of the student's submitted papers, oldest first, read as the
- * student. The dashboard's analytics and its mistake bank both start from
- * these rows (each in its own cache): one read in a request serves both, where
- * a dashboard after a submit read them twice. Outside a page render React's
- * cache does not hold, and each caller reads them itself, as before.
+ * The answers of a student's submitted papers, each with its attempt's user_id and submitted_at, in the order of the
+ * answers' ids and at most `cap` of them: the same rows, in the same order and shape, as reading `attempt_answers`
+ * through `attempts!inner(user_id, submitted_at)` ordered by id gave, read the other way round.
+ *
+ * Read from the answers' side, Postgres walked every student's answers in id order on every page, to keep this
+ * student's (70–150 ms a read in October 2026, and growing with every answer anyone submitted). Read from the
+ * student's attempts, it finds the attempts by student (attempts_user_idx) and each one's answers by attempt
+ * (attempt_answers_attempt_idx), whatever the size of the table. The answers are then put in id order and cut at the
+ * cap here, so callers get the same rows in the same order as before.
+ */
+async function submittedAnswers<Row extends object>(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  columns: string,
+  cap: number,
+  { markedOnly = false }: { markedOnly?: boolean } = {},
+): Promise<(Row & { attempts: { user_id: string; submitted_at: string } })[]> {
+  type Attempt = { user_id: string; submitted_at: string; attempt_answers: ({ id: string } & Row)[] | null }
+  const found: { id: string; row: Row & { attempts: { user_id: string; submitted_at: string } } }[] = []
+  // A plain string: the client's select-string types cannot follow one built from `columns`.
+  const select: string = `user_id, submitted_at, attempt_answers(id, ${columns})`
+  // Embedded rows come back as jsonb, keys in jsonb's order; each row is rebuilt with its columns in the order asked for.
+  const names = columns.split(',').map((name) => name.trim())
+  for (let from = 0; ; from += ATTEMPTS_PAGE) {
+    const query = supabase.from('attempts').select(select).eq('user_id', userId).not('submitted_at', 'is', null)
+    // `filter` sends what `not(…, 'is', null)` does (attempt_answers.is_correct=not.is.null), without its narrowed types.
+    const { data } = await (markedOnly ? query.filter('attempt_answers.is_correct', 'not.is', null) : query)
+      .order('id')
+      .range(from, from + ATTEMPTS_PAGE - 1)
+    const page = (data ?? []) as unknown as Attempt[]
+    for (const attempt of page) {
+      for (const answer of attempt.attempt_answers ?? []) {
+        const fields = answer as unknown as Record<string, unknown>
+        found.push({
+          id: answer.id,
+          row: {
+            ...(Object.fromEntries(names.map((name) => [name, fields[name]])) as Row),
+            attempts: { user_id: attempt.user_id, submitted_at: attempt.submitted_at },
+          },
+        })
+      }
+    }
+    if (page.length < ATTEMPTS_PAGE) break
+  }
+  // Postgres orders a uuid by its bytes, which is the order of its lower-case text.
+  found.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  return found.slice(0, cap).map(({ row }) => row)
+}
+
+/**
+ * Every answer of the student's submitted papers, read as the student. The
+ * dashboard's analytics and its mistake bank both start from these rows (each
+ * in its own cache): one read in a request serves both, where a dashboard
+ * after a submit read them twice. Outside a page render React's cache does not
+ * hold, and each caller reads them itself, as before.
  */
 const myAnswerRowsHeld = cache((userId: string): { userId: string; rows?: Promise<MyAnswerRow[]> } => ({ userId }))
 
 function myAnswerRows(supabase: Awaited<ReturnType<typeof createClient>>, userId: string): Promise<MyAnswerRow[]> {
   const held = myAnswerRowsHeld(userId)
-  held.rows ??= (async () => {
-    const rows: MyAnswerRow[] = []
-    const PAGE = 1000
-    for (let from = 0; from < ANSWER_ROWS_CAP; from += PAGE) {
-      const { data } = await supabase
-        .from('attempt_answers')
-        .select('attempt_id, question_id, is_correct, response, time_spent_seconds, attempts!inner(user_id, submitted_at)')
-        .eq('attempts.user_id', userId)
-        .not('attempts.submitted_at', 'is', null)
-        .order('id')
-        .range(from, from + PAGE - 1)
-      const page = (data ?? []) as unknown as MyAnswerRow[]
-      rows.push(...page)
-      if (page.length < PAGE) break
-    }
-    return rows
-  })()
+  held.rows ??= submittedAnswers<Omit<MyAnswerRow, 'attempts'>>(
+    supabase,
+    userId,
+    'attempt_id, question_id, is_correct, response, time_spent_seconds',
+    ANSWER_ROWS_CAP,
+  )
   return held.rows
 }
 
@@ -1671,23 +1713,14 @@ export async function getMistakeBank(): Promise<MistakeItem[]> {
         if (row.is_correct !== null) add(row.question_id, { at: row.attempts.submitted_at, correct: row.is_correct })
       }
     } else {
-      for (let from = 0; from < 20_000; from += PAGE) {
-        const { data } = await supabase
-          .from('attempt_answers')
-          .select('question_id, is_correct, attempts!inner(user_id, submitted_at)')
-          .eq('attempts.user_id', userId)
-          .not('attempts.submitted_at', 'is', null)
-          .not('is_correct', 'is', null)
-          .order('id')
-          .range(from, from + PAGE - 1)
-        const page = (data ?? []) as unknown as {
-          question_id: string
-          is_correct: boolean
-          attempts: { submitted_at: string }
-        }[]
-        for (const row of page) add(row.question_id, { at: row.attempts.submitted_at, correct: row.is_correct })
-        if (page.length < PAGE) break
-      }
+      const marked = await submittedAnswers<{ question_id: string; is_correct: boolean }>(
+        supabase,
+        userId,
+        'question_id, is_correct',
+        20_000,
+        { markedOnly: true },
+      )
+      for (const row of marked) add(row.question_id, { at: row.attempts.submitted_at, correct: row.is_correct })
     }
     for (let from = 0; from < 20_000; from += PAGE) {
       const { data } = await supabase
