@@ -1,12 +1,12 @@
 /**
  * What a recording is made in: the container, the codecs and the bitrate.
  *
- * The studio records one 1920 × 1080 canvas (1280 × 720 on a device too slow for that) — board, question card and an
- * optional webcam bubble — plus one microphone track. A board is mostly white paper with a few moving lines, so it
- * compresses far better than camera video: a 4 Mbps ceiling for VP9 at 1080p keeps handwriting and the question's
- * small text sharp, and a still board costs far less than the ceiling. A five-minute explanation is about 150 MB at worst,
- * usually well under half that. Every byte counts twice — once in the browser's storage while recording, once on the way
- * to YouTube — so the ceiling is no higher than 1080p needs.
+ * The studio records one 2560 × 1440 canvas (1280 × 720 on a device too slow for that; why 1440p: compositor.ts) — board,
+ * question card and an optional webcam bubble — plus one microphone track. A board is mostly white paper with a few
+ * moving lines, so it compresses far better than camera video: a 5 Mbps ceiling for VP9 at 1440p keeps handwriting and
+ * the question's small text sharp, and a still board costs far less than the ceiling (a still test board came to under
+ * 200 kbps). A five-minute explanation is under 190 MB at worst, usually a small part of that. Every byte counts twice —
+ * once in the browser's storage while recording, once on the way to YouTube — so the ceiling is no higher than needed.
  *
  * WebM (VP9, then VP8, with Opus) where the browser can record it; MP4
  * (H.264 with AAC) on Safari and the iPad, which record MP4 reliably and WebM
@@ -15,8 +15,8 @@
  * Pure: no browser globals here, so the choice can be tested.
  */
 
-/** Target video bitrate, in bits per second: a ceiling for a board at 1080p30 (a still board uses far less). */
-export const VIDEO_BITS_PER_SECOND = 4_000_000
+/** Target video bitrate, in bits per second: a ceiling for a board at 1440p30 (a still board uses far less). */
+export const VIDEO_BITS_PER_SECOND = 5_000_000
 /** Speech in Opus or AAC. */
 export const AUDIO_BITS_PER_SECOND = 96_000
 /** Frames per second asked of the canvas. The compositor sends a frame at this rate even when nothing moves. */

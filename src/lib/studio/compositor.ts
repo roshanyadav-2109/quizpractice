@@ -1,9 +1,14 @@
 import type { WhiteboardHandle } from '@/components/board/Whiteboard'
 
 /**
- * The picture that is recorded: one canvas, drawn in layers, laid out on a 1280 × 720 grid and recorded at 1920 × 1080 (every
- * measure below is in grid units; the canvas scales them by 1.5, so handwriting and text are drawn sharp at 1080p, not
- * enlarged from 720p). A device that cannot keep up with 1080p records at 720p instead.
+ * The picture that is recorded: one canvas, drawn in layers, laid out on a 1280 × 720 grid and recorded at 2560 × 1440 (every
+ * measure below is in grid units; the canvas scales them by 2, so handwriting and text are drawn sharp at 1440p, not
+ * enlarged from 720p). A device that cannot keep up records at 720p instead.
+ *
+ * Why 1440p and not 1080p: YouTube gives a 1080p upload AV1 copies and sends a computer without AV1 decoding in hardware
+ * the AV1 copy at 240p, whatever its screen or connection. A 1440p upload gets VP9 and H.264 copies at every size, which
+ * every computer decodes, and an embed then plays it at 1080p (tested 27 Oct 2026: same browser, 1440p upload 1080p,
+ * 1080p upload 240p).
  *
  *   1. The board, over the whole frame, from its vectors at this size
  *      (WhiteboardHandle.paint) — never an upscaled copy of the screen.
@@ -29,16 +34,16 @@ import type { WhiteboardHandle } from '@/components/board/Whiteboard'
 export const FRAME_W = 1280
 export const FRAME_H = 720
 
-/** 1080p is 1.5 times the layout grid. */
-const FULL_HD_SCALE = 1.5
+/** 1440p is twice the layout grid. */
+const QHD_SCALE = 2
 
 /**
- * How many canvas pixels there are to a grid unit: 1.5 (1920 × 1080), or 1 (1280 × 720) on a device with fewer than four
- * processor threads, which cannot draw and encode 1080p at 30 frames a second without dropping frames.
+ * How many canvas pixels there are to a grid unit: 2 (2560 × 1440), or 1 (1280 × 720) on a device with fewer than four
+ * processor threads, which cannot draw and encode that at 30 frames a second without dropping frames.
  */
 export function outputScale(): number {
   const threads = typeof navigator === 'undefined' ? 4 : navigator.hardwareConcurrency || 4
-  return threads >= 4 ? FULL_HD_SCALE : 1
+  return threads >= 4 ? QHD_SCALE : 1
 }
 
 /** Space between the card or bubble and the frame's edge. */
