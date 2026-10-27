@@ -179,12 +179,17 @@ export class BuddyEngine {
     })
   }
 
-  poke() {
+  /** Clicked: wakes up if asleep, else a hop, or a kick of the ball when asked (not on a phone). Says if it was asleep. */
+  poke({ kick = false } = {}): boolean {
+    const wasAsleep = this.asleep
     this.onActive()
-    this.act(async () => {
+    this.nextPlay = Date.now() + 8_000
+    this.act(async (still) => {
       if (this.asleep) return this.wakeUp()
+      if (kick && !this.o.compact && !this.reduced) return this.kick(still)
       await this.hop()
     })
+    return wasAsleep
   }
 
   tuck() {
