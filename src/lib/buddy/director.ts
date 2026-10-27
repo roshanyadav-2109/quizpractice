@@ -9,9 +9,9 @@
 export type BuddyCueKind = 'stuck' | 'wrong' | 'partial' | 'video' | 'happy'
 
 /** The pose the panda takes while it says the cue. */
-export type BuddyReaction = 'stuck' | 'wrong' | 'video' | 'happy'
+export type BuddyReaction = 'stuck' | 'wrong' | 'video' | 'happy' | 'wave'
 
-export type BuddyAction = 'reveal' | 'solution' | 'video'
+export type BuddyAction = 'reveal' | 'solution' | 'video' | 'discuss'
 
 export interface BuddyCue {
   kind: BuddyCueKind
@@ -123,6 +123,17 @@ export function nextCue(input: BuddyInput): BuddyCue | null {
   return null
 }
 
+/**
+ * Once per paper, a few seconds after the first question opens, the buddy waves and points at the discussion: every
+ * question has one, where students talk it over.
+ */
+export const DISCUSS_INVITE_AFTER_MS = 5_000
+export const DISCUSS_INVITE: ClickOffer = {
+  line: 'You can discuss this question with friends.',
+  action: 'discuss',
+  actionLabel: 'Start a discussion',
+}
+
 export interface ClickOffer {
   line: string
   action: BuddyAction
@@ -131,7 +142,7 @@ export interface ClickOffer {
 
 /**
  * What the buddy offers when clicked on a help turn (every other click): the answer while it is still hidden, then the
- * worked steps and the teacher's video in turn. Nothing on a programming question, whose help is on its Solution tab,
+ * worked steps, the teacher's video and the discussion in turn. Nothing on a programming question, whose help is on its Solution tab,
  * and nothing when there is nothing to offer (then the click gets a friendly line instead).
  */
 export function clickOffer(input: {
@@ -147,5 +158,6 @@ export function clickOffer(input: {
   const offers: ClickOffer[] = []
   if (solutions?.worked) offers.push({ line: 'The steps are just below.', action: 'solution', actionLabel: 'Take me there' })
   if (solutions?.video) offers.push({ line: 'A teacher explained this one. Watch it?', action: 'video', actionLabel: 'Watch it' })
+  offers.push({ line: 'Talk this one over with friends in the discussion.', action: 'discuss', actionLabel: 'Discuss' })
   return offers.length > 0 ? offers[turn % offers.length] : null
 }

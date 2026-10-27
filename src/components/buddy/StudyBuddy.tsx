@@ -1,11 +1,19 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { X } from '@/components/ui/icons'
 import { loadSolutions } from '@/components/question/LazySolutionPanel'
 import type { SolutionView } from '@/components/question/SolutionPanel'
 import { parseYouTubeUrl } from '@/lib/youtube/url'
-import { clickOffer, nextCue, type BuddyAction, type BuddyCue, type BuddyCueKind } from '@/lib/buddy/director'
+import {
+  DISCUSS_INVITE,
+  DISCUSS_INVITE_AFTER_MS,
+  clickOffer,
+  nextCue,
+  type BuddyAction,
+  type BuddyCue,
+  type BuddyCueKind,
+} from '@/lib/buddy/director'
 import { OPEN_VIDEO_EVENT } from '@/lib/buddy/events'
 import { BuddyEngine } from './engine'
 
@@ -58,6 +66,8 @@ export interface StudyBuddyProps {
   onReveal: () => void
   /** Brings the worked solution into view. */
   onShowSolution: () => void
+  /** Opens the question's discussion. */
+  onDiscuss: () => void
 }
 
 /**
@@ -86,6 +96,14 @@ export function StudyBuddy(props: StudyBuddyProps) {
   const helpAt = useRef(0)
   const [said, setSaid] = useState<Said | null>(null)
   const saidOpen = useRef(false)
+  // Once per paper: a few seconds in, it waves and points at the discussion.
+  const [invite, setInvite] = useState<'waiting' | 'due' | 'done'>('waiting')
+  const inviteOpen = useRef(false)
+  const inviteDone = useCallback(() => setInvite('done'), [])
+  useEffect(() => {
+    const timer = setTimeout(() => setInvite((now) => (now === 'waiting' ? 'due' : now)), DISCUSS_INVITE_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [])
   useEffect(() => {
     saidOpen.current = said !== null
     if (!said) return
@@ -139,7 +157,7 @@ export function StudyBuddy(props: StudyBuddyProps) {
       compact,
       boredAfterMs: BORED_AFTER_MS,
       // No play while a bubble is up: help, or a word after a click.
-      holding: () => holding.current || saidOpen.current,
+      holding: () => holding.current || saidOpen.current || inviteOpen.current,
       onTucked: (value) => {
         setTucked(value)
         try {
@@ -179,6 +197,9 @@ export function StudyBuddy(props: StudyBuddyProps) {
         h={h}
         said={said}
         onSaidClose={() => setSaid(null)}
+        invite={invite === 'due'}
+        inviteOpenRef={inviteOpen}
+        onInviteDone={inviteDone}
       />
       <div ref={buddy} className={`qs-buddy ${compact ? 'qs-buddy-compact' : ''}`} style={{ '--h': `${h}px` } as React.CSSProperties}>
         <div ref={shadow} className="qs-buddy-shadow" />
@@ -250,6 +271,10 @@ function Cues({
   h,
   said,
   onSaidClose,
+  onDiscuss,
+  invite,
+  inviteOpenRef,
+  onInviteDone,
 }: StudyBuddyProps & {
   engineRef: React.RefObject<BuddyEngine | null>
   holdingRef: React.RefObject<boolean>
@@ -258,6 +283,10 @@ function Cues({
   /** What a click brought, shown when there is no help cue of its own to give. */
   said: Said | null
   onSaidClose: () => void
+  /** The once-a-paper invitation to the discussion is due. */
+  invite: boolean
+  inviteOpenRef: React.RefObject<boolean>
+  onInviteDone: () => void
 }) {
   const [seconds, setSeconds] = useState(0)
   const [loaded, setLoaded] = useState<{ worked: boolean; video: boolean } | null>(null)
@@ -306,6 +335,22 @@ function Cues({
   const kind = cue?.kind ?? null
   const pose = cue?.pose ?? null
   const hideAfter = cue?.hideAfterMs ?? 0
+  // The invitation waits for any help cue or clicked word to clear, and never shows while tucked away.
+  const inviting = invite && !cue && !said && !tucked
+
+  // While inviting it waves, and folds the invitation away after a while if nobody takes it up.
+  useEffect(() => {
+    inviteOpenRef.current = inviting
+    const engine = engineRef.current
+    if (!inviting || !engine) return
+    engine.react('wave')
+    const timer = setTimeout(onInviteDone, 9_000)
+    return () => {
+      clearTimeout(timer)
+      inviteOpenRef.current = false
+      engine.calm()
+    }
+  }, [inviting, engineRef, inviteOpenRef, onInviteDone])
 
   // The panda takes the cue's pose while the bubble shows, and goes back to waiting after.
   useEffect(() => {
@@ -330,6 +375,41 @@ function Cues({
     if (action === 'reveal') onReveal()
     else if (action === 'solution') onShowSolution()
     else if (action === 'video') window.dispatchEvent(new Event(OPEN_VIDEO_EVENT))
+    else if (action === 'discuss') onDiscuss()
+  }
+
+  if (inviting) {
+    return (
+      <div
+        role="status"
+        className={`qs-buddy-bubble pointer-events-auto absolute right-0 rounded-[14px] border border-rule bg-surface px-3.5 py-3 text-ui text-ink shadow-[0_10px_30px_-12px_rgb(15_18_32/0.35)] ${
+          compact ? 'w-[15rem] max-w-[calc(100vw-1.5rem)]' : 'w-[max(100%,15rem)]'
+        }`}
+        style={{ bottom: Math.round(h * 0.95) }}
+      >
+        <div className="flex items-start gap-2">
+          <p className="min-w-0 flex-1 leading-snug">{DISCUSS_INVITE.line}</p>
+          <button
+            type="button"
+            onClick={onInviteDone}
+            aria-label="Not now"
+            className="-mt-1 -mr-1.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ink-faint hover:bg-surface-2 hover:text-ink"
+          >
+            <X size={12} />
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            onInviteDone()
+            run(DISCUSS_INVITE.action)
+          }}
+          className="mt-2.5 inline-flex h-8 items-center rounded-full bg-ink px-3.5 text-meta font-medium text-surface transition-opacity hover:opacity-85"
+        >
+          {DISCUSS_INVITE.actionLabel}
+        </button>
+      </div>
+    )
   }
 
   if (!cue) {

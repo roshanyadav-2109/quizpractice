@@ -83,6 +83,7 @@ test('a click on a help turn offers the answer, then the steps and the video in 
   assert.equal(clickOffer({ code: false, revealed: false, solutions: null, turn: 0 })?.action, 'reveal')
   assert.equal(clickOffer({ code: false, revealed: true, solutions: both, turn: 0 })?.action, 'solution')
   assert.equal(clickOffer({ code: false, revealed: true, solutions: both, turn: 1 })?.action, 'video')
-  assert.equal(clickOffer({ code: false, revealed: true, solutions: { worked: false, video: false }, turn: 0 }), null)
+  assert.equal(clickOffer({ code: false, revealed: true, solutions: both, turn: 2 })?.action, 'discuss')
+  assert.equal(clickOffer({ code: false, revealed: true, solutions: { worked: false, video: false }, turn: 0 })?.action, 'discuss')
   assert.equal(clickOffer({ code: true, revealed: false, solutions: null, turn: 0 }), null)
 })
