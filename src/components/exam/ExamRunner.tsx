@@ -992,6 +992,10 @@ export function ExamRunner(props: ExamRunnerProps) {
               canLoadSolutions={isSignedIn}
               onReveal={() => (isSignedIn ? checkAnswer(question.id) : askToSignIn(question.number))}
               onShowSolution={() => solutionAnchor.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              onDiscuss={() => {
+                setDrawerOpen(false)
+                setDiscussionOpen(true)
+              }}
             />
           ) : null}
           {/* From a tablet up only: on a phone the video plays inside the solution below (SolutionPanel). */}

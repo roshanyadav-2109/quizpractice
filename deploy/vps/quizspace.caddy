@@ -86,12 +86,12 @@
 		}
 	}
 
-	# 1b. The site's own pictures and files (art, brand, showcase, promo, the shell runtime): shared caching. Cloudflare keeps one copy
+	# 1b. The site's own pictures and files (art, brand, showcase, promo, the study buddy's panda, the shell runtime): shared caching. Cloudflare keeps one copy
 	#     for every visitor for a week (s-maxage), a browser for an hour; deploy.sh clears Cloudflare's copies on every deploy, so a
 	#     picture that was replaced shows at once. Next.js sends these with max-age=0 otherwise, so every visit asked again.
 	#     ONLY these folders: question pictures (Cloudinary, img.unknowniitians.com, anything under /api) are never cached by a rule
 	#     here, by the owner's rule. Only a successful answer gets this; a missing file (4xx) falls under rule 2 below and is not kept.
-	@ownFiles path /art/* /brand/* /showcase/* /promo/* /runtimes/*
+	@ownFiles path /art/* /brand/* /showcase/* /promo/* /buddy/* /runtimes/*
 	header @ownFiles >Cache-Control "public, max-age=3600, s-maxage=604800, stale-while-revalidate=86400" {
 		match status 2xx 304
 	}
