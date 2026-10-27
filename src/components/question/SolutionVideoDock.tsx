@@ -6,6 +6,7 @@ import { parseYouTubeUrl } from '@/lib/youtube/url'
 import { CleanPlayer, type VideoSource } from '@/components/video/CleanPlayer'
 import { fetchYouTube } from '@/lib/video-client'
 import { loadSolutions } from './LazySolutionPanel'
+import { OPEN_VIDEO_EVENT } from '@/lib/buddy/events'
 
 /** The folded card: as wide as the white space before the question starts, within these bounds. */
 const MIN_CARD_W = 112
@@ -89,6 +90,13 @@ function Frame({ video, bounds, column, caption }: { video: VideoSource | null; 
     observer.observe(pane)
     return () => observer.disconnect()
   }, [bounds, column])
+
+  // The study buddy's "Watch it" opens the frame (components/buddy).
+  useEffect(() => {
+    const onAsk = () => setOpen(true)
+    window.addEventListener(OPEN_VIDEO_EVENT, onAsk)
+    return () => window.removeEventListener(OPEN_VIDEO_EVENT, onAsk)
+  }, [])
 
   useEffect(() => {
     if (!open) return

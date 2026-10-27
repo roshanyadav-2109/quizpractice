@@ -1110,3 +1110,39 @@ html[data-session]:not([data-viewer='ready']) .viewer-pending {
   animation: none;
   mix-blend-mode: normal;
 }
+
+/*
+  The study buddy (components/buddy): a panda standing on the learning screen's button bar. --h is the height of its
+  pictures' canvas; the panda stands about 87% of it, and the box is 1.25 times as wide as it is tall. Nothing shows
+  below the ground line (the top of the bar) except the legs of the sitting pose, which dangle over the bar's edge.
+*/
+.qs-buddy { position:absolute; right:0; bottom:calc(var(--h) * -.029); width:calc(var(--h) * 1.25); height:var(--h); clip-path:inset(-600% -600% 2.9% -600%); }
+.qs-buddy.qs-buddy-sitting { clip-path:none; }
+.qs-buddy-body { position:absolute; inset:0; transform-origin:40% 97%; cursor:pointer; }
+.qs-buddy-breathe { position:absolute; inset:0; transform-origin:40% 97%; animation:qs-buddy-breathe 3.8s ease-in-out infinite; }
+.qs-buddy-asleep .qs-buddy-breathe { animation-duration:5.2s; }
+@keyframes qs-buddy-breathe { 0%, 100% { transform:scale(1, 1); } 50% { transform:scale(1.012, 1.022); } }
+.qs-buddy-pose { position:absolute; inset:0; width:100%; height:100%; opacity:0; pointer-events:none; user-select:none; }
+.qs-buddy-pose.on { opacity:1; }
+.qs-buddy-shadow { position:absolute; left:40%; bottom:1.5%; width:44%; height:5%; transform:translateX(-50%); border-radius:50%;
+  background:radial-gradient(closest-side, rgb(43 33 24 / .22), rgb(43 33 24 / 0)); transition:opacity .2s; }
+.qs-buddy-ball { position:absolute; left:0; top:0; width:calc(var(--h) * .1596); height:calc(var(--h) * .152); transform-origin:50% 50%; }
+.qs-buddy-ball img { display:block; width:100%; height:100%; }
+.qs-buddy-ball-shadow { position:absolute; left:0; top:0; width:calc(var(--h) * .14); height:calc(var(--h) * .025); transform-origin:0 50%; border-radius:50%;
+  background:radial-gradient(closest-side, rgb(43 33 24 / .25), rgb(43 33 24 / 0)); }
+.qs-buddy-peek { position:absolute; left:0; bottom:calc(var(--h) * .03); width:100%; height:50%; opacity:0; transform:translateY(100%); cursor:pointer; }
+.qs-buddy-peek img { display:block; width:100%; height:100%; }
+/* The tuck-away button shows on hover, and to the keyboard. */
+.qs-buddy-hide { opacity:0; transition:opacity .15s; }
+.qs-buddy:hover .qs-buddy-hide, .qs-buddy-hide:focus-visible { opacity:1; }
+.qs-buddy-compact .qs-buddy-hide { opacity:.8; width:1.25rem; height:1.25rem; }
+/* Zzz while asleep: three letters drifting up and fading, one after another. */
+.qs-buddy-zzz { position:absolute; left:52%; top:28%; width:30%; height:40%; pointer-events:none; opacity:0; transition:opacity .4s; }
+.qs-buddy-asleep .qs-buddy-zzz { opacity:1; }
+.qs-buddy-zzz span { position:absolute; left:0; bottom:0; font-weight:600; font-size:calc(var(--h) * .09); color:#8f9bb3; opacity:0; animation:qs-buddy-zzz 3.6s ease-out infinite; }
+.qs-buddy-zzz span:nth-child(2) { animation-delay:1.2s; font-size:calc(var(--h) * .07); }
+.qs-buddy-zzz span:nth-child(3) { animation-delay:2.4s; font-size:calc(var(--h) * .055); }
+@keyframes qs-buddy-zzz { 0% { opacity:0; transform:translate(0, 0); } 20% { opacity:1; } 100% { opacity:0; transform:translate(calc(var(--h) * .22), calc(var(--h) * -.34)); } }
+.qs-buddy-bubble { animation:qs-buddy-bubble .35s cubic-bezier(.2, .9, .3, 1.2) .2s both; transform-origin:85% 100%; }
+@keyframes qs-buddy-bubble { from { opacity:0; transform:translateY(6px) scale(.94); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion: reduce) { .qs-buddy-breathe, .qs-buddy-zzz span, .qs-buddy-bubble { animation:none; } }
