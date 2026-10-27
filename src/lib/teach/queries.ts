@@ -391,7 +391,13 @@ async function listMine(which: MineFilter, limit: number): Promise<MyExplanation
   if (!profile) return []
 
   const supabase = await createClient()
-  let query = supabase.from('solutions').select(MINE_SELECT).eq('author_id', profile.id).eq('kind', 'authored')
+  // The desk is for video solutions: a written explanation is neither in progress, sent back nor submitted here.
+  let query = supabase
+    .from('solutions')
+    .select(MINE_SELECT)
+    .eq('author_id', profile.id)
+    .eq('kind', 'authored')
+    .not('video_url', 'is', null)
   if (which === 'drafts') query = query.eq('status', 'pending').is('submitted_at', null)
   if (which === 'changes') query = query.eq('status', 'rejected')
 
