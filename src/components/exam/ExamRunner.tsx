@@ -21,6 +21,7 @@ import { ExamTimer } from './ExamTimer'
 import { FocusMusic } from '@/components/music/FocusMusic'
 import { LazySolutionPanel } from '@/components/question/LazySolutionPanel'
 import { SolutionVideoDock } from '@/components/question/SolutionVideoDock'
+import { StudyBuddy } from '@/components/buddy/StudyBuddy'
 import { BackLink } from '@/components/site/BackLink'
 import { BrandLogo } from '@/components/site/Brand'
 import { DiscussionThread, countDiscussion } from '@/components/question/DiscussionPanel'
@@ -210,6 +211,8 @@ export function ExamRunner(props: ExamRunnerProps) {
   // The free strip to the right of the question column, when the screen is wide enough to leave one.
   const [stripSlot, setStripSlot] = useState<HTMLElement | null>(null)
   const [stripRoom, setStripRoom] = useState(false)
+  // The study buddy stands full size in that strip when it is wide enough; elsewhere (a phone, a narrow window) it is small.
+  const [buddyRoom, setBuddyRoom] = useState(false)
   const [discussionOpen, setDiscussionOpen] = useState(false)
   const [discussionCounts, setDiscussionCounts] = useState<Record<string, number>>({})
   // Learning mode keeps the key back until asked: the questions checked so far.
@@ -235,12 +238,16 @@ export function ExamRunner(props: ExamRunnerProps) {
   const scroller = useRef<HTMLDivElement>(null)
   const questionPane = useRef<HTMLDivElement>(null)
   const questionColumn = useRef<HTMLDivElement>(null)
+  const solutionAnchor = useRef<HTMLDivElement>(null)
   // The question column is at most 56rem wide and centred; when the pane leaves at least 130px on each side of it (room for the 120px card), the
   // study music's card has a place there.
   useEffect(() => {
     const pane = questionPane.current
     if (!pane || typeof ResizeObserver === 'undefined') return
-    const measure = () => setStripRoom((pane.clientWidth - 896) / 2 >= 130)
+    const measure = () => {
+      setStripRoom((pane.clientWidth - 896) / 2 >= 130)
+      setBuddyRoom((pane.clientWidth - 896) / 2 >= 150)
+    }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(pane)
@@ -928,7 +935,7 @@ export function ExamRunner(props: ExamRunnerProps) {
 
               {revealed ? (
                 <>
-                  <div className="mt-6">
+                  <div ref={solutionAnchor} className="mt-6 scroll-mt-6">
                     {learning ? (
                       <LazySolutionPanel questionId={question.id} question={question} />
                     ) : (
@@ -964,6 +971,29 @@ export function ExamRunner(props: ExamRunnerProps) {
             </div>
           </div>
           )}
+          {/* The study buddy, standing on the button bar in the corner (components/buddy). Learning mode only. */}
+          {learning && !graded ? (
+            <StudyBuddy
+              questionId={question.id}
+              compact={!buddyRoom || Boolean(codeSpec)}
+              code={Boolean(codeSpec)}
+              revealed={!codeSpec && revealed}
+              verdict={(() => {
+                if (codeSpec) {
+                  // A programming question's verdict is its last test run.
+                  const r = responses[question.id]
+                  if (!r || !('total' in r) || !r.total) return null
+                  return r.passed === r.total ? 'right' : r.passed > 0 ? 'partial' : 'wrong'
+                }
+                if (!verdict) return null
+                return verdict.isCorrect === true ? 'right' : verdict.partial ? 'partial' : verdict.isCorrect === false ? 'wrong' : null
+              })()}
+              answerKey={JSON.stringify(responses[question.id] ?? null)}
+              canLoadSolutions={isSignedIn}
+              onReveal={() => (isSignedIn ? checkAnswer(question.id) : askToSignIn(question.number))}
+              onShowSolution={() => solutionAnchor.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            />
+          ) : null}
           {/* From a tablet up only: on a phone the video plays inside the solution below (SolutionPanel). */}
           {revealed && learning ? <div className="hidden md:contents"><SolutionVideoDock
               questionId={question.id}
