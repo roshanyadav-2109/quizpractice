@@ -47,7 +47,8 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return indexable
-      ? []
+      ? // The business details page is for the payment gateway's review, opened only from its address: never in search.
+        [{ source: '/business-details', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }] }]
       : [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] }]
   },
   async redirects() {
