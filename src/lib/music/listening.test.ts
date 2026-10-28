@@ -154,6 +154,37 @@ test('report() sends only what is new, and a gap holds a report back without los
   assert.equal(sent[1].report.plays[0].seconds, 100)
 })
 
+test('a report names the screen the song began on, not the page a link has already moved to', () => {
+  let clock = 0
+  let page = '/practice/11111111-1111-4111-8111-111111111111?mode=learning'
+  const sent: MusicReport[] = []
+  const listening = new Listening({ now: () => clock, send: (report) => sent.push(report), page: () => page })
+  listening.start(song('aaaaaaaaaaa'))
+  clock += 150_000
+  // Leaving through a link: the address is the next page's before the player is taken down.
+  page = '/pyq/maths-2/quiz-1/19-jul-2026'
+  listening.close('left')
+  listening.report(true)
+  assert.equal(sent[0].page, '/practice/11111111-1111-4111-8111-111111111111?mode=learning')
+  assert.equal(sent[0].plays[0].ended, 'left')
+
+  // The next song, on another paper, names that one.
+  page = '/practice/22222222-2222-4222-8222-222222222222'
+  listening.start(song('bbbbbbbbbbb'))
+  clock += 20_000
+  page = '/'
+  listening.report(true)
+  assert.equal(sent[1].page, '/practice/22222222-2222-4222-8222-222222222222')
+
+  // A search with no song yet names the screen it was typed on.
+  const alone = new Listening({ now: () => clock, send: (report) => sent.push(report), page: () => page })
+  page = '/mistakes/practice'
+  alone.searched('lofi')
+  page = '/dashboard'
+  alone.report(true)
+  assert.equal(sent[2].page, '/mistakes/practice')
+})
+
 test('long titles and searches are cut to size', () => {
   const { listening, pass } = setup()
   listening.start(song('aaaaaaaaaaa', { title: 'x'.repeat(500), channel: 'y'.repeat(500), source: 'search', station: null, query: 'q'.repeat(500) }))
