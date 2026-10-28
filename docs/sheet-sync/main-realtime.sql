@@ -25,6 +25,8 @@ as $$
     'phone', nullif(btrim(concat_ws(' ', nullif(btrim(p.dial_code), ''), nullif(btrim(p.phone), ''))), ''),
     'created_at', u.created_at, 'last_login', u.last_sign_in_at,
     'provider', u.raw_app_meta_data ->> 'provider', 'role', p.role::text)
+    -- Where the account came from, whom it brought, what it bought: the export's own definition (sheet_main_stats).
+    || coalesce((select to_jsonb(st) - 'user_id' from public.sheet_main_stats(array[p_id]) st), '{}'::jsonb)
   from auth.users u
   left join public.profiles p on p.id = u.id
   where u.id = p_id and u.email is not null;
@@ -109,3 +111,71 @@ drop trigger if exists sheet_notify_group on public.promotional_group_members;
 create trigger sheet_notify_group
   after insert or update of status, group_email on public.promotional_group_members
   for each row execute function public.sheet_notify_group();
+
+-- One person posted again: after their source is kept (and their sharer, whose "Brought in" has grown), and after a
+-- checkout starts, is paid or fails (what they bought, what they started paying for).
+create or replace function public.sheet_post_person(p_user uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare payload jsonb;
+begin
+  if p_user is null then return; end if;
+  payload := public.sheet_user_payload(p_user);
+  if payload is not null then
+    perform public.sheet_post(jsonb_build_object('site', 'main', 'users', jsonb_build_array(payload)));
+  end if;
+exception when others then
+  null;
+end;
+$$;
+revoke all on function public.sheet_post_person(uuid) from public, anon, authenticated;
+
+create or replace function public.sheet_notify_source()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare sharer uuid;
+begin
+  perform public.sheet_post_person(new.user_id);
+  if new.share_id is not null then
+    select sh.sharer_user_id into sharer from public.shares sh where sh.id = new.share_id;
+    if sharer is not null and sharer <> new.user_id then
+      perform public.sheet_post_person(sharer);
+    end if;
+  end if;
+  return new;
+exception when others then
+  return new;
+end;
+$$;
+revoke all on function public.sheet_notify_source() from public, anon, authenticated;
+
+drop trigger if exists sheet_notify_source on public.signup_sources;
+create trigger sheet_notify_source
+  after insert on public.signup_sources
+  for each row execute function public.sheet_notify_source();
+
+create or replace function public.sheet_notify_enrollment()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.sheet_post_person(new.user_id);
+  return new;
+exception when others then
+  return new;
+end;
+$$;
+revoke all on function public.sheet_notify_enrollment() from public, anon, authenticated;
+
+drop trigger if exists sheet_notify_enrollment on public.enrollments;
+create trigger sheet_notify_enrollment
+  after insert or update of status on public.enrollments
+  for each row execute function public.sheet_notify_enrollment();
