@@ -188,11 +188,12 @@ export default async function AdminSolutionsPage({ searchParams }: { searchParam
   if (subjectId) query = query.eq('question.question_sets.question_papers.subject_id', subjectId)
   if (authorId) query = query.eq('author_id', authorId)
 
-  // Review is first come, first served; everything else newest first.
+  // Review is first come, first served; everything else newest first. The id last: many share a time (an import writes
+  // hundreds at once), and without it a page could repeat or skip rows of the one before.
   query =
     tab === 'review'
-      ? query.order('submitted_at', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true })
-      : query.order('updated_at', { ascending: false })
+      ? query.order('submitted_at', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true }).order('id')
+      : query.order('updated_at', { ascending: false }).order('id')
 
   const [result, tree, authorsResult] = await Promise.all([
     query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1),
@@ -222,7 +223,10 @@ export default async function AdminSolutionsPage({ searchParams }: { searchParam
     const search = new URLSearchParams({ status: next.status ?? tab })
     if (subjectId) search.set('subject', subjectId)
     if (authorId) search.set('author', authorId)
-    if (next.page && next.page > 1) search.set('page', String(next.page))
+    // Opening one keeps the page it is on (without it the list went back to page 1 and opened that page's first);
+    // another tab starts at its own first page.
+    const onPage = next.page ?? (next.status ? 1 : page)
+    if (onPage > 1) search.set('page', String(onPage))
     if (next.open) search.set('open', next.open)
     return `${ROUTES.adminSolutions}?${search}`
   }
