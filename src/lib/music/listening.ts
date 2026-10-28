@@ -7,6 +7,8 @@
  *  - Reports are small and few: every 5 minutes while there is something new, when the screen is hidden (at most once a
  *    minute), and when it is left. A play reported again only grows, so a lost report costs nothing but its news.
  *  - Plays shorter than 10 seconds are left out: a tap past a song is not a listen.
+ *  - The screen a report names is the one the latest song began on (or search was typed on), noted at that moment: on
+ *    leaving through a link the address is already the next page's when the last report goes.
  */
 
 export const PLAY_SOURCES = ['station', 'search', 'popular', 'up-next', 'link'] as const
@@ -86,6 +88,8 @@ export class Listening {
   private plays: Play[] = []
   private searches: { q: string; at: number }[] = []
   private sentAt = -Infinity
+  /** The screen the latest song began on, or the latest search was typed on. */
+  private where: string | null = null
   private readonly now: () => number
   private readonly send: (report: MusicReport, leaving: boolean) => void
   private readonly page: () => string
@@ -110,6 +114,7 @@ export class Listening {
   start(song: Song) {
     this.close('finished')
     const at = this.now()
+    this.where = this.page()
     this.plays.push({
       ...song,
       title: song.title.slice(0, 200),
@@ -161,6 +166,7 @@ export class Listening {
   searched(query: string) {
     const q = query.trim().slice(0, 120)
     if (!q || this.searches[this.searches.length - 1]?.q === q) return
+    this.where = this.page()
     this.searches.push({ q, at: this.now() })
     if (this.searches.length > MAX_SEARCHES) this.searches.shift()
   }
@@ -192,7 +198,7 @@ export class Listening {
     this.plays = this.plays.filter((play) => play.ended === null)
     this.searches = []
     if (plays.length === 0 && searches.length === 0) return null
-    return { page: this.page(), plays: plays.slice(-MAX_PLAYS), searches }
+    return { page: this.where ?? this.page(), plays: plays.slice(-MAX_PLAYS), searches }
   }
 
   /** Sends what is new. `gap`: not if a report went less than this long ago (milliseconds). */
