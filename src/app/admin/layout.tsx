@@ -16,6 +16,7 @@ const SECTIONS: { href: string; label: string; adminOnly?: boolean }[] = [
   { href: '/admin/import', label: 'Import' },
   { href: '/admin/review', label: 'Review queue' },
   { href: ROUTES.adminSolutions, label: 'Explanations' },
+  { href: `${ROUTES.adminSolutions}/stats`, label: 'Explanation stats', adminOnly: true },
   { href: ROUTES.adminEducators, label: 'Educators', adminOnly: true },
   { href: ROUTES.adminDuplicates, label: 'Duplicates' },
   { href: '/admin/reports', label: 'Reports' },
