@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { MusicNotes, Pause, Play, SkipBack, SkipForward, Stop, X } from '@/components/ui/icons'
 import { buttonClass } from '@/components/ui/primitives'
 import { SHOW_PLAYER } from '@/lib/music/config'
+import { HIDDEN_GAP_MS, Listening, REPORT_EVERY_MS, type PlayEnding, type PlaySource } from '@/lib/music/listening'
 import { STATIONS } from '@/lib/music/stations'
 import { bandEdges, bandLevels, barHeight, nextPeak } from '@/lib/music/spectrum'
 import type { Hit } from '@/lib/music/search'
@@ -20,6 +21,8 @@ import { parseMusicLink, type MusicSource } from '@/lib/music/youtube'
  *  - Where the player sits is set in src/lib/music/config.ts (SHOW_PLAYER): out of sight, or shown in the corner.
  *  - Closing the panel keeps the music going. Stop, or leaving the screen, ends it.
  *  - The last choice and the volume are remembered on this device. Whether it is playing is not.
+ *  - What a signed-in student plays, for how long and how it ends, and what they search for, is recorded for the site's
+ *    admins (src/lib/music/listening.ts, /admin/music).
  */
 
 const KEY = 'qs-focus-music'
@@ -183,6 +186,15 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
   // The songs already played from the queue (for Previous), and the one playing now.
   const past = useRef<string[]>([])
   const nowId = useRef<string | null>(null)
+  // The record of what is played (src/lib/music/listening.ts), and how the songs of the current pick were chosen: the
+  // first is the one picked, the rest of a search's results play on after it.
+  const listening = useRef<Listening | null>(null)
+  const origin = useRef<{ source: PlaySource; station: string | null; query: string | null; first: boolean }>({
+    source: 'station',
+    station: null,
+    query: null,
+    first: true,
+  })
   const [queueLeft, setQueueLeft] = useState(0)
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<Hit[]>([])
@@ -257,9 +269,31 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
     }
   }, [hinting])
 
+  // The record goes to the server every few minutes, when the screen is hidden (at most once a minute), and when the page
+  // is closed or left.
+  useEffect(() => {
+    const every = window.setInterval(() => listening.current?.report(false), REPORT_EVERY_MS)
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') listening.current?.report(true, HIDDEN_GAP_MS)
+    }
+    const onLeave = () => {
+      listening.current?.close('left')
+      listening.current?.report(true)
+    }
+    document.addEventListener('visibilitychange', onHidden)
+    window.addEventListener('pagehide', onLeave)
+    return () => {
+      window.clearInterval(every)
+      document.removeEventListener('visibilitychange', onHidden)
+      window.removeEventListener('pagehide', onLeave)
+    }
+  }, [])
+
   // Leaving the screen ends the music.
   useEffect(
     () => () => {
+      listening.current?.close('left')
+      listening.current?.report(true)
       window.clearTimeout(startTimer.current)
       try {
         player.current?.destroy()
@@ -306,13 +340,22 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
     }
   }, [open, query])
 
+  // A search goes in the record once the typing has stopped for a moment, not at every letter.
+  useEffect(() => {
+    if (!open || !query.trim()) return
+    const timer = window.setTimeout(() => (listening.current ??= new Listening()).searched(query), 1500)
+    return () => window.clearTimeout(timer)
+  }, [open, query])
+
   function remember(next: Partial<Prefs>) {
     const merged = { ...prefs, ...next }
     setPrefs(merged)
     writePrefs(merged)
   }
 
-  function stop() {
+  /** `how`: what the record says of the song playing, if one is: stopped by the student, or skipped for another pick. */
+  function stop(how: PlayEnding = 'stopped') {
+    listening.current?.close(how)
     window.clearTimeout(startTimer.current)
     try {
       player.current?.destroy()
@@ -334,7 +377,14 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
   }
 
   async function begin(id: string, source: MusicSource, following: string[] = [], first?: Hit) {
-    stop()
+    stop('skipped')
+    const station = STATIONS.some((entry) => entry.id === id) ? id : null
+    const searchedFor = query.trim()
+    origin.current = station
+      ? { source: 'station', station, query: null, first: true }
+      : id === CUSTOM
+        ? { source: 'link', station: null, query: null, first: true }
+        : { source: searchedFor ? 'search' : 'popular', station: null, query: searchedFor || null, first: true }
     queue.current = following
     setQueueLeft(following.length)
     if (first) {
@@ -389,6 +439,24 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
               author: data.author ?? '',
               videoId: data.video_id,
             })
+          // The record: a song is a new play when a new video first sounds, and its clock runs only while it sounds.
+          const heard = (listening.current ??= new Listening())
+          if (event.data === PLAYING && data?.video_id) {
+            if (heard.current !== data.video_id) {
+              const from = origin.current
+              heard.start({
+                video: data.video_id,
+                title: data.title ?? '',
+                channel: data.author ?? '',
+                source: from.first || (from.source !== 'search' && from.source !== 'popular') ? from.source : 'up-next',
+                station: from.station,
+                query: from.query,
+              })
+              from.first = false
+            } else heard.resume()
+          } else if (event.data !== PLAYING) heard.hold()
+          if (data?.video_id && data.title) heard.name(data.video_id, data.title, data.author ?? '')
+          if (event.data === ENDED) heard.close('finished')
           if (event.data === PLAYING) {
             window.clearTimeout(startTimer.current)
             setState('playing')
@@ -442,12 +510,14 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
 
   function nextSong() {
     if (isList) {
+      listening.current?.close('skipped')
       player.current?.nextVideo()
       return
     }
     const next = queue.current.shift()
     setQueueLeft(queue.current.length)
     if (next) {
+      listening.current?.close('skipped')
       if (nowId.current) past.current.push(nowId.current)
       player.current?.loadVideoById(next)
     }
@@ -464,11 +534,13 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
       return
     }
     if (isList) {
+      listening.current?.close('skipped')
       current.previousVideo()
       return
     }
     const back = past.current.pop()
     if (!back) return
+    listening.current?.close('skipped')
     // The song being left goes back to the front of the queue, so Next returns to it.
     if (nowId.current) queue.current.unshift(nowId.current)
     setQueueLeft(queue.current.length)
@@ -698,7 +770,7 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
               ) : null}
               <button
                 type="button"
-                onClick={stop}
+                onClick={() => stop()}
                 aria-label="Stop"
                 title="Stop"
                 className="flex h-9 w-9 items-center justify-center rounded-full text-surface/80 hover:bg-surface/10 hover:text-surface"
