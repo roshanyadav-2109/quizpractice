@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useViewer } from '@/components/site/Viewer'
 import { deviceId } from '@/lib/device-id'
 import { SHARE_CODE, SHARE_PARAM, type ShareEventKind } from '@/lib/share/code'
+import { REF_PARAM, SOURCE_COOKIE, SOURCE_DAYS, decodeTouch, encodeTouch, noteVisit } from '@/lib/source/touch'
 
 /** The shared link this browser last arrived through: its code, and when. */
 const HELD = 'qs_share'
@@ -49,11 +50,42 @@ function event(kind: ShareEventKind, code: string, path: string) {
   sendShare({ type: 'event', kind, code, path, device: deviceId() })
 }
 
+/** The site's own addresses: coming from one of them is moving between its pages, not a source. */
+const OWN_HOSTS = ['quizspacee.com', 'www.quizspacee.com', 'quizspace.unknowniitians.com']
+/** The page load's referrer belongs to its first page only: later pages of the same load came from this site. */
+let loadReferrer: string | null = typeof document === 'undefined' ? null : document.referrer
+
+/**
+ * This visit in the browser's record of where its visitor came from (src/lib/source/touch.ts), read when an account is
+ * made (src/lib/source/record.ts). Kept in a cookie for 30 days; nothing is sent anywhere.
+ */
+function noteSource(params: URLSearchParams, path: string) {
+  try {
+    const held = document.cookie.split('; ').find((cookie) => cookie.startsWith(`${SOURCE_COOKIE}=`))
+    const previous = decodeTouch(held ? held.slice(SOURCE_COOKIE.length + 1) : null)
+    const referrer = loadReferrer
+    loadReferrer = null
+    const { touch, changed } = noteVisit(
+      previous,
+      { now: Date.now(), path, referrer, ref: params.get(REF_PARAM), share: params.get(SHARE_PARAM) },
+      [...OWN_HOSTS, window.location.hostname],
+    )
+    if (changed) {
+      document.cookie = `${SOURCE_COOKIE}=${encodeTouch(touch)}; max-age=${SOURCE_DAYS * 86_400}; path=/; samesite=lax; secure`
+    }
+  } catch {
+    // Cookies off: the account is recorded as "not recorded", or from share tracking.
+  }
+}
+
 /**
  * The visitor's half of share tracking (see /api/share). Someone who opens a shared link (…?s=<code>) is noted as
  * having arrived through it, and the code comes off the address so it is not passed on again by accident. For the next
  * 30 days the pages they open count for that link, once each per visit, and so does their signing in, which also puts
  * their account on what they did before. Nothing is shown.
+ *
+ * Every visit is also noted in the browser's record of where its visitor came from (noteSource), with the owner's tag
+ * (?ref=…) when the address has one; the tag then comes off the address the same way.
  */
 export function ShareTracker() {
   const pathname = usePathname()
@@ -63,6 +95,11 @@ export function ShareTracker() {
   useEffect(() => {
     const path = window.location.pathname
     const params = new URLSearchParams(window.location.search)
+    // Where this visitor came from, noted before the tag and the code come off the address.
+    noteSource(params, path)
+    // The owner's tag (?ref=…) comes off once noted, like a share code, so a copied address does not pass it on.
+    const tagged = params.has(REF_PARAM)
+    if (tagged) params.delete(REF_PARAM)
     const fresh = params.get(SHARE_PARAM)
 
     if (fresh && SHARE_CODE.test(fresh)) {
@@ -77,6 +114,10 @@ export function ShareTracker() {
       const query = params.toString()
       window.history.replaceState(window.history.state, '', `${path}${query ? `?${query}` : ''}${window.location.hash}`)
       return
+    }
+    if (tagged) {
+      const query = params.toString()
+      window.history.replaceState(window.history.state, '', `${path}${query ? `?${query}` : ''}${window.location.hash}`)
     }
 
     const held = readHeld()
