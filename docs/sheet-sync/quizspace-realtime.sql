@@ -25,6 +25,8 @@ as $$
     'phone', null::text,
     'created_at', u.created_at, 'last_login', u.last_sign_in_at,
     'provider', u.raw_app_meta_data ->> 'provider', 'role', p.role::text)
+    -- Where the account came from and how much it has used the site: the export's own definition (sheet_quizspace_stats).
+    || coalesce((select to_jsonb(st) - 'user_id' from public.sheet_quizspace_stats(array[p_id]) st), '{}'::jsonb)
   from auth.users u
   left join public.profiles p on p.id = u.id
   where u.id = p_id and u.email is not null;
@@ -88,3 +90,38 @@ drop trigger if exists sheet_notify_profile on public.profiles;
 create trigger sheet_notify_profile
   after insert or update of display_name, role on public.profiles
   for each row execute function public.sheet_notify_user();
+
+-- A new account's source is written a moment after the account (src/lib/source/record.ts): post the person again so
+-- the sheet has it at once, and, for a shared link, the student who shared it, whose "Brought in" has just grown.
+create or replace function public.sheet_notify_source()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare payload jsonb; sharer uuid;
+begin
+  payload := public.sheet_user_payload(new.user_id);
+  if payload is not null then
+    perform public.sheet_post(jsonb_build_object('site', 'quizspace', 'users', jsonb_build_array(payload)));
+  end if;
+  if new.kind = 'share' then
+    sharer := public.share_sharer(new.value);
+    if sharer is not null and sharer <> new.user_id then
+      payload := public.sheet_user_payload(sharer);
+      if payload is not null then
+        perform public.sheet_post(jsonb_build_object('site', 'quizspace', 'users', jsonb_build_array(payload)));
+      end if;
+    end if;
+  end if;
+  return new;
+exception when others then
+  return new;
+end;
+$$;
+revoke all on function public.sheet_notify_source() from public, anon, authenticated;
+
+drop trigger if exists sheet_notify_source on public.signup_sources;
+create trigger sheet_notify_source
+  after insert on public.signup_sources
+  for each row execute function public.sheet_notify_source();
