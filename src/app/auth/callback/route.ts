@@ -1,6 +1,9 @@
 import type { NextRequest } from 'next/server'
+import { cookies } from 'next/headers'
 import { after, NextResponse } from 'next/server'
 import { sendPendingGroupSignups } from '@/lib/group-signup'
+import { recordSignupSource } from '@/lib/source/record'
+import { SOURCE_COOKIE } from '@/lib/source/touch'
 import { contentClient } from '@/lib/supabase/content'
 import { createClient } from '@/lib/supabase/server'
 import { isIpBlocked } from '@/lib/access'
@@ -41,6 +44,12 @@ export async function GET(request: NextRequest) {
   const { data } = await supabase.auth.getUser()
   const userId = data.user?.id
   if (userId) after(() => sendPendingGroupSignups(contentClient(), { userId }).catch(() => undefined))
+
+  // A new account: where it came from, decided now and once (src/lib/source/record.ts). The browser's record of its
+  // visits is then spent, so the next account made in this browser starts from its own.
+  if (data.user && (await recordSignupSource(data.user))) {
+    ;(await cookies()).set(SOURCE_COOKIE, '', { path: '/', maxAge: 0, sameSite: 'lax', secure: true })
+  }
 
   return NextResponse.redirect(`${origin}${destination}`)
 }
