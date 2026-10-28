@@ -2,7 +2,9 @@
  * Unknown IITians — users sheet.
  *
  * One tab per site (erp, main, quizspace, oppe) and one "all unique" tab that
- * joins them by email. New sign-ins and logins arrive by webhook from each
+ * joins them by email. Quiz Space and the main site also send where each account
+ * came from and how it has used the site (EXTRA); "all unique" adds the person's
+ * first source and a lead score (LEAD_RULES). New sign-ins and logins arrive by webhook from each
  * database in about a second (doPost); a full rebuild runs every night (syncAll)
  * and is the safety net for anything a webhook missed.
  *
@@ -20,7 +22,35 @@ const QUEUE_TAB = '_queue';
 const TZ = 'Asia/Kolkata';
 const DATE_FMT = 'dd-mmm-yyyy hh:mm';
 const SITE_HEAD = ['Email', 'Name', 'Phone', 'Signed up', 'Last login', 'Login method', 'Role'];
-const ALL_HEAD = ['Email', 'Name', 'Phone', 'ERP', 'Main', 'Quiz Space', 'OPPE', 'In Google group', 'Google group address', 'Group status', 'First seen', 'Last login'];
+/**
+ * The columns after SITE_HEAD on the two sites that send more (docs/sheet-sync/*-export.sql): [header, field, kind].
+ * Added at the end, so every column before them stays where it was.
+ */
+const EXTRA = {
+  quizspace: [
+    ['Source', 'source', 'text'],
+    ['Landing page', 'landing', 'text'],
+    ['Last active', 'last_active', 'date'],
+    ['Days active', 'days_active', 'number'],
+    ['Papers submitted', 'papers_submitted', 'number'],
+    ['Brought in', 'brought_in', 'number'],
+    ['Preparing for', 'preparing_for', 'text'],
+    ['Weakest subject', 'weakest_subject', 'text'],
+  ],
+  main: [
+    ['Source', 'source', 'text'],
+    ['Landing page', 'landing', 'text'],
+    ['Brought in', 'brought_in', 'number'],
+    ['Bought', 'bought', 'text'],
+    ['Paid total (₹)', 'paid_total', 'number'],
+    ['Started paying, not finished', 'started_paying', 'text'],
+    ['Started paying on', 'started_paying_on', 'date'],
+  ],
+};
+const ALL_HEAD = ['Email', 'Name', 'Phone', 'ERP', 'Main', 'Quiz Space', 'OPPE', 'In Google group', 'Google group address', 'Group status', 'First seen', 'Last login', 'First source', 'Lead score', 'Why'];
+const SITE_LABEL = { erp: 'ERP', main: 'Main site', quizspace: 'Quiz Space', oppe: 'OPPE' };
+const LEAD_RULES = 'Hot: started paying on the main site in the last 30 days and has not paid since; or active on Quiz Space in the last 3 days, weakest subject under 50%, and has bought nothing.\n' +
+  'Warm: active on Quiz Space, or logged in to the main site, in the last 7 days.\nCold: everyone else.\nWorked out at each update and every night.';
 const FLAG_COL = { erp: 3, main: 4, quizspace: 5, oppe: 6 }; // 0-based, in ALL rows
 const NAME_ORDER = ['main', 'erp', 'oppe', 'quizspace'];
 const PHONE_ORDER = ['main', 'oppe', 'erp', 'quizspace'];
@@ -42,15 +72,56 @@ function time(value) {
   return value instanceof Date ? value.getTime() : null;
 }
 
-/** A user as sent by a database, as a site-tab row. */
-function siteRow(user) {
-  return [
+/** A site tab's header row. */
+function headFor(site) {
+  return SITE_HEAD.concat((EXTRA[site] || []).map((column) => column[0]));
+}
+
+/** The letters of a site tab's date columns. */
+function dateColumnsFor(site) {
+  const letters = ['D', 'E'];
+  (EXTRA[site] || []).forEach((column, i) => { if (column[2] === 'date') letters.push(columnLetter(SITE_HEAD.length + i + 1)); });
+  return letters;
+}
+
+function columnLetter(n) {
+  let out = '';
+  while (n > 0) { const r = (n - 1) % 26; out = String.fromCharCode(65 + r) + out; n = Math.floor((n - 1) / 26); }
+  return out;
+}
+
+/** A site row's value for one of its EXTRA fields, by name; '' when the site has no such column or no row. */
+function fieldOf(row, site, field) {
+  const i = (EXTRA[site] || []).findIndex((column) => column[1] === field);
+  return row && i >= 0 && row[SITE_HEAD.length + i] !== undefined ? row[SITE_HEAD.length + i] : '';
+}
+
+/** One sent value as a cell: a date, a number, or text; '' for none. */
+function cell(value, kind) {
+  if (value === null || value === undefined || value === '') return '';
+  if (kind === 'date') return toDate(value);
+  if (kind === 'number') { const n = Number(value); return isNaN(n) ? '' : n; }
+  return String(value);
+}
+
+/**
+ * A user as sent by a database, as a site-tab row. A field the message did not carry at all is left undefined, so a
+ * merge keeps what the sheet has (mergeSiteRow); one it carried as empty is ''.
+ */
+function siteRow(site, user) {
+  const row = [
     normEmail(user.email), user.name || '', user.phone || '',
     toDate(user.created_at), toDate(user.last_login), user.provider || '', user.role || '',
   ];
+  for (const column of EXTRA[site] || []) row.push(column[1] in user ? cell(user[column[1]], column[2]) : undefined);
+  return row;
 }
 
-/** New values win where they say something; the earlier signup and later login are kept. */
+/**
+ * New values win where they say something; the earlier signup and later login are kept. The columns after the account
+ * (where it came from, its use of the site, what it bought) are the database's latest word: a value carried wins, even
+ * an empty one; one not carried keeps the sheet's.
+ */
 function mergeSiteRow(old, next) {
   const out = old.slice();
   for (const i of [1, 2, 5, 6]) if (next[i] !== '' && next[i] !== null) out[i] = next[i];
@@ -58,7 +129,60 @@ function mergeSiteRow(old, next) {
   if (newSigned !== null && (oldSigned === null || newSigned < oldSigned)) out[3] = next[3];
   const oldLast = time(old[4]), newLast = time(next[4]);
   if (newLast !== null && (oldLast === null || newLast > oldLast)) out[4] = next[4];
+  for (let i = SITE_HEAD.length; i < next.length; i++) {
+    if (next[i] !== undefined) out[i] = next[i];
+    else if (out[i] === undefined) out[i] = '';
+  }
   return out;
+}
+
+/** A row ready for the sheet: nothing undefined. */
+function settled(row) {
+  return row.map((value) => (value === undefined ? '' : value));
+}
+
+const DAY_MS = 86400000;
+function daysAgo(date, now) {
+  const t = time(toDate(date));
+  return t === null ? null : Math.floor((now - t) / DAY_MS);
+}
+
+/** The person's first site (the earliest signup) and how they came to it. */
+function firstSource(bySite) {
+  let best = null, bestAt = null;
+  for (const site of SITES) {
+    const row = bySite[site];
+    if (!row) continue;
+    const at = time(toDate(row[3]));
+    if (at !== null && (bestAt === null || at < bestAt)) { best = site; bestAt = at; }
+  }
+  if (!best) return '';
+  if (!EXTRA[best]) return SITE_LABEL[best] + ' · not tracked';
+  const source = String(fieldOf(bySite[best], best, 'source') || '');
+  return SITE_LABEL[best] + ' · ' + (source || 'before tracking began');
+}
+
+/** Hot, Warm or Cold, and why (LEAD_RULES), from the person's Quiz Space and main-site rows, as of `now`. */
+function leadScore(bySite, now) {
+  const qs = bySite.quizspace, main = bySite.main;
+  const qsActive = qs ? daysAgo(fieldOf(qs, 'quizspace', 'last_active'), now) : null;
+  const weakText = String(fieldOf(qs, 'quizspace', 'weakest_subject') || '');
+  const weakMatch = / · (\d+)% \(/.exec(weakText);
+  const weakPct = weakMatch ? Number(weakMatch[1]) : null;
+  const bought = String(fieldOf(main, 'main', 'bought') || '');
+  const started = String(fieldOf(main, 'main', 'started_paying') || '');
+  const startedAgo = main ? daysAgo(fieldOf(main, 'main', 'started_paying_on'), now) : null;
+  const mainLogin = main ? daysAgo(main[4], now) : null;
+  const ago = (n) => (n === 0 ? 'today' : n === 1 ? '1 day ago' : n + ' days ago');
+  if (started && startedAgo !== null && startedAgo <= 30) {
+    return ['Hot', 'Started paying ' + ago(startedAgo) + ', not finished: ' + started];
+  }
+  if (qsActive !== null && qsActive <= 3 && weakPct !== null && weakPct < 50 && !bought) {
+    return ['Hot', 'Active on Quiz Space ' + ago(qsActive) + ', weakest ' + weakText + ', has bought nothing'];
+  }
+  if (qsActive !== null && qsActive <= 7) return ['Warm', 'Active on Quiz Space ' + ago(qsActive)];
+  if (mainLogin !== null && mainLogin <= 7) return ['Warm', 'Logged in to the main site ' + ago(mainLogin)];
+  return ['Cold', ''];
 }
 
 function groupCells(record) {
@@ -68,8 +192,8 @@ function groupCells(record) {
   return [inGroup, record.group_email || '', status];
 }
 
-/** One "all unique" row from a person's site rows ({site: row}) and group record. */
-function aggregate(email, bySite, record) {
+/** One "all unique" row from a person's site rows ({site: row}) and group record, as of `now` (milliseconds). */
+function aggregate(email, bySite, record, now) {
   const pick = (order, index) => {
     for (const site of order) {
       const row = bySite[site];
@@ -91,11 +215,13 @@ function aggregate(email, bySite, record) {
   out[FLAG_COL.erp] = flags[0]; out[FLAG_COL.main] = flags[1]; out[FLAG_COL.quizspace] = flags[2]; out[FLAG_COL.oppe] = flags[3];
   const g = groupCells(record);
   out.push(g[0], g[1], g[2], first === null ? '' : new Date(first), last === null ? '' : new Date(last));
+  const lead = leadScore(bySite, now === undefined ? Date.now() : now);
+  out.push(firstSource(bySite), lead[0], lead[1]);
   return out;
 }
 
 /** Every "all unique" row, from the four site tabs' rows and the group records. */
-function buildAllRows(tabs, groups) {
+function buildAllRows(tabs, groups, now) {
   const people = new Map();
   for (const site of SITES) {
     for (const row of tabs[site] || []) {
@@ -106,31 +232,9 @@ function buildAllRows(tabs, groups) {
     }
   }
   const rows = [];
-  for (const [email, bySite] of people) rows.push(aggregate(email, bySite, groups.get(email)));
+  for (const [email, bySite] of people) rows.push(aggregate(email, bySite, groups.get(email), now));
   rows.sort((a, b) => (time(a[10]) || 0) - (time(b[10]) || 0));
   return rows;
-}
-
-/** A row of an "all unique" tab back from the sheet, after an event changed one site. */
-function updateAllRow(existing, site, row, record) {
-  const bySite = {};
-  for (const s of SITES) bySite[s] = null;
-  const current = existing ? existing.slice() : null;
-  // Rebuild from what the row already knows plus the new site row.
-  const base = current || [row[0], '', '', 'No', 'No', 'No', 'No', 'No', '', '', '', ''];
-  const flags = {};
-  for (const s of SITES) flags[s] = base[FLAG_COL[s]] === 'Yes';
-  flags[site] = true;
-  const out = base.slice();
-  for (const s of SITES) out[FLAG_COL[s]] = flags[s] ? 'Yes' : 'No';
-  if (row[1] && (!out[1] || site === 'main')) out[1] = row[1];
-  if (row[2] && (!out[2] || site === 'main')) out[2] = row[2];
-  const oldFirst = time(toDate(out[10])), newFirst = time(row[3]);
-  if (newFirst !== null && (oldFirst === null || newFirst < oldFirst)) out[10] = row[3];
-  const oldLast = time(toDate(out[11])), newLast = time(row[4]);
-  if (newLast !== null && (oldLast === null || newLast > oldLast)) out[11] = row[4];
-  if (record) { const g = groupCells(record); out[7] = g[0]; out[8] = g[1]; out[9] = g[2]; }
-  return out;
 }
 
 function safeEqual(a, b) {
@@ -155,19 +259,22 @@ function ensureTab(name, head, opts) {
   const ss = book();
   let sheet = ss.getSheetByName(name);
   if (!sheet) sheet = ss.insertSheet(name);
-  if (sheet.getRange(1, 1).getValue() !== head[0]) {
+  if (sheet.getMaxColumns() < head.length) sheet.insertColumnsAfter(sheet.getMaxColumns(), head.length - sheet.getMaxColumns());
+  // The whole header, when any of it differs: new columns get their names, and nothing before them moves.
+  const current = sheet.getRange(1, 1, 1, head.length).getValues()[0];
+  if (current.join('\u0001') !== head.join('\u0001')) {
     sheet.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
     sheet.setFrozenRows(1);
   }
-  if (sheet.getMaxColumns() < head.length) sheet.insertColumnsAfter(sheet.getMaxColumns(), head.length - sheet.getMaxColumns());
+  if (opts.note) sheet.getRange(1, opts.note[0]).setNote(opts.note[1]);
   sheet.getRange('A:C').setNumberFormat('@');
   for (const column of opts.dateColumns || []) sheet.getRange(column + ':' + column).setNumberFormat(DATE_FMT);
   if (opts.hidden) sheet.hideSheet();
   return sheet;
 }
 
-function siteTab(site) { return ensureTab(TABS[site], SITE_HEAD, { dateColumns: ['D', 'E'] }); }
-function allTab() { return ensureTab(ALL_TAB, ALL_HEAD, { dateColumns: ['K', 'L'] }); }
+function siteTab(site) { return ensureTab(TABS[site], headFor(site), { dateColumns: dateColumnsFor(site) }); }
+function allTab() { return ensureTab(ALL_TAB, ALL_HEAD, { dateColumns: ['K', 'L'], note: [ALL_HEAD.indexOf('Lead score') + 1, LEAD_RULES] }); }
 function groupsTab() { return ensureTab(GROUPS_TAB, ['Email', 'Group', 'Status'], { hidden: true }); }
 function queueTab() { return ensureTab(QUEUE_TAB, ['Event'], { hidden: true }); }
 
@@ -200,22 +307,34 @@ function groupMap() {
 /* ------------------------------------------------------------------ live events */
 
 function applyUser(site, user) {
-  const row = siteRow(user);
-  if (!row[0] || SITES.indexOf(site) < 0) return;
+  if (SITES.indexOf(site) < 0) return;
+  const row = siteRow(site, user);
+  if (!row[0]) return;
+  const width = headFor(site).length;
   const sheet = siteTab(site);
   const at = findRow(sheet, row[0]);
   if (at) {
-    const old = sheet.getRange(at, 1, 1, SITE_HEAD.length).getValues()[0];
-    sheet.getRange(at, 1, 1, SITE_HEAD.length).setValues([mergeSiteRow(old, row)]);
+    const old = sheet.getRange(at, 1, 1, width).getValues()[0];
+    sheet.getRange(at, 1, 1, width).setValues([settled(mergeSiteRow(old, row))]);
   } else {
-    sheet.getRange(sheet.getLastRow() + 1, 1, 1, SITE_HEAD.length).setValues([row]);
+    sheet.getRange(sheet.getLastRow() + 1, 1, 1, width).setValues([settled(row)]);
   }
-  const all = allTab();
-  const allAt = findRow(all, row[0]);
-  const groupAt = findRow(groupsTab(), row[0]);
+  refreshAllRow(row[0]);
+}
+
+/** The person's "all unique" row, rebuilt from their rows on every site tab: the nightly sync's own sum (aggregate). */
+function refreshAllRow(email) {
+  const bySite = {};
+  for (const site of SITES) {
+    const tab = siteTab(site);
+    const at = findRow(tab, email);
+    if (at) bySite[site] = tab.getRange(at, 1, 1, headFor(site).length).getValues()[0];
+  }
+  const groupAt = findRow(groupsTab(), email);
   const record = groupAt ? (() => { const g = groupsTab().getRange(groupAt, 1, 1, 3).getValues()[0]; return { group_email: g[1], status: g[2] }; })() : null;
-  const existing = allAt ? all.getRange(allAt, 1, 1, ALL_HEAD.length).getValues()[0] : null;
-  const next = updateAllRow(existing, site, row, existing ? null : record);
+  const next = aggregate(email, bySite, record, Date.now());
+  const all = allTab();
+  const allAt = findRow(all, email);
   if (allAt) all.getRange(allAt, 1, 1, ALL_HEAD.length).setValues([next]);
   else all.getRange(all.getLastRow() + 1, 1, 1, ALL_HEAD.length).setValues([next]);
 }
@@ -238,17 +357,18 @@ function applyGroup(item) {
 
 /** A whole batch for one site at once (the ERP snapshot): the tab read and written once. */
 function applyBulk(site, users) {
+  const width = headFor(site).length;
   const sheet = siteTab(site);
-  const rows = readRows(sheet, SITE_HEAD.length);
+  const rows = readRows(sheet, width);
   const index = new Map();
   rows.forEach((row, i) => index.set(normEmail(row[0]), i));
   for (const user of users) {
-    const next = siteRow(user);
+    const next = siteRow(site, user);
     if (!next[0]) continue;
     if (index.has(next[0])) rows[index.get(next[0])] = mergeSiteRow(rows[index.get(next[0])], next);
     else { index.set(next[0], rows.length); rows.push(next); }
   }
-  writeRows(sheet, SITE_HEAD.length, rows);
+  writeRows(sheet, width, rows.map(settled));
 }
 
 function handle(body) {
@@ -328,7 +448,7 @@ function syncAll() {
     for (const site of PULL_SITES) {
       try {
         const users = fetchPages(prop(site + '_URL'), prop(site + '_KEY'), 'sheet_export', { p_token: prop(site + '_TOKEN') });
-        writeRows(siteTab(site), SITE_HEAD.length, users.map(siteRow));
+        writeRows(siteTab(site), headFor(site).length, users.map((user) => settled(siteRow(site, user))));
         report.push(site + ': ' + users.length);
       } catch (error) {
         report.push(site + ': FAILED — ' + error);
@@ -342,8 +462,8 @@ function syncAll() {
       report.push('groups: FAILED — ' + error);
     }
     const tabs = {};
-    for (const site of SITES) tabs[site] = readRows(siteTab(site), SITE_HEAD.length);
-    const all = buildAllRows(tabs, groupMap());
+    for (const site of SITES) tabs[site] = readRows(siteTab(site), headFor(site).length);
+    const all = buildAllRows(tabs, groupMap(), Date.now());
     writeRows(allTab(), ALL_HEAD.length, all);
     report.push('all unique: ' + all.length);
     while (queueTab().getLastRow() > 1) drainQueue(50);
