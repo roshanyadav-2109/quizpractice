@@ -328,6 +328,86 @@ begin
 end;
 $$;
 
+-- When the copy is not among the likely ones, the educator finds it themselves: every set of the subject's papers...
+create or replace function public.question_link_sets(qid uuid)
+returns table (
+  set_id       uuid,
+  set_code     text,
+  exam_name    text,
+  session_date date
+)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+#variable_conflict use_column
+begin
+  if not public.can_teach_question(qid) then
+    raise exception 'You are not assigned to this subject.' using errcode = '42501';
+  end if;
+
+  return query
+  select st.id, st.set_code, et.name, qp.session_date
+  from public.questions q
+  join public.question_sets s0 on s0.id = q.set_id
+  join public.question_papers p0 on p0.id = s0.paper_id
+  join public.question_papers qp on qp.subject_id = p0.subject_id
+  join public.exam_types et on et.id = qp.exam_type_id
+  join public.question_sets st on st.paper_id = qp.id
+  where q.id = qid
+  order by qp.session_date desc nulls last, et.sort_order, et.name, st.sort_order, st.set_code;
+end;
+$$;
+
+-- ...and then the questions of the set they open (the same columns as question_link_candidates). A question already
+-- sharing this one's explanations is left out; one in the same set may be linked (the same question twice in a set).
+create or replace function public.question_link_set_questions(qid uuid, p_set uuid)
+returns table (
+  question_id uuid,
+  set_id      uuid,
+  set_code    text,
+  number      int,
+  linked      boolean,
+  same_answer boolean,
+  explained   int,
+  videos      int
+)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+#variable_conflict use_column
+declare
+  v_link uuid;
+  v_answer text := public._answer_key(qid);
+  v_gk text := public.group_key(qid);
+begin
+  if not public.can_teach_question(qid) or not exists (
+    select 1
+    from public.question_sets st
+    join public.question_papers qp on qp.id = st.paper_id
+    where st.id = p_set and public.can_teach_subject(qp.subject_id)
+  ) then
+    raise exception 'You are not assigned to this subject.' using errcode = '42501';
+  end if;
+  select l.link_id into v_link from public.question_links l where l.question_id = qid;
+
+  return query
+  select q.id, q.set_id, st.set_code, q.number,
+         coalesce(l.link_id = v_link, false),
+         coalesce(public._answer_key(q.id) <> '' and public._answer_key(q.id) = v_answer, false),
+         (select count(*)::int from public.solutions s where s.question_id = q.id and s.kind <> 'community' and s.status <> 'rejected'),
+         (select count(*)::int from public.solutions s where s.question_id = q.id and s.kind <> 'community' and s.status <> 'rejected' and s.video_url is not null)
+  from public.questions q
+  join public.question_sets st on st.id = q.set_id
+  left join public.question_links l on l.question_id = q.id
+  where q.set_id = p_set and q.id <> qid and public.group_key(q.id) <> v_gk
+  order by q.number;
+end;
+$$;
+
 -- The explanations each of these questions shows now (not rejected, not community), for the pick-one screen.
 create or replace function public.question_link_solutions(qids uuid[])
 returns table (
@@ -529,5 +609,9 @@ revoke all on function public.link_questions(uuid, uuid[]) from public, anon;
 revoke all on function public.unlink_question(uuid, boolean) from public, anon;
 grant execute on function public.question_link_candidates(uuid) to authenticated;
 grant execute on function public.question_link_solutions(uuid[]) to authenticated;
+revoke all on function public.question_link_sets(uuid) from public, anon;
+revoke all on function public.question_link_set_questions(uuid, uuid) from public, anon;
+grant execute on function public.question_link_sets(uuid) to authenticated;
+grant execute on function public.question_link_set_questions(uuid, uuid) to authenticated;
 grant execute on function public.link_questions(uuid, uuid[]) to authenticated;
 grant execute on function public.unlink_question(uuid, boolean) to authenticated;

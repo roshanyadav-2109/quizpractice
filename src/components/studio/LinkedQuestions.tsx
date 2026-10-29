@@ -7,8 +7,15 @@ import { QuestionWithAnswer } from '@/components/question/QuestionWithAnswer'
 import { SolutionPanel } from '@/components/question/SolutionPanel'
 import { ArrowUpRight, LinkSimple } from '@/components/ui/icons'
 import { Badge, buttonClass } from '@/components/ui/primitives'
-import { linkQuestionsAction, questionLinksAction, unlinkQuestionAction } from '@/app/teach/q/[questionId]/actions'
-import type { LinkQuestion, LinkSolution, LinkView } from '@/lib/teach/links'
+import {
+  linkQuestionsAction,
+  linkSetQuestionsAction,
+  linkSetsAction,
+  questionLinksAction,
+  unlinkQuestionAction,
+} from '@/app/teach/q/[questionId]/actions'
+import { formatSession } from '@/lib/format'
+import type { LinkQuestion, LinkSetChoice, LinkSolution, LinkView } from '@/lib/teach/links'
 import type { QuestionWithOptions } from '@/types/db'
 
 const CANDIDATES_SHOWN = 6
@@ -29,7 +36,10 @@ export function LinkedQuestions({ question, setCode }: { question: QuestionWithO
   const [picking, setPicking] = useState<LinkQuestion[] | null>(null)
   const [unlinking, setUnlinking] = useState<string | null>(null)
   const [all, setAll] = useState(false)
-  const [comparing, setComparing] = useState<number | null>(null)
+  // What the compare window steps through: the likely copies, or a set the educator opened themselves (`manual`).
+  const [comparing, setComparing] = useState<{ list: LinkQuestion[]; index: number; manual: boolean } | null>(null)
+  // Questions the educator found and ticked themselves, listed with the likely ones.
+  const [extra, setExtra] = useState<LinkQuestion[]>([])
   const [notSame, setNotSame] = useState<string[]>([])
   const [pending, startTransition] = useTransition()
 
@@ -67,15 +77,19 @@ export function LinkedQuestions({ question, setCode }: { question: QuestionWithO
 
   const linkButton = useRef<HTMLButtonElement>(null)
 
-  /** Shows the next likely copy; when all are decided the window closes and Link is next. */
+  const candidates = [
+    ...(view?.candidates ?? []),
+    ...extra.filter((found) => !view?.candidates.some((candidate) => candidate.questionId === found.questionId)),
+  ]
+
+  /** Shows another question in the window; with none, the window closes and Link is next. */
   function moveOn(next: number | null) {
-    setComparing(next)
+    setComparing((current) => (current && next !== null ? { ...current, index: next } : null))
     if (next === null) requestAnimationFrame(() => linkButton.current?.focus())
   }
 
-  /** After a decision: the next likely copy not decided yet, else the window closes. */
-  function nextUndecided(id: string, same: string[], not: string[]): number | null {
-    const list = view?.candidates ?? []
+  /** After a decision: the next question in the window not decided yet, else none. */
+  function nextUndecided(list: LinkQuestion[], id: string, same: string[], not: string[]): number | null {
     const from = list.findIndex((candidate) => candidate.questionId === id)
     for (let step = 1; step < list.length; step++) {
       const next = list[(from + step) % list.length]
@@ -100,6 +114,7 @@ export function LinkedQuestions({ question, setCode }: { question: QuestionWithO
       }
       setPicking(null)
       setSelected([])
+      setExtra([])
       setNotice(
         result.made
           ? `Linked. The explanation was copied ${result.made === 1 ? 'once' : `${result.made} times`}.`
@@ -113,7 +128,7 @@ export function LinkedQuestions({ question, setCode }: { question: QuestionWithO
   /** Link, asking which explanation goes to all when more than one of the questions has one. */
   function startLink() {
     if (!view) return
-    const chosen = [self, ...view.candidates.filter((candidate) => selected.includes(candidate.questionId))]
+    const chosen = [self, ...candidates.filter((candidate) => selected.includes(candidate.questionId))]
     const explained = chosen.filter((candidate) => candidate.solutions.length > 0)
     if (explained.length > 1) {
       setPicking(explained)
@@ -150,7 +165,7 @@ export function LinkedQuestions({ question, setCode }: { question: QuestionWithO
     )
   }
 
-  const shown = all ? view.candidates : view.candidates.slice(0, CANDIDATES_SHOWN)
+  const shown = all ? candidates : candidates.slice(0, CANDIDATES_SHOWN)
   const selfLinked = view.linked.length > 0
 
   return (
@@ -203,7 +218,7 @@ export function LinkedQuestions({ question, setCode }: { question: QuestionWithO
         </ul>
       ) : null}
 
-      {view.candidates.length ? (
+      {candidates.length ? (
         <>
           {selfLinked ? <p className="text-meta text-ink-muted">Same question in another set? Link it too:</p> : null}
           <ul className="flex flex-col gap-2">
@@ -214,15 +229,29 @@ export function LinkedQuestions({ question, setCode }: { question: QuestionWithO
                 checked={selected.includes(candidate.questionId)}
                 notSame={notSame.includes(candidate.questionId)}
                 onToggle={(on) => tick(candidate.questionId, on)}
-                onCompare={() => setComparing(view.candidates.indexOf(candidate))}
+                onCompare={() => setComparing({ list: candidates, index: candidates.indexOf(candidate), manual: false })}
               />
             ))}
           </ul>
-          {view.candidates.length > CANDIDATES_SHOWN ? (
+          {candidates.length > CANDIDATES_SHOWN ? (
             <button type="button" onClick={() => setAll(!all)} className={`${buttonClass('ghost', 'sm')} self-start`}>
-              {all ? 'Show fewer' : `Show all ${view.candidates.length}`}
+              {all ? 'Show fewer' : `Show all ${candidates.length}`}
             </button>
           ) : null}
+        </>
+      ) : selfLinked ? null : (
+        <p className="text-meta text-ink-muted">No question of this type in the paper’s other sets. Find it yourself below.</p>
+      )}
+
+      <FindItYourself
+        questionId={questionId}
+        selected={selected}
+        notSame={notSame}
+        onOpen={(list, index) => setComparing({ list, index, manual: true })}
+      />
+
+      {candidates.length ? (
+        <>
           <button
             type="button"
             ref={linkButton}
@@ -233,9 +262,7 @@ export function LinkedQuestions({ question, setCode }: { question: QuestionWithO
             {pending ? 'Linking…' : selected.length ? `Link ${selected.length} with this question` : 'Compare, then tick the same question'}
           </button>
         </>
-      ) : selfLinked ? null : (
-        <p className="text-meta text-ink-muted">No other set of this paper has a question of this type.</p>
-      )}
+      ) : null}
 
       {notice ? <p className="text-meta text-correct">{notice}</p> : null}
       {error ? <p className="text-meta text-incorrect">{error}</p> : null}
@@ -243,20 +270,32 @@ export function LinkedQuestions({ question, setCode }: { question: QuestionWithO
       <CompareDialog
         self={question}
         selfSetCode={setCode}
-        list={view.candidates}
-        index={comparing}
+        list={comparing?.list ?? []}
+        index={comparing?.index ?? null}
         selected={selected}
         notSame={notSame}
-        onMove={setComparing}
+        onMove={(index) => moveOn(index)}
         onSame={(id) => {
           tick(id, true)
           setNotSame((list) => list.filter((x) => x !== id))
-          moveOn(nextUndecided(id, [...selected, id], notSame))
+          if (comparing?.manual) {
+            // Found by hand: it joins the list to link, and the search is over.
+            const found = comparing.list.find((candidate) => candidate.questionId === id)
+            if (found) setExtra((list) => (list.some((x) => x.questionId === id) ? list : [...list, found]))
+            moveOn(null)
+          } else {
+            moveOn(nextUndecided(comparing?.list ?? [], id, [...selected, id], notSame))
+          }
         }}
         onNotSame={(id) => {
           tick(id, false)
           setNotSame((list) => (list.includes(id) ? list : [...list, id]))
-          moveOn(nextUndecided(id, selected.filter((x) => x !== id), [...notSame, id]))
+          if (comparing?.manual) {
+            // Looking through a set: on to its next question.
+            moveOn(comparing.index < comparing.list.length - 1 ? comparing.index + 1 : null)
+          } else {
+            moveOn(nextUndecided(comparing?.list ?? [], id, selected.filter((x) => x !== id), [...notSame, id]))
+          }
         }}
         onClose={() => setComparing(null)}
       />
@@ -467,6 +506,141 @@ function CompareDialog({
         </div>
       </div>
     </dialog>
+  )
+}
+
+/**
+ * When the copy is not among the likely ones: the educator opens any set of the subject's papers and compares its
+ * questions one by one in the same window, with Previous and Next.
+ */
+function FindItYourself({
+  questionId,
+  selected,
+  notSame,
+  onOpen,
+}: {
+  questionId: string
+  selected: string[]
+  notSame: string[]
+  onOpen: (list: LinkQuestion[], index: number) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [sets, setSets] = useState<LinkSetChoice[] | null>(null)
+  const [setId, setSetId] = useState('')
+  const [questions, setQuestions] = useState<LinkQuestion[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, startLoading] = useTransition()
+
+  function openFinder() {
+    setOpen(true)
+    if (sets) return
+    startLoading(async () => {
+      const result = await linkSetsAction(questionId)
+      if (result.ok) setSets(result.sets)
+      else setError(result.error)
+    })
+  }
+
+  function chooseSet(id: string) {
+    setSetId(id)
+    setQuestions(null)
+    setError(null)
+    if (!id) return
+    startLoading(async () => {
+      const result = await linkSetQuestionsAction(questionId, id)
+      if (result.ok) setQuestions(result.questions)
+      else setError(result.error)
+    })
+  }
+
+  if (!open) {
+    return (
+      <button type="button" onClick={openFinder} className={`${buttonClass('ghost', 'sm')} self-start`}>
+        Not in the list? Find it yourself
+      </button>
+    )
+  }
+
+  // Sets grouped by their paper: "Quiz 1, 7 Jul 2024".
+  const papers: { label: string; sets: LinkSetChoice[] }[] = []
+  for (const set of sets ?? []) {
+    const label = `${set.examName}, ${formatSession(set.sessionDate)}`
+    const last = papers[papers.length - 1]
+    if (last?.label === label) last.sets.push(set)
+    else papers.push({ label, sets: [set] })
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-control border border-rule p-3">
+      <div className="flex items-center gap-2">
+        <label htmlFor="find-copy-set" className="text-meta text-ink">
+          Find it yourself
+        </label>
+        <button type="button" onClick={() => setOpen(false)} className={`${buttonClass('ghost', 'sm')} ml-auto`}>
+          Close
+        </button>
+      </div>
+      <select
+        id="find-copy-set"
+        value={setId}
+        onChange={(event) => chooseSet(event.target.value)}
+        disabled={!sets}
+        className="w-full rounded-control border border-rule bg-surface px-2 py-1.5 text-meta text-ink outline-none focus:border-accent"
+      >
+        <option value="">{sets ? 'Choose the paper and set' : 'Loading the papers…'}</option>
+        {papers.map((paper) => (
+          <optgroup key={paper.label} label={paper.label}>
+            {paper.sets.map((set) => (
+              <option key={set.setId} value={set.setId}>
+                {paper.label}, Set {set.setCode}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+
+      {setId && !questions && loading ? <p className="text-meta text-ink-muted">Loading its questions…</p> : null}
+      {questions && !questions.length ? <p className="text-meta text-ink-muted">This set has no other question to link.</p> : null}
+      {questions?.length ? (
+        <>
+          <p className="text-meta text-ink-muted">Open a question to compare it with this one:</p>
+          <ul className="flex flex-wrap gap-1.5">
+            {questions.map((candidate, index) => {
+              const ticked = selected.includes(candidate.questionId)
+              const not = notSame.includes(candidate.questionId)
+              const notes = [
+                candidate.sameAnswer ? 'same answer' : null,
+                candidate.linked ? 'already linked' : null,
+                ticked ? 'ticked' : null,
+                not ? 'not the same' : null,
+              ].filter(Boolean)
+              return (
+                <li key={candidate.questionId}>
+                  <button
+                    type="button"
+                    onClick={() => onOpen(questions, index)}
+                    disabled={candidate.linked}
+                    title={notes.length ? notes.join(', ') : undefined}
+                    aria-label={`Q${candidate.number}${notes.length ? `, ${notes.join(', ')}` : ''}`}
+                    className={`min-w-11 rounded-control border px-2 py-1 text-meta tabular-nums ${
+                      ticked
+                        ? 'border-accent bg-accent text-accent-ink'
+                        : candidate.sameAnswer
+                          ? 'border-correct text-correct'
+                          : 'border-rule text-ink'
+                    } ${not || candidate.linked ? 'opacity-50' : ''} hover:border-accent disabled:cursor-not-allowed`}
+                  >
+                    Q{candidate.number}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          <p className="text-micro text-ink-faint">Green: the same answer as this question.</p>
+        </>
+      ) : null}
+      {error ? <p className="text-meta text-incorrect">{error}</p> : null}
+    </div>
   )
 }
 

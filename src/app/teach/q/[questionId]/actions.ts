@@ -9,7 +9,7 @@ import {
   releaseClaim,
   upsertExplanation,
 } from '@/lib/teach/explanations'
-import { linkQuestions, loadLinks, unlinkQuestion, type LinkViewResult } from '@/lib/teach/links'
+import { linkQuestions, loadLinkSet, loadLinkSets, loadLinks, unlinkQuestion, type LinkViewResult } from '@/lib/teach/links'
 import { validateYouTubeLink } from '@/lib/youtube/validate'
 import type { ActionState } from '@/app/admin/actions'
 import type {
@@ -246,6 +246,22 @@ export async function questionLinksAction(questionId: string): Promise<LinkViewR
   if ('error' in who) return { ok: false, error: who.error }
   if (!isUuid(questionId)) return { ok: false, error: NOT_UNDERSTOOD }
   return loadLinks(questionId)
+}
+
+/** Every set of the subject's papers, to find a copy by hand. */
+export async function linkSetsAction(questionId: string): Promise<Awaited<ReturnType<typeof loadLinkSets>>> {
+  const who = await teacher()
+  if ('error' in who) return { ok: false, error: who.error }
+  if (!isUuid(questionId)) return { ok: false, error: NOT_UNDERSTOOD }
+  return loadLinkSets(questionId)
+}
+
+/** The questions of one set, to find a copy by hand. */
+export async function linkSetQuestionsAction(questionId: string, setId: string): Promise<Awaited<ReturnType<typeof loadLinkSet>>> {
+  const who = await teacher()
+  if ('error' in who) return { ok: false, error: who.error }
+  if (!isUuid(questionId) || !isUuid(setId)) return { ok: false, error: NOT_UNDERSTOOD }
+  return loadLinkSet(questionId, setId)
 }
 
 /** Links other questions with this one; the explanations of `sourceId` (one of them) go to all. */
