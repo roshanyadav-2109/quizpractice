@@ -9,7 +9,17 @@ export const dynamic = 'force-dynamic'
 
 type SearchParams = Promise<{ teacher?: string; range?: string }>
 
-type Action = 'created' | 'edited' | 'submitted' | 'withdrawn' | 'approved' | 'rejected' | 'unpublished' | 'deleted'
+type Action =
+  | 'created'
+  | 'edited'
+  | 'submitted'
+  | 'withdrawn'
+  | 'approved'
+  | 'rejected'
+  | 'unpublished'
+  | 'deleted'
+  | 'linked'
+  | 'unlinked'
 
 interface Report {
   now: {
@@ -23,6 +33,9 @@ interface Report {
     rejected_video: number
     live_imported: number
     live_by_teachers: number
+    /** Live copies of explanations on linked questions (0074), not counted above. */
+    live_linked_copies: number
+    questions_linked: number
     oldest_review: string | null
     oldest_review_hours: number | null
     questions_published: number
@@ -42,6 +55,7 @@ interface Report {
     rejected: number
     edited: number
     deleted: number
+    linked: number
     teachers: number
   }[]
   teachers: {
@@ -62,6 +76,8 @@ interface Report {
     approved: number
     turned_down: number
     edits: number
+    linked_copies: number
+    links_made: number
     review_hours: number | null
     waiting_since: string | null
     waiting_hours: number | null
@@ -149,6 +165,8 @@ const ACTIONS: { key: Action; label: string }[] = [
   { key: 'unpublished', label: 'Unpublished' },
   { key: 'withdrawn', label: 'Back to draft' },
   { key: 'deleted', label: 'Deleted' },
+  { key: 'linked', label: 'Copied by linking' },
+  { key: 'unlinked', label: 'Copy taken off by unlinking' },
 ]
 const ACTION_LABEL = new Map(ACTIONS.map((action) => [action.key, action.label]))
 const ACTION_TONE: Record<Action, string> = {
@@ -160,6 +178,8 @@ const ACTION_TONE: Record<Action, string> = {
   rejected: 'text-incorrect',
   unpublished: 'text-incorrect',
   deleted: 'text-incorrect',
+  linked: 'text-accent',
+  unlinked: 'text-ink-muted',
 }
 
 const when = (iso: string | null) =>
@@ -342,6 +362,11 @@ export default async function ExplanationStatsPage({ searchParams }: { searchPar
               value={num(now.questions_with_video)}
               detail={pct(now.questions_with_video, now.questions_published)}
             />
+            <Tile
+              label="Linked copies (live)"
+              value={num(now.live_linked_copies)}
+              detail={`${num(now.questions_linked)} questions linked`}
+            />
           </>
         )}
       </div>
@@ -462,6 +487,7 @@ export default async function ExplanationStatsPage({ searchParams }: { searchPar
                 'Rejected',
                 'Edited',
                 'Deleted',
+                'Linked',
                 'Teachers at work',
               ]}
             />
@@ -478,6 +504,7 @@ export default async function ExplanationStatsPage({ searchParams }: { searchPar
                   <td className={NUM}>{num(row.rejected)}</td>
                   <td className={NUM}>{num(row.edited)}</td>
                   <td className={NUM}>{num(row.deleted)}</td>
+                  <td className={NUM}>{num(row.linked)}</td>
                   <td className={NUM}>{num(row.teachers)}</td>
                 </tr>
               ))}
@@ -489,7 +516,9 @@ export default async function ExplanationStatsPage({ searchParams }: { searchPar
       <h3 className={H3}>Teachers</h3>
       <p className="mb-2 text-xs text-ink-muted">
         Live, in review, drafts and rejected are as of now; made, submitted, approved, turned down and edits are in this period.
-        Review wait is the middle time from submitting to being reviewed.
+        Review wait is the middle time from submitting to being reviewed. Copies on linked questions are not counted as a
+        teacher’s own work: Linked copies is how many live copies of their explanations show on linked questions now, and
+        Links made is how many copies they made by linking questions in this period.
       </p>
       <div className={BOX}>
         <table className={TABLE}>
@@ -505,6 +534,8 @@ export default async function ExplanationStatsPage({ searchParams }: { searchPar
               'Approved',
               'Turned down',
               'Edits',
+              'Linked copies',
+              'Links made',
               'Review wait',
               'Oldest waiting',
               'Uploads',
@@ -549,6 +580,8 @@ export default async function ExplanationStatsPage({ searchParams }: { searchPar
                 <td className={NUM}>{row.approved}</td>
                 <td className={NUM}>{row.turned_down}</td>
                 <td className={NUM}>{row.edits}</td>
+                <td className={NUM}>{row.linked_copies}</td>
+                <td className={NUM}>{row.links_made}</td>
                 <td className={`${NUM} whitespace-nowrap`}>{hours(row.review_hours)}</td>
                 <td className={`${NUM} whitespace-nowrap ${(row.waiting_hours ?? 0) >= 72 ? 'text-incorrect' : ''}`}>
                   {hours(row.waiting_hours)}
