@@ -50,6 +50,32 @@ function event(kind: ShareEventKind, code: string, path: string) {
   sendShare({ type: 'event', kind, code, path, device: deviceId() })
 }
 
+/** Accounts this browser has handed its record over for (keyed by email), so it is asked once each. */
+const CLAIMED = 'qs_src_claimed:'
+/** The server's answers that settle it for an account; anything else (an error, offline) is asked again next page. */
+const SETTLED = new Set(['saved', 'exists', 'after_signup', 'before_tracking', 'not_new'])
+
+/** Hands this browser's record to the server for the signed-in account (src/app/api/signup-source/route.ts). */
+function claimSource(email: string) {
+  const key = `${CLAIMED}${email}`
+  try {
+    if (localStorage.getItem(key)) return
+  } catch {
+    // Storage off: asked on each page; the server answers "exists" after the first.
+  }
+  void fetch('/api/signup-source', {
+    method: 'POST',
+    body: JSON.stringify({ now: Date.now() }),
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+  })
+    .then((response) => (response.ok ? (response.json() as Promise<{ answer?: string }>) : null))
+    .then((body) => {
+      if (body?.answer && SETTLED.has(body.answer)) localStorage.setItem(key, body.answer)
+    })
+    .catch(() => undefined)
+}
+
 /** The site's own addresses: coming from one of them is moving between its pages, not a source. */
 const OWN_HOSTS = ['quizspacee.com', 'www.quizspacee.com', 'quizspace.unknowniitians.com']
 /** The page load's referrer belongs to its first page only: later pages of the same load came from this site. */
@@ -131,6 +157,11 @@ export function ShareTracker() {
     }
     event('view', held.code, path)
   }, [pathname])
+
+  // Signed in: where this account came from, if it is new, from this browser's record. Once per account here.
+  useEffect(() => {
+    if (status === 'signed-in' && profile?.email) claimSource(profile.email)
+  }, [status, profile])
 
   // Signing in after arriving through a link.
   useEffect(() => {
