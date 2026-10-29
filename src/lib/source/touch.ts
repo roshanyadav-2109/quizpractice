@@ -2,18 +2,23 @@
  * Where a new account came from: the first visit, kept in the browser until the account is made.
  *
  * The browser keeps one small cookie (qs_src) for 30 days: when the first visit was, the page it landed on, how it came
- * (its referring site, worked out below), and the first explicit source: a tag the site's owner put on a link
- * (…?ref=whatsapp) or a student's shared link (…?s=<code>, share tracking). When the account is made, the sign-in step
- * reads the cookie once and keeps the answer (src/lib/source/record.ts, signup_sources).
+ * (the linking site's own utm_source tag when the address has one, else its referring site, both worked out below), and
+ * the first explicit source: a tag the site's owner put on a link (…?ref=whatsapp) or a student's shared link
+ * (…?s=<code>, share tracking). When the account is made, the sign-in step reads the cookie once and keeps the answer
+ * (src/lib/source/record.ts, signup_sources).
  *
- * The rules: an explicit source beats the referring site; between explicit sources the first wins; anything older than
- * 30 days is forgotten. Times are the browser's own clock, used only to order and expire its own visits.
+ * The rules: an explicit source beats how the first visit came; between explicit sources the first wins; anything older
+ * than 30 days is forgotten. Times are the browser's own clock, used only to order and expire its own visits.
+ *
+ * utm_source matters because some apps send no referrer at all but tag their links instead: ChatGPT's links carry
+ * ?utm_source=chatgpt.com. It stays on the address (Google Analytics reads it there); only ?ref= comes off.
  *
  * Shared by the browser and the server, so nothing here touches either.
  */
 
 export const SOURCE_COOKIE = 'qs_src'
 export const REF_PARAM = 'ref'
+export const UTM_PARAM = 'utm_source'
 export const SOURCE_DAYS = 30
 const SOURCE_MS = SOURCE_DAYS * 86_400_000
 
@@ -34,7 +39,7 @@ export interface Touch {
   /** The first visit, and the page it landed on. */
   t: number
   l: string
-  /** How the first visit came: the referring site's name, or "no referrer". */
+  /** How the first visit came: its utm_source, else the referring site's name, else "no referrer". */
   a: string
   e: Explicit | null
 }
@@ -114,24 +119,41 @@ export function classifyReferrer(referrer: string | null | undefined, ownHosts: 
   return host.replace(/^www\./, '').replace(/[^a-z0-9.-]/g, '').slice(0, 60) || 'no referrer'
 }
 
+/**
+ * A linking site's own tag (?utm_source=…), named the way its referrer would be: "chatgpt.com" is chatgpt,
+ * "www.youtube.com" is youtube; anything else is kept as written, lower case, cleaned to letters, digits, ".", "-" and
+ * "_" (at most 60). Null when nothing is left of it.
+ */
+export function cleanUtm(raw: string | null | undefined): string | null {
+  if (typeof raw !== 'string') return null
+  const value = raw.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 60)
+  if (!value) return null
+  for (const [pattern, name] of SITES) if (pattern.test(value)) return name
+  return value.replace(/^www\./, '') || null
+}
+
 export interface Visit {
   now: number
   path: string
   /** The page load's referrer, given on the first page of a load only (later pages of the same load have none of their own). */
   referrer: string | null
+  /** The address's ?utm_source=, given on the first page of a load only, like the referrer. */
+  utm: string | null
   ref: string | null
   share: string | null
 }
 
 /**
- * The record after one more visit, and whether it changed. A first visit (or one after 30 days) starts it; the first
- * explicit source in 30 days is kept; a tag beats a share in the same address (the owner's own link).
+ * The record after one more visit, and whether it changed. A first visit (or one after 30 days) starts it, and how it
+ * came is its utm_source if it has one, else its referrer; the first explicit source in 30 days is kept; a tag beats a
+ * share in the same address (the owner's own link).
  */
 export function noteVisit(previous: Touch | null, visit: Visit, ownHosts: readonly string[]): { touch: Touch; changed: boolean } {
   let touch = previous && visit.now - previous.t <= SOURCE_MS ? { ...previous } : null
   let changed = false
   if (!touch) {
-    touch = { v: 1, t: visit.now, l: cleanLanding(visit.path), a: classifyReferrer(visit.referrer, ownHosts), e: null }
+    const came = cleanUtm(visit.utm) ?? classifyReferrer(visit.referrer, ownHosts)
+    touch = { v: 1, t: visit.now, l: cleanLanding(visit.path), a: came, e: null }
     changed = true
   }
   if (touch.e && visit.now - touch.e.t > SOURCE_MS) {
