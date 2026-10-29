@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useViewer } from '@/components/site/Viewer'
 import { deviceId } from '@/lib/device-id'
 import { SHARE_CODE, SHARE_PARAM, type ShareEventKind } from '@/lib/share/code'
-import { REF_PARAM, SOURCE_COOKIE, SOURCE_DAYS, decodeTouch, encodeTouch, noteVisit } from '@/lib/source/touch'
+import { REF_PARAM, SOURCE_COOKIE, SOURCE_DAYS, UTM_PARAM, decodeTouch, encodeTouch, noteVisit } from '@/lib/source/touch'
 
 /** The shared link this browser last arrived through: its code, and when. */
 const HELD = 'qs_share'
@@ -78,8 +78,11 @@ function claimSource(email: string) {
 
 /** The site's own addresses: coming from one of them is moving between its pages, not a source. */
 const OWN_HOSTS = ['quizspacee.com', 'www.quizspacee.com', 'quizspace.unknowniitians.com']
-/** The page load's referrer belongs to its first page only: later pages of the same load came from this site. */
-let loadReferrer: string | null = typeof document === 'undefined' ? null : document.referrer
+/**
+ * The page load's referrer and utm_source belong to its first page only: later pages of the same load came from this
+ * site. Taken once, by the first noteSource.
+ */
+let firstOfLoad = true
 
 /**
  * This visit in the browser's record of where its visitor came from (src/lib/source/touch.ts), read when an account is
@@ -89,11 +92,18 @@ function noteSource(params: URLSearchParams, path: string) {
   try {
     const held = document.cookie.split('; ').find((cookie) => cookie.startsWith(`${SOURCE_COOKIE}=`))
     const previous = decodeTouch(held ? held.slice(SOURCE_COOKIE.length + 1) : null)
-    const referrer = loadReferrer
-    loadReferrer = null
+    const first = firstOfLoad
+    firstOfLoad = false
     const { touch, changed } = noteVisit(
       previous,
-      { now: Date.now(), path, referrer, ref: params.get(REF_PARAM), share: params.get(SHARE_PARAM) },
+      {
+        now: Date.now(),
+        path,
+        referrer: first ? document.referrer : null,
+        utm: first ? params.get(UTM_PARAM) : null,
+        ref: params.get(REF_PARAM),
+        share: params.get(SHARE_PARAM),
+      },
       [...OWN_HOSTS, window.location.hostname],
     )
     if (changed) {
