@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
+import { useCallback, useEffect, useRef, useState, useTransition, type KeyboardEvent } from 'react'
 import { QuestionWithAnswer } from '@/components/question/QuestionWithAnswer'
 import { SolutionPanel } from '@/components/question/SolutionPanel'
 import { ArrowUpRight, LinkSimple } from '@/components/ui/icons'
@@ -29,7 +29,7 @@ export function LinkedQuestions({ question, setCode }: { question: QuestionWithO
   const [picking, setPicking] = useState<LinkQuestion[] | null>(null)
   const [unlinking, setUnlinking] = useState<string | null>(null)
   const [all, setAll] = useState(false)
-  const [comparing, setComparing] = useState<LinkQuestion | null>(null)
+  const [comparing, setComparing] = useState<number | null>(null)
   const [notSame, setNotSame] = useState<string[]>([])
   const [pending, startTransition] = useTransition()
 
@@ -63,6 +63,25 @@ export function LinkedQuestions({ question, setCode }: { question: QuestionWithO
     sameAnswer: true,
     question: null,
     solutions: view?.own ?? [],
+  }
+
+  const linkButton = useRef<HTMLButtonElement>(null)
+
+  /** Shows the next likely copy; when all are decided the window closes and Link is next. */
+  function moveOn(next: number | null) {
+    setComparing(next)
+    if (next === null) requestAnimationFrame(() => linkButton.current?.focus())
+  }
+
+  /** After a decision: the next likely copy not decided yet, else the window closes. */
+  function nextUndecided(id: string, same: string[], not: string[]): number | null {
+    const list = view?.candidates ?? []
+    const from = list.findIndex((candidate) => candidate.questionId === id)
+    for (let step = 1; step < list.length; step++) {
+      const next = list[(from + step) % list.length]
+      if (!same.includes(next.questionId) && !not.includes(next.questionId)) return (from + step) % list.length
+    }
+    return null
   }
 
   function tick(id: string, on: boolean) {
@@ -195,7 +214,7 @@ export function LinkedQuestions({ question, setCode }: { question: QuestionWithO
                 checked={selected.includes(candidate.questionId)}
                 notSame={notSame.includes(candidate.questionId)}
                 onToggle={(on) => tick(candidate.questionId, on)}
-                onCompare={() => setComparing(candidate)}
+                onCompare={() => setComparing(view.candidates.indexOf(candidate))}
               />
             ))}
           </ul>
@@ -206,6 +225,7 @@ export function LinkedQuestions({ question, setCode }: { question: QuestionWithO
           ) : null}
           <button
             type="button"
+            ref={linkButton}
             onClick={startLink}
             disabled={pending || selected.length === 0}
             className={`${buttonClass('primary', 'sm')} self-start`}
@@ -223,16 +243,20 @@ export function LinkedQuestions({ question, setCode }: { question: QuestionWithO
       <CompareDialog
         self={question}
         selfSetCode={setCode}
-        other={comparing}
+        list={view.candidates}
+        index={comparing}
+        selected={selected}
+        notSame={notSame}
+        onMove={setComparing}
         onSame={(id) => {
           tick(id, true)
           setNotSame((list) => list.filter((x) => x !== id))
-          setComparing(null)
+          moveOn(nextUndecided(id, [...selected, id], notSame))
         }}
         onNotSame={(id) => {
           tick(id, false)
           setNotSame((list) => (list.includes(id) ? list : [...list, id]))
-          setComparing(null)
+          moveOn(nextUndecided(id, selected.filter((x) => x !== id), [...notSame, id]))
         }}
         onClose={() => setComparing(null)}
       />
@@ -296,24 +320,35 @@ function Candidate({
 
 /**
  * The two questions side by side, full size, with their answers: the educator decides whether they are the same
- * question. Deciding ticks (or unticks) it for linking; nothing is linked until they press Link.
+ * question. Deciding ticks (or unticks) it for linking and moves on to the next one; nothing is linked until they
+ * press Link. Previous and Next (or the arrow keys) step through every likely copy without closing the window.
  */
 function CompareDialog({
   self,
   selfSetCode,
-  other,
+  list,
+  index,
+  selected,
+  notSame,
+  onMove,
   onSame,
   onNotSame,
   onClose,
 }: {
   self: QuestionWithOptions
   selfSetCode: string
-  other: LinkQuestion | null
+  list: LinkQuestion[]
+  index: number | null
+  selected: string[]
+  notSame: string[]
+  onMove: (index: number) => void
   onSame: (questionId: string) => void
   onNotSame: (questionId: string) => void
   onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const other = index === null ? null : (list[index] ?? null)
   const open = other !== null
 
   useEffect(() => {
@@ -323,48 +358,114 @@ function CompareDialog({
     if (!open && element.open) element.close()
   }, [open])
 
+  // Each question starts from its top.
+  useEffect(() => {
+    body.current?.scrollTo({ top: 0 })
+  }, [index])
+
+  if (index === null || !other) {
+    return <dialog ref={dialog} onClose={onClose} className="hidden" />
+  }
+
+  const hasPrevious = index > 0
+  const hasNext = index < list.length - 1
+  const state = selected.includes(other.questionId) ? 'same' : notSame.includes(other.questionId) ? 'not' : null
+
+  function onKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey || !other || index === null) return
+    const key = event.key.toLowerCase()
+    if (key === 'arrowleft' && hasPrevious) onMove(index - 1)
+    else if (key === 'arrowright' && hasNext) onMove(index + 1)
+    else if (key === 's') onSame(other.questionId)
+    else if (key === 'n') onNotSame(other.questionId)
+    else return
+    event.preventDefault()
+  }
+
   return (
     <dialog
       ref={dialog}
       aria-labelledby="compare-title"
       onClose={onClose}
+      onKeyDown={onKeyDown}
       className="m-auto max-h-[92dvh] w-[min(1200px,calc(100vw-2rem))] rounded-card border border-rule bg-surface p-0 text-ink backdrop:bg-ink/40"
     >
-      {other ? (
-        <div className="flex max-h-[92dvh] flex-col">
-          <h2 id="compare-title" className="border-b border-rule px-5 py-3 text-card font-medium">
+      <div className="flex max-h-[92dvh] flex-col">
+        <div className="flex flex-wrap items-center gap-2 border-b border-rule px-5 py-3">
+          <h2 id="compare-title" className="min-w-0 flex-1 text-card font-medium">
             Is this the same question?
           </h2>
-          <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto px-5 py-4 md:grid-cols-2">
-            <div className="flex min-w-0 flex-col gap-2">
-              <p className="label tabular-nums">
-                This question: Set {selfSetCode}, Q{self.number}
-              </p>
-              <QuestionWithAnswer question={self} showAnswer />
-            </div>
-            <div className="flex min-w-0 flex-col gap-2 md:border-l md:border-rule md:pl-5">
-              <p className="label flex flex-wrap items-center gap-2 tabular-nums">
-                Set {other.setCode}, Q{other.number}
-                {other.sameAnswer ? <Badge tone="correct">Same answer</Badge> : null}
-                <PaperLink setId={other.setId} />
-              </p>
-              {other.question ? (
-                <QuestionWithAnswer question={other.question} showAnswer />
-              ) : (
-                <p className="text-meta text-ink-faint">This question cannot be shown here. Open its paper from the arrow.</p>
-              )}
-            </div>
+          <span className="text-meta text-ink-muted tabular-nums">
+            {index + 1} of {list.length}
+          </span>
+          <button
+            type="button"
+            onClick={() => onMove(index - 1)}
+            disabled={!hasPrevious}
+            aria-keyshortcuts="ArrowLeft"
+            className={buttonClass('outline', 'sm')}
+          >
+            Previous
+          </button>
+          <button
+            type="button"
+            onClick={() => onMove(index + 1)}
+            disabled={!hasNext}
+            aria-keyshortcuts="ArrowRight"
+            className={buttonClass('outline', 'sm')}
+          >
+            Next
+          </button>
+          <button type="button" onClick={onClose} className={buttonClass('ghost', 'sm')}>
+            Close
+          </button>
+        </div>
+
+        <div ref={body} className="grid min-h-0 flex-1 gap-5 overflow-y-auto px-5 py-4 md:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-2">
+            <p className="label tabular-nums">
+              This question: Set {selfSetCode}, Q{self.number}
+            </p>
+            <QuestionWithAnswer question={self} showAnswer />
           </div>
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-rule px-5 py-3">
-            <button type="button" onClick={() => onNotSame(other.questionId)} className={buttonClass('outline', 'md')}>
-              Not the same
-            </button>
-            <button type="button" onClick={() => onSame(other.questionId)} className={buttonClass('primary', 'md')}>
-              Same question, tick it
-            </button>
+          <div className="flex min-w-0 flex-col gap-2 md:border-l md:border-rule md:pl-5">
+            <p className="label flex flex-wrap items-center gap-2 tabular-nums">
+              Set {other.setCode}, Q{other.number}
+              {other.sameAnswer ? <Badge tone="correct">Same answer</Badge> : null}
+              {state === 'same' ? <Badge tone="accent">Ticked</Badge> : null}
+              {state === 'not' ? <Badge tone="neutral">Not the same</Badge> : null}
+              <PaperLink setId={other.setId} />
+            </p>
+            {other.question ? (
+              <QuestionWithAnswer question={other.question} showAnswer />
+            ) : (
+              <p className="text-meta text-ink-faint">This question cannot be shown here. Open its paper from the arrow.</p>
+            )}
           </div>
         </div>
-      ) : null}
+
+        <div className="flex flex-wrap items-center gap-2 border-t border-rule px-5 py-3">
+          <p className="min-w-0 flex-1 text-micro text-ink-faint max-sm:hidden">
+            Keys: arrows to move, S for same, N for not the same
+          </p>
+          <button
+            type="button"
+            onClick={() => onNotSame(other.questionId)}
+            aria-keyshortcuts="N"
+            className={buttonClass('outline', 'md')}
+          >
+            Not the same
+          </button>
+          <button
+            type="button"
+            onClick={() => onSame(other.questionId)}
+            aria-keyshortcuts="S"
+            className={buttonClass('primary', 'md')}
+          >
+            Same question, tick it
+          </button>
+        </div>
+      </div>
     </dialog>
   )
 }
