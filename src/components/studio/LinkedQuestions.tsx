@@ -9,6 +9,7 @@ import { ArrowUpRight, LinkSimple } from '@/components/ui/icons'
 import { Badge, buttonClass } from '@/components/ui/primitives'
 import { linkQuestionsAction, questionLinksAction, unlinkQuestionAction } from '@/app/teach/q/[questionId]/actions'
 import type { LinkQuestion, LinkSolution, LinkView } from '@/lib/teach/links'
+import type { QuestionWithOptions } from '@/types/db'
 
 const CANDIDATES_SHOWN = 6
 
@@ -17,7 +18,9 @@ const CANDIDATES_SHOWN = 6
  * set's picture is a different file), so the educator compares the pictures and links them: every linked question then
  * gets its own copy of the explanation, and the copies follow each other while linked.
  */
-export function LinkedQuestions({ questionId, setCode, number }: { questionId: string; setCode: string; number: number }) {
+export function LinkedQuestions({ question, setCode }: { question: QuestionWithOptions; setCode: string }) {
+  const questionId = question.id
+  const number = question.number
   const router = useRouter()
   const [view, setView] = useState<LinkView | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -26,6 +29,8 @@ export function LinkedQuestions({ questionId, setCode, number }: { questionId: s
   const [picking, setPicking] = useState<LinkQuestion[] | null>(null)
   const [unlinking, setUnlinking] = useState<string | null>(null)
   const [all, setAll] = useState(false)
+  const [comparing, setComparing] = useState<LinkQuestion | null>(null)
+  const [notSame, setNotSame] = useState<string[]>([])
   const [pending, startTransition] = useTransition()
 
   const show = useCallback((result: Awaited<ReturnType<typeof questionLinksAction>>) => {
@@ -58,6 +63,10 @@ export function LinkedQuestions({ questionId, setCode, number }: { questionId: s
     sameAnswer: true,
     question: null,
     solutions: view?.own ?? [],
+  }
+
+  function tick(id: string, on: boolean) {
+    setSelected((list) => (on ? (list.includes(id) ? list : [...list, id]) : list.filter((x) => x !== id)))
   }
 
   function link(sourceId: string) {
@@ -179,15 +188,14 @@ export function LinkedQuestions({ questionId, setCode, number }: { questionId: s
         <>
           {selfLinked ? <p className="text-meta text-ink-muted">Same question in another set? Link it too:</p> : null}
           <ul className="flex flex-col gap-2">
-            {shown.map((candidate, index) => (
+            {shown.map((candidate) => (
               <Candidate
                 key={candidate.questionId}
                 candidate={candidate}
-                open={candidate.sameAnswer && index < 3}
                 checked={selected.includes(candidate.questionId)}
-                onToggle={(on) =>
-                  setSelected((list) => (on ? [...list, candidate.questionId] : list.filter((id) => id !== candidate.questionId)))
-                }
+                notSame={notSame.includes(candidate.questionId)}
+                onToggle={(on) => tick(candidate.questionId, on)}
+                onCompare={() => setComparing(candidate)}
               />
             ))}
           </ul>
@@ -202,7 +210,7 @@ export function LinkedQuestions({ questionId, setCode, number }: { questionId: s
             disabled={pending || selected.length === 0}
             className={`${buttonClass('primary', 'sm')} self-start`}
           >
-            {pending ? 'Linking…' : selected.length ? `Link ${selected.length} with this question` : 'Tick the same question to link it'}
+            {pending ? 'Linking…' : selected.length ? `Link ${selected.length} with this question` : 'Compare, then tick the same question'}
           </button>
         </>
       ) : selfLinked ? null : (
@@ -211,6 +219,23 @@ export function LinkedQuestions({ questionId, setCode, number }: { questionId: s
 
       {notice ? <p className="text-meta text-correct">{notice}</p> : null}
       {error ? <p className="text-meta text-incorrect">{error}</p> : null}
+
+      <CompareDialog
+        self={question}
+        selfSetCode={setCode}
+        other={comparing}
+        onSame={(id) => {
+          tick(id, true)
+          setNotSame((list) => list.filter((x) => x !== id))
+          setComparing(null)
+        }}
+        onNotSame={(id) => {
+          tick(id, false)
+          setNotSame((list) => (list.includes(id) ? list : [...list, id]))
+          setComparing(null)
+        }}
+        onClose={() => setComparing(null)}
+      />
 
       <PickDialog
         questions={picking}
@@ -233,20 +258,21 @@ function PaperLink({ setId }: { setId: string }) {
 
 function Candidate({
   candidate,
-  open: openAtFirst,
   checked,
+  notSame,
   onToggle,
+  onCompare,
 }: {
   candidate: LinkQuestion
-  open: boolean
   checked: boolean
+  notSame: boolean
   onToggle: (on: boolean) => void
+  onCompare: () => void
 }) {
-  const [open, setOpen] = useState(openAtFirst)
   const videos = candidate.solutions.filter((solution) => solution.videoUrl).length
   return (
-    <li className={`rounded-control border ${checked ? 'border-accent' : 'border-rule'}`}>
-      <div className="flex items-center gap-2 px-3 py-2 text-meta">
+    <li className={`rounded-control border ${checked ? 'border-accent' : 'border-rule'} ${notSame ? 'opacity-60' : ''}`}>
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-meta">
         <input
           type="checkbox"
           checked={checked}
@@ -254,25 +280,92 @@ function Candidate({
           aria-label={`Link Set ${candidate.setCode}, Q${candidate.number}`}
           className="h-4 w-4 shrink-0 accent-[var(--accent)]"
         />
-        <button type="button" onClick={() => setOpen(!open)} className="min-w-0 flex-1 text-left text-ink tabular-nums hover:underline">
+        <span className="min-w-0 flex-1 text-ink tabular-nums">
           Set {candidate.setCode}, Q{candidate.number}
-        </button>
+        </span>
         {candidate.sameAnswer ? <Badge tone="correct">Same answer</Badge> : null}
-        {candidate.solutions.length ? (
-          <Badge tone="neutral">{videos ? 'Has a video' : 'Explained'}</Badge>
-        ) : null}
-        <PaperLink setId={candidate.setId} />
+        {candidate.solutions.length ? <Badge tone="neutral">{videos ? 'Has a video' : 'Explained'}</Badge> : null}
+        {notSame ? <Badge tone="neutral">Not the same</Badge> : null}
+        <button type="button" onClick={onCompare} className={buttonClass(checked || notSame ? 'ghost' : 'outline', 'sm')}>
+          Compare
+        </button>
       </div>
-      {open ? (
-        <div className="border-t border-rule px-3 py-3">
-          {candidate.question ? (
-            <QuestionWithAnswer question={candidate.question} showAnswer />
-          ) : (
-            <p className="text-meta text-ink-faint">This question’s paper cannot be shown here. Open it from the arrow.</p>
-          )}
+    </li>
+  )
+}
+
+/**
+ * The two questions side by side, full size, with their answers: the educator decides whether they are the same
+ * question. Deciding ticks (or unticks) it for linking; nothing is linked until they press Link.
+ */
+function CompareDialog({
+  self,
+  selfSetCode,
+  other,
+  onSame,
+  onNotSame,
+  onClose,
+}: {
+  self: QuestionWithOptions
+  selfSetCode: string
+  other: LinkQuestion | null
+  onSame: (questionId: string) => void
+  onNotSame: (questionId: string) => void
+  onClose: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const open = other !== null
+
+  useEffect(() => {
+    const element = dialog.current
+    if (!element) return
+    if (open && !element.open) element.showModal()
+    if (!open && element.open) element.close()
+  }, [open])
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby="compare-title"
+      onClose={onClose}
+      className="m-auto max-h-[92dvh] w-[min(1200px,calc(100vw-2rem))] rounded-card border border-rule bg-surface p-0 text-ink backdrop:bg-ink/40"
+    >
+      {other ? (
+        <div className="flex max-h-[92dvh] flex-col">
+          <h2 id="compare-title" className="border-b border-rule px-5 py-3 text-card font-medium">
+            Is this the same question?
+          </h2>
+          <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto px-5 py-4 md:grid-cols-2">
+            <div className="flex min-w-0 flex-col gap-2">
+              <p className="label tabular-nums">
+                This question: Set {selfSetCode}, Q{self.number}
+              </p>
+              <QuestionWithAnswer question={self} showAnswer />
+            </div>
+            <div className="flex min-w-0 flex-col gap-2 md:border-l md:border-rule md:pl-5">
+              <p className="label flex flex-wrap items-center gap-2 tabular-nums">
+                Set {other.setCode}, Q{other.number}
+                {other.sameAnswer ? <Badge tone="correct">Same answer</Badge> : null}
+                <PaperLink setId={other.setId} />
+              </p>
+              {other.question ? (
+                <QuestionWithAnswer question={other.question} showAnswer />
+              ) : (
+                <p className="text-meta text-ink-faint">This question cannot be shown here. Open its paper from the arrow.</p>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-rule px-5 py-3">
+            <button type="button" onClick={() => onNotSame(other.questionId)} className={buttonClass('outline', 'md')}>
+              Not the same
+            </button>
+            <button type="button" onClick={() => onSame(other.questionId)} className={buttonClass('primary', 'md')}>
+              Same question, tick it
+            </button>
+          </div>
         </div>
       ) : null}
-    </li>
+    </dialog>
   )
 }
 

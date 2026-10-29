@@ -114,7 +114,7 @@ export function ReferencePane({
         </section>
       ) : null}
 
-      <LinkedQuestions questionId={question.id} setCode={place.setCode} number={question.number} />
+      <LinkedQuestions question={question} setCode={place.setCode} />
 
       {others.length ? (
         <section aria-labelledby="others-heading">
