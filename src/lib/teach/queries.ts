@@ -398,6 +398,7 @@ async function listMine(which: MineFilter, limit: number): Promise<MyExplanation
     .eq('author_id', profile.id)
     .eq('kind', 'authored')
     .not('video_url', 'is', null)
+    .is('copied_from', null)
   if (which === 'drafts') query = query.eq('status', 'pending').is('submitted_at', null)
   if (which === 'changes') query = query.eq('status', 'rejected')
 

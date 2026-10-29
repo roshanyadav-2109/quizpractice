@@ -57,6 +57,7 @@ export default async function AdminOverview() {
       .select('id', { count: 'exact', head: true })
       .eq('status', 'pending')
       .or('submitted_at.not.is.null,kind.neq.authored')
+      .is('copied_from', null)
       .then(tally),
     supabase
       .from('extractions')

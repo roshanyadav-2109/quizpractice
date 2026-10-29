@@ -170,6 +170,8 @@ export default async function AdminSolutionsPage({ searchParams }: { searchParam
        )`,
       { count: 'exact' },
     )
+    // A copy on a linked question (0074) follows its family: reviewing the family once decides every copy.
+    .is('copied_from', null)
 
   switch (tab) {
     case 'review':

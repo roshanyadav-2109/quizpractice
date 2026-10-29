@@ -9,6 +9,7 @@ import {
   releaseClaim,
   upsertExplanation,
 } from '@/lib/teach/explanations'
+import { linkQuestions, loadLinks, unlinkQuestion, type LinkViewResult } from '@/lib/teach/links'
 import { validateYouTubeLink } from '@/lib/youtube/validate'
 import type { ActionState } from '@/app/admin/actions'
 import type {
@@ -237,4 +238,32 @@ export async function reportAnswerKeyAction(questionId: string, description: str
   if (error || !data) return { ok: false, error: 'The report could not be sent. Try again in a moment.' }
 
   return { ok: true, report: { id: data.id, createdAt: data.created_at, description: data.description, mine: true } }
+}
+
+/** The questions linked to this one, and likely copies of it in other sets (0074). */
+export async function questionLinksAction(questionId: string): Promise<LinkViewResult> {
+  const who = await teacher()
+  if ('error' in who) return { ok: false, error: who.error }
+  if (!isUuid(questionId)) return { ok: false, error: NOT_UNDERSTOOD }
+  return loadLinks(questionId)
+}
+
+/** Links other questions with this one; the explanations of `sourceId` (one of them) go to all. */
+export async function linkQuestionsAction(
+  questionId: string,
+  others: string[],
+  sourceId: string,
+): Promise<{ ok: true; made: number } | { ok: false; error: string }> {
+  const who = await teacher()
+  if ('error' in who) return { ok: false, error: who.error }
+  if (!isUuid(questionId) || !isUuid(sourceId) || !Array.isArray(others)) return { ok: false, error: NOT_UNDERSTOOD }
+  return linkQuestions(questionId, others, sourceId)
+}
+
+/** Takes a question out of its link set; its copied explanations stay as its own (`keep`) or go. */
+export async function unlinkQuestionAction(questionId: string, keep: boolean): Promise<ActionState> {
+  const who = await teacher()
+  if ('error' in who) return { ok: false, error: who.error }
+  if (!isUuid(questionId) || typeof keep !== 'boolean') return { ok: false, error: NOT_UNDERSTOOD }
+  return unlinkQuestion(questionId, keep)
 }

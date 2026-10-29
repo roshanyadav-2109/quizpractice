@@ -21,6 +21,7 @@ import {
   type GroupMember,
 } from '@/lib/teach/contracts'
 import type { QuestionWithOptions } from '@/types/db'
+import { LinkedQuestions } from './LinkedQuestions'
 import type { AnswerKeyReport, StudioClaim, StudioPlace, StudioViewer } from './Studio'
 
 const COPIES_SHOWN = 6
@@ -103,19 +104,17 @@ export function ReferencePane({
 
       <AnswerKeyReports reports={reports} onReport={onReport} isAdmin={viewer.isAdmin} />
 
-      <section aria-labelledby="copies-heading">
-        <h3 id="copies-heading" className="label mb-2 flex items-center gap-1.5">
-          <Stack size={14} aria-hidden="true" />
-          {copies.length ? `Also shows on ${copies.length} ${copies.length === 1 ? 'copy' : 'copies'}` : 'Only this copy'}
-        </h3>
-        {copies.length ? (
+      {copies.length ? (
+        <section aria-labelledby="copies-heading">
+          <h3 id="copies-heading" className="label mb-2 flex items-center gap-1.5">
+            <Stack size={14} aria-hidden="true" />
+            {`Also shows on ${copies.length} ${copies.length === 1 ? 'copy' : 'copies'}`}
+          </h3>
           <CopyList copies={copies} subjectName={place.subjectName} />
-        ) : (
-          <p className="text-meta text-ink-muted">
-            No other paper has this question with the same answer, so the explanation shows here only.
-          </p>
-        )}
-      </section>
+        </section>
+      ) : null}
+
+      <LinkedQuestions questionId={question.id} setCode={place.setCode} number={question.number} />
 
       {others.length ? (
         <section aria-labelledby="others-heading">
