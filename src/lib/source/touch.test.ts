@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { classifyReferrer, cleanLanding, cleanRef, creditFor, decodeTouch, encodeTouch, noteVisit, type Touch } from './touch'
+import { classifyReferrer, cleanLanding, cleanRef, cleanUtm, creditFor, decodeTouch, encodeTouch, noteVisit, type Touch } from './touch'
 
 const OWN = ['quizspacee.com', 'www.quizspacee.com', 'quizspace.unknowniitians.com']
 const DAY = 86_400_000
@@ -8,6 +8,7 @@ const visit = (now: number, more: Partial<Parameters<typeof noteVisit>[1]> = {})
   now,
   path: '/',
   referrer: null,
+  utm: null,
   ref: null,
   share: null,
   ...more,
@@ -125,4 +126,43 @@ test('a new account is credited with the explicit source, else with how the firs
     firstVisit: 100,
     touched: 200,
   })
+})
+
+test('a linking site\'s utm_source is named like its referrer, else kept as written, cleaned', () => {
+  assert.equal(cleanUtm('chatgpt.com'), 'chatgpt')
+  assert.equal(cleanUtm('ChatGPT.com'), 'chatgpt')
+  assert.equal(cleanUtm(' www.youtube.com '), 'youtube')
+  assert.equal(cleanUtm('m.facebook.com'), 'facebook')
+  assert.equal(cleanUtm('perplexity.ai'), 'perplexity')
+  assert.equal(cleanUtm('newsletter'), 'newsletter')
+  assert.equal(cleanUtm('Insta Bio!'), 'instabio')
+  assert.equal(cleanUtm('www.someblog.in'), 'someblog.in')
+  assert.equal(cleanUtm('x'.repeat(80)), 'x'.repeat(60))
+  assert.equal(cleanUtm('!!!'), null)
+  assert.equal(cleanUtm(''), null)
+  assert.equal(cleanUtm(null), null)
+})
+
+test('a first visit with utm_source came from it, whatever the referrer says; a later one changes nothing', () => {
+  // ChatGPT's app sends no referrer but tags the link.
+  const chat = noteVisit(null, visit(0, { path: '/exam/qualifier', utm: 'chatgpt.com' }), OWN)
+  assert.deepEqual({ l: chat.touch.l, a: chat.touch.a, e: chat.touch.e }, { l: '/exam/qualifier', a: 'chatgpt', e: null })
+  // A tag beats a referrer in the same visit.
+  assert.equal(noteVisit(null, visit(0, { utm: 'newsletter', referrer: 'https://www.google.com/' }), OWN).touch.a, 'newsletter')
+  // An empty or unusable tag falls back to the referrer.
+  assert.equal(noteVisit(null, visit(0, { utm: '!!', referrer: 'https://www.google.com/' }), OWN).touch.a, 'google')
+  // Only the first visit says how it came: a later utm_source does not change it.
+  const later = noteVisit(chat.touch, visit(DAY, { utm: 'youtube.com', referrer: 'https://www.youtube.com/' }), OWN)
+  assert.equal(later.changed, false)
+  assert.equal(later.touch.a, 'chatgpt')
+})
+
+test('the owner\'s ref and a student\'s share still beat utm_source', () => {
+  const both = noteVisit(null, visit(0, { utm: 'chatgpt.com', ref: 'whatsapp' }), OWN).touch
+  assert.equal(both.a, 'chatgpt')
+  assert.deepEqual(creditFor(both), { kind: 'ref', value: 'whatsapp', landing: '/', firstVisit: 0, touched: 0 })
+  const shared = noteVisit(null, visit(0, { utm: 'chatgpt.com' }), OWN).touch
+  const then = noteVisit(shared, visit(DAY, { share: 'K8f2Qa9xLm' }), OWN).touch
+  assert.equal(creditFor(then).kind, 'share')
+  assert.equal(creditFor(shared).value, 'chatgpt')
 })
