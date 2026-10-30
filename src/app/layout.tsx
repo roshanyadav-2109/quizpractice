@@ -4,6 +4,7 @@ import './globals.css'
 import { SiteHeader } from '@/components/site/SiteHeader'
 import { SiteChrome } from '@/components/site/SiteChrome'
 import { SiteFooter } from '@/components/site/SiteFooter'
+import { QualifierBar } from '@/components/site/QualifierBar'
 import { AuthProvider } from '@/components/site/AuthDialog'
 import { OfflineBanner } from '@/components/site/OfflineBanner'
 import { RouteProgress } from '@/components/site/RouteProgress'
@@ -130,6 +131,7 @@ export default function RootLayout({
 
             <SiteChrome part="footer">
               <SiteFooter />
+              <QualifierBar />
             </SiteChrome>
           </ViewerProvider>
         </AuthProvider>
