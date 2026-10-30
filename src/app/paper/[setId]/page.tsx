@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { paperPathForSet } from '@/lib/seo/catalogue'
 import { absolute } from '@/lib/seo/site'
@@ -69,6 +70,8 @@ export default async function PaperIntroPage({ params }: { params: Params }) {
 
   const attempts = profile ? myAttempts : []
   const best = summariseMyAttempts(attempts).bySet.get(setId) ?? null
+  // Newest first: the attempt just submitted, to review, besides the best one.
+  const latestId = attempts.find((attempt) => attempt.set_id === setId)?.id ?? null
 
   const { paper, set, examType, subject, questions } = context
   const duration = paper.duration_minutes ?? examType.default_duration_minutes
@@ -214,7 +217,7 @@ export default async function PaperIntroPage({ params }: { params: Params }) {
             becomes the fixed bottom bar below instead (MobileStartBar): the
             single column here has no room to keep it always in sight. */}
           <aside className="hidden rounded-card bg-surface p-5 lg:sticky lg:top-20 lg:block">
-            <CandidateCard profile={profile} best={best} />
+            <CandidateCard profile={profile} best={best} latestId={latestId} />
             <div className="mt-4 border-t border-rule pt-4">
               <StartControls setId={setId} isSignedIn={Boolean(profile)} stacked />
             </div>
@@ -225,7 +228,7 @@ export default async function PaperIntroPage({ params }: { params: Params }) {
       <MobileStartBar
         setId={setId}
         isSignedIn={Boolean(profile)}
-        candidate={<CandidateCard profile={profile} best={best} />}
+        candidate={<CandidateCard profile={profile} best={best} latestId={latestId} />}
       />
     </div>
   )
@@ -235,9 +238,11 @@ export default async function PaperIntroPage({ params }: { params: Params }) {
 function CandidateCard({
   profile,
   best,
+  latestId,
 }: {
   profile: { displayName: string | null } | null
-  best: { score: number; maxScore: number } | null
+  best: { score: number; maxScore: number; attemptId: string } | null
+  latestId: string | null
 }) {
   return (
     <>
@@ -255,6 +260,18 @@ function CandidateCard({
           <span className="rounded-md bg-surface-2 px-2 py-0.5 text-ui text-ink tabular-nums">
             {best.score}/{best.maxScore}
           </span>
+        </p>
+      ) : null}
+      {best ? (
+        <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-meta">
+          <Link href={`/result/${latestId ?? best.attemptId}`} className="text-accent hover:underline">
+            Review your last attempt
+          </Link>
+          {latestId && latestId !== best.attemptId ? (
+            <Link href={`/result/${best.attemptId}`} className="text-accent hover:underline">
+              Your best attempt
+            </Link>
+          ) : null}
         </p>
       ) : null}
     </>
