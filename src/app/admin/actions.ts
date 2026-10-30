@@ -740,6 +740,46 @@ export async function moderateSolution(
 }
 
 /**
+ * Approves several explanations at once, from the review list. Only ones still
+ * waiting for review are touched (not drafts, not ones decided meanwhile), and
+ * a copy on a linked question follows its family as it does for one at a time.
+ */
+export async function approveSolutions(solutionIds: string[]): Promise<ActionState & { approved?: number }> {
+  let profile: CurrentProfile
+  try {
+    profile = await requireStaff()
+  } catch {
+    return fail('You need a contributor or admin account.')
+  }
+  const ids = [...new Set(Array.isArray(solutionIds) ? solutionIds : [])].filter((id) => UUID.test(id ?? ''))
+  if (ids.length === 0) return fail('Tick the explanations to approve.')
+  if (ids.length > 100) return fail('Approve at most 100 at a time.')
+
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('solutions')
+    .update({ status: 'approved', review_note: null, reviewed_by: profile.id, reviewed_at: new Date().toISOString() })
+    .in('id', ids)
+    .eq('status', 'pending')
+    .or('submitted_at.not.is.null,kind.neq.authored')
+    .is('copied_from', null)
+    .select('id')
+  if (error) {
+    return fail(
+      error.code === '23514'
+        ? 'The database refused one of them: the video must be a YouTube link and the explanation under 300 kB. Approve them one at a time to find it.'
+        : error.message,
+    )
+  }
+
+  const approved = data?.length ?? 0
+  if (approved > 0) refresh(TAG.solutions)
+  revalidatePath('/admin/solutions')
+  revalidatePath('/admin')
+  return { ok: true, approved }
+}
+
+/**
  * Deletes an explanation for good, whoever wrote it. A live one disappears
  * from every copy of its question at once; unpublishing (reject) is the
  * reversible way to take one down.
