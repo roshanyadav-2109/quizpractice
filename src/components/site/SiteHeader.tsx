@@ -14,6 +14,7 @@ import { isSupabaseConfigured } from '@/lib/env'
 import { artFor } from '@/lib/art'
 import { termsOf } from '@/lib/terms'
 import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
+import { getImportant, importantPaths, type ImportantEntry } from '@/lib/important'
 import { QUALIFIER_WEEKS } from '@/lib/subject-finder'
 import { courseHref, inBranch, sharedCourseSlugs } from '@/lib/branches'
 import { SHELL } from '@/components/site/Page'
@@ -52,6 +53,11 @@ export async function SiteHeader() {
   // What can be done with a subject, beyond its page: its PYQs with each exam it has, its Week-wise questions with each week.
   // A new way of practising is one more entry here and shows in every subject that has it.
   const weekwise = new Map((isSupabaseConfigured ? await getWeekwise() : []).map((entry) => [entry.subject.slug, entry.weeks]))
+  const important = new Map((isSupabaseConfigured ? await getImportant() : []).map((entry) => [entry.subject.slug, entry.exams]))
+  const importantDetail = (slug: string, branch: string, exams: ImportantEntry[]): MenuDetail[] =>
+    exams.length
+      ? [{ heading: 'Important questions', href: through(importantPaths.hub(slug), slug, branch), links: exams.map((entry) => ({ href: through(importantPaths.exam(slug, entry.exam), slug, branch), title: entry.examName, icon: artFor('exams', entry.exam) })) }]
+      : []
   const examsOf = new Map<string, Set<string>>()
   for (const row of index) examsOf.set(row.subject_id, (examsOf.get(row.subject_id) ?? new Set()).add(row.exam_type_id))
   const detailOf = (subject: { id: string; slug: string }, branch: string, levelSlug: string): MenuDetail[] => {
@@ -65,6 +71,7 @@ export async function SiteHeader() {
       ...(weeks.length
         ? [{ heading: 'Week-wise questions', href: through(weekwisePaths.hub(subject.slug), subject.slug, branch), links: weeks.map((week) => ({ href: through(weekwisePaths.week(subject.slug, week.weekNo), subject.slug, branch), title: `Week ${week.weekNo}`, icon: `/weekwise/week-${week.weekNo}.png` })) }]
         : []),
+      ...importantDetail(subject.slug, branch, important.get(subject.slug) ?? []),
     ]
   }
 
@@ -76,6 +83,8 @@ export async function SiteHeader() {
       ...(weeks.length
         ? [{ heading: 'Week-wise questions', href: through(weekwisePaths.hub(subject.slug), subject.slug, branch), links: weeks.map((week) => ({ href: through(weekwisePaths.week(subject.slug, week.weekNo), subject.slug, branch), title: `Week ${week.weekNo}`, icon: `/weekwise/week-${week.weekNo}.png` })) }]
         : []),
+      // The Qualifier covers what Quiz 1 covers, so its menu offers the Quiz 1 important questions.
+      ...importantDetail(subject.slug, branch, (important.get(subject.slug) ?? []).filter((entry) => entry.exam === 'quiz-1')),
     ]
   }
 

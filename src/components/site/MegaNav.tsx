@@ -467,6 +467,12 @@ export function MobileMenu({ items }: { items: MenuItem[] }) {
               </Link>
             </li>
             <li>
+              <Link href="/important-questions" className={`${row} justify-start text-ink`}>
+                <NavIcon slug="important" icon={Stack} />
+                Important questions
+              </Link>
+            </li>
+            <li>
               <Link href="/subjects" className={`${row} justify-start text-ink`}>
                 <NavIcon slug="subjects" icon={Books} />
                 All subjects

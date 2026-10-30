@@ -2,6 +2,7 @@ import 'server-only'
 import { paths, programSlug } from '@/lib/seo/paths'
 import { getBrowseTree, getCatalogueCounts, getQualifierSubjectIds } from '@/lib/queries'
 import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
+import { getImportant, importantPaths } from '@/lib/important'
 import { courseHref, inBranch, sharedCourseSlugs } from '@/lib/branches'
 import type { FinderProgram } from '@/components/site/SubjectFinder'
 
@@ -16,28 +17,34 @@ export const QUALIFIER_WEEKS = 4
  */
 // Shared courses too: Management's Foundation lists the Data Science courses it takes, as its menu does.
 export async function getFinderPrograms(): Promise<FinderProgram[]> {
-  const [tree, counts, qualifierIds, weekwise, sharedSlugs] = await Promise.all([getBrowseTree({ shared: true }), getCatalogueCounts(), getQualifierSubjectIds(), getWeekwise(), sharedCourseSlugs()])
+  const [tree, counts, qualifierIds, weekwise, sharedSlugs, important] = await Promise.all([getBrowseTree({ shared: true }), getCatalogueCounts(), getQualifierSubjectIds(), getWeekwise(), sharedCourseSlugs(), getImportant()])
   // A subject with Week-wise questions offers them beside its PYQs; the other ways of practising are added here the same way.
   const weeksOf = new Map(weekwise.map((entry) => [entry.subject.slug, entry.weeks]))
+  const importantOf = new Map(important.map((entry) => [entry.subject.slug, entry.exams]))
   // A course two branches both take is opened through the branch the visitor is in, so its page shows that branch.
   const through = (href: string, slug: string, branch: string) => (sharedSlugs.has(slug) ? inBranch(href, branch) : href)
   // A course two branches take has a page in each branch, so a branch's list links to that branch's page for it.
   const subjectLink = (slug: string, branch: string, level: string) => courseHref(sharedSlugs, branch, level, slug)
   const modesOf = (slug: string, branch: string, level: string) =>
-    weeksOf.has(slug)
+    weeksOf.has(slug) || importantOf.has(slug)
       ? [
           { label: 'PYQs', href: subjectLink(slug, branch, level) },
-          { label: 'Week-wise', href: through(weekwisePaths.hub(slug), slug, branch) },
+          ...(weeksOf.has(slug) ? [{ label: 'Week-wise', href: through(weekwisePaths.hub(slug), slug, branch) }] : []),
+          ...(importantOf.has(slug) ? [{ label: 'Important', href: through(importantPaths.hub(slug), slug, branch) }] : []),
         ]
       : undefined
   // The Qualifier covers the first four weeks of a course, so only a course with one of those weeks shows Week-wise there.
-  const qualifierModesOf = (slug: string, branch: string) =>
-    weeksOf.get(slug)?.some((week) => week.weekNo <= QUALIFIER_WEEKS)
+  const qualifierModesOf = (slug: string, branch: string) => {
+    const weeks = weeksOf.get(slug)?.some((week) => week.weekNo <= QUALIFIER_WEEKS) ?? false
+    const quiz1 = importantOf.get(slug)?.some((entry) => entry.exam === 'quiz-1') ?? false
+    return weeks || quiz1
       ? [
           { label: 'PYQs', href: through(paths.subjectExam(slug, 'qualifier'), slug, branch) },
-          { label: 'Week-wise', href: through(weekwisePaths.hub(slug), slug, branch) },
+          ...(weeks ? [{ label: 'Week-wise', href: through(weekwisePaths.hub(slug), slug, branch) }] : []),
+          ...(quiz1 ? [{ label: 'Important', href: through(importantPaths.exam(slug, 'quiz-1'), slug, branch) }] : []),
         ]
       : undefined
+  }
 
   return tree.map((program) => ({
     id: program.id,
