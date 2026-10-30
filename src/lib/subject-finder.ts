@@ -36,12 +36,12 @@ export async function getFinderPrograms(): Promise<FinderProgram[]> {
   // The Qualifier covers the first four weeks of a course, so only a course with one of those weeks shows Week-wise there.
   const qualifierModesOf = (slug: string, branch: string) => {
     const weeks = weeksOf.get(slug)?.some((week) => week.weekNo <= QUALIFIER_WEEKS) ?? false
-    const quiz1 = importantOf.get(slug)?.some((entry) => entry.exam === 'quiz-1') ?? false
-    return weeks || quiz1
+    const qualifier = importantOf.get(slug)?.some((entry) => entry.exam === 'qualifier') ?? false
+    return weeks || qualifier
       ? [
           { label: 'PYQs', href: through(paths.subjectExam(slug, 'qualifier'), slug, branch) },
           ...(weeks ? [{ label: 'Week-wise', href: through(weekwisePaths.hub(slug), slug, branch) }] : []),
-          ...(quiz1 ? [{ label: 'Important', href: through(importantPaths.exam(slug, 'quiz-1'), slug, branch) }] : []),
+          ...(qualifier ? [{ label: 'Important', href: through(importantPaths.exam(slug, 'qualifier'), slug, branch) }] : []),
         ]
       : undefined
   }

@@ -10,7 +10,8 @@ import type { QuestionWithOptions, Subject } from '@/types/db'
  * Quiz 2 and End Term later), in one list per exam. They stand on their own: no link to a week or to a past paper.
  *
  * Each course has one paper under the "Important questions" exam type (never listed as an exam), and each exam is one set
- * of it, named by the exam: set code `quiz-1`, `quiz-2`, `end-term`. Nothing shows until that paper and its questions
+ * of it, named by the exam: set code `qualifier`, `quiz-1`, `quiz-2`, `end-term`. A Qualifier course's Qualifier list holds
+ * the same questions as its Quiz 1 list (the Qualifier covers what Quiz 1 covers), so each level's menu names its own exam. Nothing shows until that paper and its questions
  * are published.
  *
  * IMPORTANT_PREVIEW_DRAFTS=1 shows drafts too. It is for a developer's own machine and is never set in production.
@@ -20,6 +21,7 @@ const PREVIEW = () => process.env.IMPORTANT_PREVIEW_DRAFTS === '1'
 
 /** The exams a course can have important questions for, in the order they are sat. */
 export const IMPORTANT_EXAMS = [
+  { code: 'qualifier', name: 'Qualifier' },
   { code: 'quiz-1', name: 'Quiz 1' },
   { code: 'quiz-2', name: 'Quiz 2' },
   { code: 'end-term', name: 'End Term' },

@@ -71,7 +71,7 @@ export async function SiteHeader() {
       ...(weeks.length
         ? [{ heading: 'Week-wise questions', href: through(weekwisePaths.hub(subject.slug), subject.slug, branch), links: weeks.map((week) => ({ href: through(weekwisePaths.week(subject.slug, week.weekNo), subject.slug, branch), title: `Week ${week.weekNo}`, icon: `/weekwise/week-${week.weekNo}.png` })) }]
         : []),
-      ...importantDetail(subject.slug, branch, important.get(subject.slug) ?? []),
+      ...importantDetail(subject.slug, branch, (important.get(subject.slug) ?? []).filter((entry) => entry.exam !== 'qualifier')),
     ]
   }
 
@@ -83,8 +83,7 @@ export async function SiteHeader() {
       ...(weeks.length
         ? [{ heading: 'Week-wise questions', href: through(weekwisePaths.hub(subject.slug), subject.slug, branch), links: weeks.map((week) => ({ href: through(weekwisePaths.week(subject.slug, week.weekNo), subject.slug, branch), title: `Week ${week.weekNo}`, icon: `/weekwise/week-${week.weekNo}.png` })) }]
         : []),
-      // The Qualifier covers what Quiz 1 covers, so its menu offers the Quiz 1 important questions.
-      ...importantDetail(subject.slug, branch, (important.get(subject.slug) ?? []).filter((entry) => entry.exam === 'quiz-1')),
+      ...importantDetail(subject.slug, branch, (important.get(subject.slug) ?? []).filter((entry) => entry.exam === 'qualifier')),
     ]
   }
 
