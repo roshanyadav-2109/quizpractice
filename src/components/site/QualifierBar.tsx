@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { importantPaths } from '@/lib/important'
 import { ArrowUpRight } from '@/components/ui/icons'
+import { ImpTag } from './ImpTag'
 
 const COURSES = [
   { slug: 'maths-1', label: 'Maths 1' },
@@ -20,8 +21,9 @@ export function QualifierBar() {
       <div
         role="region"
         aria-label="Qualifier important questions"
-        className="fixed inset-x-0 bottom-0 z-40 hidden h-14 items-center justify-center gap-x-3 bg-[#140d52] px-6 text-[0.9375rem] text-white lg:flex"
+        className="fixed inset-x-0 bottom-0 z-40 hidden h-14 items-center justify-center gap-x-3 bg-[#0b0b0b] px-6 text-[0.9375rem] text-white lg:flex"
       >
+        <ImpTag />
         <span className="font-medium">Access the top 100 important questions for the Qualifier now:</span>
         {COURSES.map((course) => (
           <Link
