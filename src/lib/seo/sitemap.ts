@@ -1,6 +1,7 @@
 import 'server-only'
 import { getSeoCatalogue } from './catalogue'
 import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
+import { getImportant, importantPaths } from '@/lib/important'
 import { paths } from './paths'
 import { absolute } from './site'
 import { branchCoursePages } from '../branches'
@@ -81,10 +82,12 @@ export async function sitemapIndex(): Promise<string> {
   const catalogue = await getSeoCatalogue()
   const newest = latest(catalogue.papers.map((paper) => paper.updatedAt))
   const weekwise = await getWeekwise().catch(() => [])
+  const important = await getImportant().catch(() => [])
   return indexXml([
     { loc: absolute('/sitemaps/pages.xml'), lastmod: newest },
     { loc: absolute('/sitemaps/papers.xml'), lastmod: newest },
     ...(weekwise.length > 0 ? [{ loc: absolute('/sitemaps/weekwise.xml'), lastmod: newest }] : []),
+    ...(important.length > 0 ? [{ loc: absolute('/sitemaps/important.xml'), lastmod: newest }] : []),
   ])
 }
 
@@ -204,6 +207,18 @@ export async function weekwiseSitemap(): Promise<string> {
   for (const { subject, weeks } of courses) {
     urls.push({ loc: absolute(weekwisePaths.hub(subject.slug)), changefreq: 'weekly', priority: 0.8 })
     for (const week of weeks) urls.push({ loc: absolute(weekwisePaths.week(subject.slug, week.weekNo)), changefreq: 'weekly', priority: 0.7 })
+  }
+  return urlsetXml(urls)
+}
+
+/** The Important questions: the index, each course and each of its exams. */
+export async function importantSitemap(): Promise<string> {
+  const courses = await getImportant().catch(() => [])
+  const urls: SitemapUrl[] = []
+  if (courses.length > 0) urls.push({ loc: absolute(importantPaths.index), changefreq: 'weekly', priority: 0.8 })
+  for (const { subject, exams } of courses) {
+    urls.push({ loc: absolute(importantPaths.hub(subject.slug)), changefreq: 'weekly', priority: 0.8 })
+    for (const entry of exams) urls.push({ loc: absolute(importantPaths.exam(subject.slug, entry.exam)), changefreq: 'weekly', priority: 0.7 })
   }
   return urlsetXml(urls)
 }

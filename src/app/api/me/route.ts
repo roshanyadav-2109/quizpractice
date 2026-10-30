@@ -1,6 +1,7 @@
 import { createClient, getCurrentProfile, isStaff, isTeacher } from '@/lib/supabase/server'
 import { getSeoCatalogue } from '@/lib/seo/catalogue'
 import { getWeekwise } from '@/lib/weekwise'
+import { getImportant } from '@/lib/important'
 import { getMistakeBank, getMyAttempts, summariseMyAttempts } from '@/lib/queries'
 
 export const dynamic = 'force-dynamic'
@@ -53,8 +54,11 @@ async function myProgress(): Promise<Record<string, { answered: number; total: n
       .order('updated_at', { ascending: false })
       .limit(300)
     if (!data?.length) return {}
-    const [catalogue, weekwise] = await Promise.all([getSeoCatalogue(), getWeekwise()])
-    const sizes = new Map<string, number>(weekwise.flatMap((entry) => entry.weeks.map((week) => [week.setId, week.questions] as const)))
+    const [catalogue, weekwise, important] = await Promise.all([getSeoCatalogue(), getWeekwise(), getImportant()])
+    const sizes = new Map<string, number>([
+      ...weekwise.flatMap((entry) => entry.weeks.map((week) => [week.setId, week.questions] as const)),
+      ...important.flatMap((entry) => entry.exams.map((exam) => [exam.setId, exam.questions] as const)),
+    ])
     const result: Record<string, { answered: number; total: number }> = {}
     for (const row of data as { set_id: string; answered: number }[]) {
       const total = catalogue.paperBySetId.get(row.set_id)?.questionCount ?? sizes.get(row.set_id) ?? 0
