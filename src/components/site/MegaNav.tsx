@@ -1,5 +1,6 @@
 'use client'
 
+import { withImp } from './ImpTag'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, Books, CaretDown, CaretRight, List, MagnifyingGlass, SquaresFour, Stack, X } from '@/components/ui/icons'
@@ -301,7 +302,7 @@ function SubjectPane({ groups, subject, onSubject }: { groups: MenuGroup[]; subj
           {(active.detail ?? []).map((detail) => (
             <div key={detail.href}>
               <Link href={detail.href} className="inline-flex items-center gap-1.5 text-ui font-medium text-ink hover:underline">
-                {detail.heading}
+                {withImp(detail.heading)}
                 <ArrowRight size={13} aria-hidden="true" />
               </Link>
               <ul className="mt-2.5 flex flex-wrap gap-2">
@@ -469,7 +470,7 @@ export function MobileMenu({ items }: { items: MenuItem[] }) {
             <li>
               <Link href="/important-questions" className={`${row} justify-start text-ink`}>
                 <NavIcon slug="important" icon={Stack} />
-                Important questions
+                {withImp('Important questions')}
               </Link>
             </li>
             <li>

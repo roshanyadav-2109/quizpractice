@@ -1,5 +1,6 @@
 'use client'
 
+import { withImp } from './ImpTag'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { paths } from '@/lib/seo/paths'
 import Link from 'next/link'
@@ -311,7 +312,7 @@ function SubjectRow({ subject, context }: { subject: FinderSubject; context?: st
                 href={mode.href}
                 className={buttonClass('outline', 'md', '!border-ink')}
               >
-                {mode.label}
+                {withImp(mode.label)}
               </Link>
             ))}
           </span>

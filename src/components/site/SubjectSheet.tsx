@@ -1,5 +1,6 @@
 'use client'
 
+import { withImp } from './ImpTag'
 import { useEffect } from 'react'
 import Link from 'next/link'
 import { Art } from '@/components/ui/Art'
@@ -76,7 +77,7 @@ export function SubjectSheet({
           {options.map((option) => (
             <div key={option.href}>
               <Link href={option.href} className="flex items-center justify-between gap-2 text-ui font-medium text-ink">
-                {option.heading}
+                {withImp(option.heading)}
                 <ArrowRight size={16} aria-hidden="true" className="shrink-0 text-ink-faint" />
               </Link>
               {option.links.length > 0 ? (

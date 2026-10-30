@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { withImp } from './ImpTag'
 import type { ReactNode } from 'react'
 import { SHELL } from '@/components/site/Page'
 import { SocialLogo } from '@/components/site/SocialLogo'
@@ -194,7 +195,7 @@ export async function SiteFooter() {
             ) : null}
 
             {important.length > 0 ? (
-              <Group label="Important questions" title="Important questions">
+              <Group label="Important questions" title={withImp('Important questions')}>
                 {important.map(({ subject }) => (
                   <li key={subject.id}>
                     <Link href={importantPaths.hub(subject.slug)} className={link}>
