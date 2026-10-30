@@ -3,6 +3,7 @@ import Form from 'next/form'
 import { createClient, getCurrentProfile } from '@/lib/supabase/server'
 import { deleteSolution, moderateSolution } from '@/app/admin/actions'
 import { ActionButton } from '@/components/admin/ActionButton'
+import { BULK_FORM, BulkApprove } from '@/components/admin/BulkApprove'
 import { BlockRenderer } from '@/components/blocks/BlockRenderer'
 import { SolutionPanel } from '@/components/question/SolutionPanel'
 import type { QuestionWithAnswerData } from '@/components/question/QuestionWithAnswer'
@@ -345,9 +346,10 @@ export default async function AdminSolutionsPage({ searchParams }: { searchParam
           </p>
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(17rem,22rem)_minmax(0,1fr)]">
             <nav aria-label="Explanations" className="min-w-0 lg:sticky lg:top-3">
+              {tab === 'review' ? <BulkApprove /> : null}
               <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto pr-1 lg:max-h-[calc(100vh-11rem)]">
                 {rows.map((row) => (
-                  <ListItem key={row.id} row={row} active={row.id === selectedId} href={href({ open: row.id })} />
+                  <ListItem key={row.id} row={row} active={row.id === selectedId} href={href({ open: row.id })} selectable={tab === 'review'} />
                 ))}
               </ul>
               {pages > 1 ? (
@@ -410,16 +412,27 @@ async function groupContext(
   }
 }
 
-function ListItem({ row, active, href }: { row: ListRecord; active: boolean; href: string }) {
+function ListItem({ row, active, href, selectable }: { row: ListRecord; active: boolean; href: string; selectable: boolean }) {
   const state = reviewState(row)
   const paper = row.question?.question_sets?.question_papers
   const when = new Date(row.submitted_at ?? row.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
   return (
-    <li>
+    <li className="flex items-start gap-2">
+      {selectable ? (
+        <input
+          type="checkbox"
+          form={BULK_FORM}
+          name="ids"
+          value={row.id}
+          data-video={row.video_url ? 'true' : 'false'}
+          aria-label={`Select Q${row.question?.number ?? '?'} ${paper?.subjects?.name ?? ''}`}
+          className="mt-2.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
+        />
+      ) : null}
       <Link
         href={href}
         aria-current={active ? 'true' : undefined}
-        className={`block rounded-md border px-2.5 py-2 transition-colors ${
+        className={`block min-w-0 flex-1 rounded-md border px-2.5 py-2 transition-colors ${
           active ? 'border-accent bg-accent-soft' : 'border-rule bg-surface hover:border-rule-strong'
         }`}
       >
