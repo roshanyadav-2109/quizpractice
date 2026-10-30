@@ -1146,3 +1146,19 @@ html[data-session]:not([data-viewer='ready']) .viewer-pending {
 .qs-buddy-bubble { animation:qs-buddy-bubble .35s cubic-bezier(.2, .9, .3, 1.2) .2s both; transform-origin:85% 100%; }
 @keyframes qs-buddy-bubble { from { opacity:0; transform:translateY(6px) scale(.94); } to { opacity:1; transform:none; } }
 @media (prefers-reduced-motion: reduce) { .qs-buddy-breathe, .qs-buddy-zzz span, .qs-buddy-bubble { animation:none; } }
+
+/* The bottom bar pointing to the Qualifier important questions: black in the light theme, red in the dark theme, where
+   a black bar would disappear into the page; its IMP tag turns white there so it still stands out. */
+.qs-imp-bar {
+  background: #0b0b0b;
+  color: #ffffff;
+}
+:root[data-theme='dark'] .qs-imp-bar {
+  background: #c8102e;
+  color: #ffffff;
+}
+:root[data-theme='dark'] .qs-imp-bar .qs-imp-tag {
+  background: #ffffff;
+  color: #c8102e;
+  box-shadow: none;
+}
