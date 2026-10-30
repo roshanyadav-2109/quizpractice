@@ -2,7 +2,8 @@
  * Load the Important questions into the database.
  *
  *   npx tsx scripts/important/import.mts <paper.json> [more.json ...]            # check only
- *   npx tsx scripts/important/import.mts <paper.json> [more.json ...] --commit   # write
+ *   npx tsx scripts/important/import.mts <paper.json> [more.json ...] --commit   # write, as a hidden draft
+ *   npx tsx scripts/important/import.mts <paper.json> [more.json ...] --commit --publish   # write and put live
  *
  * Each file is one exam of one subject (Downloads/important-q/to_import.py). It becomes one set (quiz-1, quiz-2, end-term)
  * of the subject's "Important questions" paper, a draft under an exam type that is not active, so it shows on no public
@@ -51,6 +52,8 @@ async function uploadFigures(raw: Raw): Promise<number> {
 
 const files = process.argv.slice(2).filter((arg) => !arg.startsWith('--'))
 const COMMIT = process.argv.includes('--commit')
+// --publish puts the list live (paper and questions published); without it a re-import leaves it a hidden draft.
+const PUBLISH = process.argv.includes('--publish')
 if (!files.length) throw new Error('Pass one or more paper JSON files.')
 
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
@@ -92,14 +95,14 @@ for (const file of files) {
 
   try {
     const figures = await uploadFigures(raw)
-    const result = await importPaper(raw, supabase, { publish: false })
+    const result = await importPaper(raw, supabase, { publish: PUBLISH })
     console.log(`  ok    ${file}: ${result.questionCount} questions, ${result.optionCount} options, ${result.solutionCount} solutions, ${figures} figures${result.replacedExisting ? ' (replaced)' : ''}`)
     for (const w of result.warnings) console.warn('        warning:', w)
 
     // Several site-wide readers look at question status alone, so the questions are drafts too: nothing reads them
     // until the Important questions section publishes them on purpose.
-    const hide = await supabase.from('questions').update({ status: 'draft' }).eq('set_id', result.setId)
-    if (hide.error) throw new Error(`Could not mark the questions as drafts: ${hide.error.message}`)
+    const hide = await supabase.from('questions').update({ status: PUBLISH ? 'published' : 'draft' }).eq('set_id', result.setId)
+    if (hide.error) throw new Error(`Could not set the questions' status: ${hide.error.message}`)
 
     // The section stands on its own: a question here never shares explanations with a past paper's copy of it (0025
     // shares through the fingerprint, both ways). The fingerprint is set again only when a body or answer is edited,

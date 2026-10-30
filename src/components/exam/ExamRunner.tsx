@@ -765,7 +765,7 @@ export function ExamRunner(props: ExamRunnerProps) {
                 </p>
                 <p className="truncate text-meta text-ink-faint tabular-nums">
                   <Trail
-                    parts={[meta.termLabel, meta.sessionLabel, `Set ${meta.setCode}`].filter(
+                    parts={[meta.termLabel, meta.sessionLabel, meta.setCode ? `Set ${meta.setCode}` : null].filter(
                       (part): part is string => Boolean(part),
                     )}
                   />

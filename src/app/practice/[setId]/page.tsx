@@ -18,6 +18,7 @@ import { getCodeSections, getCodeSpecs, getCodeTitles } from '@/lib/code/queries
 import { PaperBeacon } from '@/components/exam/PaperBeacon'
 import { blocksToText } from '@/lib/blocks/schema'
 import { formatSession } from '@/lib/format'
+import { IMPORTANT_EXAMS } from '@/lib/important'
 import { termOf, termOnlyDate } from '@/lib/terms'
 
 export const dynamic = 'force-dynamic'
@@ -70,6 +71,7 @@ export default async function PracticePage({
   // opened, so a paper does not bring every explanation with it.
   const context = await getSetContext(setId, { includeAnswers: mode === 'learning' && Boolean(profile) })
   if (!context) notFound()
+  const important = context.examType.slug === 'important-questions' ? (IMPORTANT_EXAMS.find((exam) => exam.code === context.set.set_code) ?? null) : null
 
   // Signed out: the paper's first questions, as on its page, and the rest
   // behind a sign-in. Signed in: the whole paper — recorded, limited per
@@ -140,12 +142,13 @@ export default async function PracticePage({
         startAt={q ? Number(q) : undefined}
         saved={saved}
         meta={{
-          examTypeName: context.examType.name,
+          // An important-questions list is named by its exam ("Quiz 1 important questions") and has no date or set.
+          examTypeName: important ? `${important.name} important questions` : context.examType.name,
           subjectName: context.subject.name,
           subjectSlug: context.subject.slug,
           termLabel: termOf(context.paper.session_date ?? termOnlyDate(context.paper.term))?.label ?? null,
-          sessionLabel: context.paper.session_date || !context.paper.term ? formatSession(context.paper.session_date) : '',
-          setCode: context.set.set_code,
+          sessionLabel: important ? '' : context.paper.session_date || !context.paper.term ? formatSession(context.paper.session_date) : '',
+          setCode: important ? '' : context.set.set_code,
           totalMarks: Number(context.paper.total_marks ?? totalMarks),
           durationMinutes:
             context.paper.duration_minutes ?? context.examType.default_duration_minutes,
