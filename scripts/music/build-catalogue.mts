@@ -5,6 +5,8 @@
  *   npx tsx scripts/music/build-catalogue.mts --budget=3000   spend at most about 3,000 points
  *   npx tsx scripts/music/build-catalogue.mts --only=Shubh    just these sources (by tag), whatever their state
  *   npx tsx scripts/music/build-catalogue.mts --all           every source again
+ *   npx tsx scripts/music/build-catalogue.mts --popular       also add the songs the charts say people play most
+ *   npx tsx scripts/music/build-catalogue.mts --only=Popular  just those
  *
  * Reads YOUTUBE_API_KEY from .env.local. It spends YouTube's quota only on the cheap requests (1 point per page of
  * up to 50 videos: a channel's uploads, its most-watched uploads, the most-popular music charts, video details), never
@@ -20,7 +22,9 @@
  *
  * What goes in: music uploads that their owner lets other sites embed, from the channels in channels.json (each one's
  * newest uploads without its Shorts, and its 200 most-watched uploads of all time, where the old hits are) and from the
- * most-popular music charts of India and a few other countries. What is kept: title, channel, video id, length,
+ * most-popular music charts of India and a few other countries; and, with --popular, the songs on Kworb's public lists of
+ * YouTube's most-viewed music videos that none of those has (tagged "Popular", looked up again like any source when
+ * they are older than --stale days). What is kept: title, channel, video id, length,
  * publish date, views and the first words of the description (so a singer named only in the description can still be
  * found). Nothing else.
  *
@@ -56,6 +60,8 @@ interface Catalogue {
   tags: Record<string, number>
   /** Each channel's last full read: when, and how many pages of newest uploads. */
   read?: Record<string, { at: string; pages: number }>
+  /** When the "Popular" songs were last looked up. */
+  popularAt?: string
   tracks: Track[]
 }
 
@@ -63,6 +69,7 @@ const arg = (name: string) => process.argv.find((entry) => entry.startsWith(`--$
 const BUDGET = Number(arg('budget') ?? 9900)
 const STALE_DAYS = Number(arg('stale') ?? 25)
 const ALL = process.argv.includes('--all')
+const POPULAR = process.argv.includes('--popular') || Boolean(arg('only')?.split(',').some((tag) => tag.trim() === 'Popular'))
 
 /** The countries whose most-popular music chart is read: India first, then where many students' tastes also come from. */
 const CHARTS = ['IN', 'US', 'GB', 'PK', 'AE', 'CA', 'AU', 'KR', 'BD', 'NP']
@@ -99,6 +106,45 @@ function clean(text: string, max: number): string {
     .join('')
     .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '')
 }
+
+/**
+ * The video ids on Kworb's public lists of YouTube's most-viewed music videos: of all time, of each year (by views in the
+ * year, and by the year it came out), and each of some 1,700 artists' 25 most-viewed. Some 1,800 small pages, read four
+ * at a time; a page that fails is passed over.
+ */
+async function chartedIds(): Promise<string[]> {
+  const site = 'https://kworb.net/youtube/'
+  const page = async (path: string) => {
+    try {
+      const res = await fetch(site + path)
+      return res.ok ? await res.text() : ''
+    } catch {
+      return ''
+    }
+  }
+  const lists = ['topvideos.html', 'topvideos_100m.html']
+  for (let year = 2010; year <= new Date().getFullYear(); year++) lists.push(`topvideos${year}.html`, `topvideos_published_${year}.html`)
+  const artists = new Set([...(await page('archive.html')).matchAll(/href="(artist\/[\w-]+\.html)"/g)].map((m) => m[1]))
+  const queue = [...lists, ...artists]
+  const ids = new Set<string>()
+  await Promise.all(
+    Array.from({ length: 4 }, async () => {
+      for (let path = queue.shift(); path; path = queue.shift()) for (const m of (await page(path)).matchAll(/video\/([\w-]{11})\.html/g)) ids.add(m[1])
+    }),
+  )
+  console.log(`charts' lists: ${lists.length + artists.size} pages, ${ids.size} songs`)
+  return [...ids]
+}
+
+/** Channels of nursery rhymes and kids' songs, which fill the all-time most-viewed lists. */
+const FOR_KIDS = /nursery|rhymes|kids|children|toddler|preschool|cocomelon|pinkfong|chuchu|infobells|babybus|baby ?shark|cantajuego|antoniano|haschak|cartoon/i
+
+/**
+ * A song from the charts' lists is kept with this many views or more: the lists hold every song of some 1,700 artists
+ * worldwide (114,000 songs, most of them local hits elsewhere with a few million views); the songs everyone knows have
+ * tens of millions.
+ */
+const POPULAR_VIEWS = 50_000_000
 
 const NOT_A_SONG = /\b(shorts?|teaser|trailer|promo|making of|behind the scenes|bts|interview|reaction|ringtone|whatsapp status|full album|jukebox|audio jukebox|live stream|podcast|episode|announcement|countdown|lyrical teaser|dialogue)\b/i
 
@@ -264,7 +310,46 @@ for (const source of selected) {
 }
 for (const source of selected) if (SOURCES.every((other) => other.tag !== source.tag || done.has(other))) read.add(source.tag)
 
-// 3. A source that failed, or was not reached before the quota ran out, keeps the songs it had.
+// 3. The songs people play most, by the charts, that no source above has, tagged "Popular": with --popular, the songs
+//    on Kworb's lists; and the ones found that way before, looked up again when they are older than --stale days.
+const popularBefore = existing.filter((track) => track.g === 'Popular').map((track) => track.i)
+let popularAt = previous?.popularAt
+const popularStale = popularBefore.length > 0 && (!popularAt || popularAt < staleBefore)
+if ((!ONLY || ONLY.includes('Popular')) && !outOfQuota && (POPULAR || popularStale)) {
+  const charted = POPULAR ? await chartedIds() : []
+  // The ones found before first when they are due to be looked up again, then the lists' in their order (the
+  // most-viewed lists first); never a song the catalogue already has from elsewhere.
+  const refresh = popularStale ? popularBefore : []
+  const ids = [...new Set([...refresh, ...charted])].filter((id) => !found.has(id) || (popularStale && found.get(id)!.g === 'Popular'))
+  // As many as the budget allows; the rest wait for the next run.
+  const room = Math.max(0, (BUDGET - points) * 50)
+  if (ids.length > room) {
+    overBudget = true
+    console.log(`Popular: ${ids.length} songs to look up, ${room} within the budget: run again to carry on`)
+  }
+  const before = found.size
+  let looked = 0
+  try {
+    for (; looked < Math.min(ids.length, room); looked += 50) {
+      const page = ids.slice(looked, Math.min(looked + 50, room))
+      const videos = await videosOf(page)
+      // Looked up again: the ones gone, or no longer to be embedded, drop out.
+      for (const id of page) if (found.get(id)?.g === 'Popular') found.delete(id)
+      for (const video of videos) {
+        if (FOR_KIDS.test(video.snippet.channelTitle) || Number(video.statistics?.viewCount ?? 0) < POPULAR_VIEWS) continue
+        keep(video, 'Popular', false)
+      }
+    }
+    if (popularStale ? looked >= refresh.length : !popularAt) popularAt = new Date().toISOString()
+  } catch (error) {
+    // What was looked up so far stays; the rest keep their old songs.
+    console.log('Popular stopped:', String(error).slice(0, 90))
+    if (String(error).includes('quota')) outOfQuota = true
+  }
+  console.log(`Popular                  looked up ${Math.min(looked, ids.length)} of ${ids.length}, ${found.size - before} more songs`)
+}
+
+// 4. A source that failed, or was not reached before the quota ran out, keeps the songs it had.
 const known = new Set([...SOURCES.map((source) => source.tag), 'Chart'])
 let kept = 0
 for (const track of existing) {
@@ -280,7 +365,7 @@ if (overBudget || left) console.log(`${left} sources still to read${overBudget ?
 const tracks = [...found.values()].sort((a, b) => b.v - a.v)
 const byTag: Record<string, number> = {}
 for (const track of tracks) byTag[track.g] = (byTag[track.g] ?? 0) + 1
-const catalogue: Catalogue = { builtAt: new Date().toISOString(), count: tracks.length, tags: byTag, read: lastRead, tracks }
+const catalogue: Catalogue = { builtAt: new Date().toISOString(), count: tracks.length, tags: byTag, read: lastRead, popularAt, tracks }
 writeFileSync(OUT, JSON.stringify(catalogue))
 console.log(`\n${tracks.length} songs written to src/lib/music/catalogue.json (${(JSON.stringify(catalogue).length / 1048576).toFixed(2)} MB)`)
 console.log('from this year (2026):', tracks.filter((track) => track.p >= '2026-01-01').length)
