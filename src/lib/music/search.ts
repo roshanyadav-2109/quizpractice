@@ -34,7 +34,8 @@ export interface Hit {
 
 /**
  * Lower case, accents and punctuation gone, one space between words: "Béyoncé — Halo!" becomes "beyonce halo". An
- * apostrophe joins its word instead of splitting it, so "God's Plan" and "gods plan" are the same words.
+ * apostrophe joins its word instead of splitting it, so "God's Plan" and "gods plan" are the same words; and "Lo-fi",
+ * "lo fi" and "lofi" are one word.
  */
 export function normalise(text: string): string {
   return text
@@ -43,11 +44,75 @@ export function normalise(text: string): string {
     .toLowerCase()
     .replace(/['‘’`]/g, '')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/\blo fi\b/g, 'lofi')
     .trim()
 }
 
 /** Another take on a song (just the voice, just the music, sung along to): shown below the song itself unless asked for. */
 const VERSION = /\b(vocals? only|acapella|a cappella|instrumental|karaoke|8d|slowed|reverb|sped up|nightcore)\b/
+
+/**
+ * Someone else's take on a song, or the song done again (a lo-fi flip, a remix, a mashup, a cover, a live or unplugged
+ * take): below the original unless the search asks for it. Words that are also song titles ("Live Your Life") cost
+ * nothing when the search has them.
+ */
+const ALTERNATE = /\b(lofi|remix|remixed|mashup|smashup|cover|unplugged|reprise|recreated|rendition|revisited|mix|flip|bass boosted|acoustic|(?:female|male|sad|retro|rock) version|live)\b/
+
+/**
+ * A re-upload of the same recording in another form ("8K Video Song"): just below the original. "4K" is not one: the
+ * labels put it on the first upload too ("Kesariya - Brahmāstra | ... | 4K").
+ */
+const FORMAT = /\b8k\b/
+
+/** Words that say what kind of upload a title is, not which song: taken out when telling copies of one song apart. */
+const UPLOAD_WORDS = /\b(official|video|audio|lyrical|lyrics?|full|song|songs|hd|8k|4k|music|from|movie|film|version|visualiser|visualizer|teaser)\b/g
+
+/** A mix station plays from this many songs, this many of them from this year and last year (see `mix`). */
+const MIX_POOL = 300
+const MIX_NEW = 100
+
+/** A part of a title's name that this many of a station's titles carry is a singer's or a film's, not a song's. */
+const SINGER_TITLES = 6
+
+/** An upload of many songs in one ("Audio Jukebox", "Nonstop", "Back to Back"): not one song for a station. */
+const JUKEBOX = /\b(jukebox|nonstop|non stop|back to back|top \d+|all songs)\b/
+
+/** At most this many matching titles carry a song's name; a name on more is a singer's or a film's. */
+const SONG_UPLOADS = 40
+
+/** Two uploads of one recording run for the same length, give or take this many seconds. */
+const SAME_LENGTH = 6
+
+/** A name without the words about the upload: "channa mereya full video" is "channa mereya". */
+const bare = (name: string) => name.replace(UPLOAD_WORDS, ' ').replace(/\s+/g, ' ').trim()
+
+/**
+ * The names a title gives its song, as typed: "Artist - Tell Me (Official Video) | Film" gives "artist", "tell me" and
+ * "artist tell me"; "Kesariya (From "Brahmastra")" gives "kesariya"; "Karan Aujla | Ikky - HIM." gives "him" too, and
+ * "Coke Studio | Season 14 | Pasoori | ..." "pasoori"; "Wiz Khalifa - See You Again ft. Charlie Puth" "see you again". Bracketed parts are the upload's details. The film, the cast and
+ * the singers between the "|" are names too, but every title of that film or singer carries them alike.
+ */
+export function titleNames(raw: string): string[] {
+  const names = new Set<string>()
+  for (const first of raw.split(/[|｜]/))
+  for (const part of [first.replace(/[([{][^)\]}]*[)\]}]/g, ' '), first.split(/[([{]/)[0]]) {
+    const whole = normalise(part)
+    if (whole) names.add(whole)
+    for (const piece of part.split(/\s[-–—]\s|:/)) {
+      const name = normalise(piece)
+      if (name) names.add(name)
+      // Without who it features: "See You Again ft. Charlie Puth" is "see you again".
+      const alone = name.split(/ (?:ft|feat|featuring) /)[0]
+      if (alone) names.add(alone)
+    }
+  }
+  // A song named in quotes: '"Tum Hi Ho" Aashiqui 2 Full Song' is "tum hi ho".
+  for (const quoted of raw.matchAll(/["“”]([^"“”]{2,})["“”]/g)) {
+    const name = normalise(quoted[1])
+    if (name) names.add(name)
+  }
+  return [...names]
+}
 
 /**
  * A word as it sounds, for the many ways one Hindi or Punjabi word is spelt in Latin letters: "kesariya" and "kesaria",
@@ -72,6 +137,21 @@ const soundOf = (text: string) => text.split(' ').map(soundKey).join(' ')
 
 /** Words that say what kind of upload is wanted, not which song: dropped from a search that has other words. */
 const FILLER = new Set(['song', 'songs', 'video', 'videos', 'lyrics', 'lyric', 'lyrical', 'full', 'official', 'audio', 'hd', '4k', '8k', 'mp3', 'new', 'latest', 'hindi', 'music', 'the'])
+
+/**
+ * Whether a result has every word of the search (but the filler words) whole in its title or channel, as spelt or as it
+ * sounds: "ku lo sa" is in "Oxlade - KU LO SA", not in "Alaakaa Loova", which a search of short words also finds. Few
+ * such results means the catalogue does not have the song (see the search route).
+ */
+export function hasEveryWord(query: string, found: Hit): boolean {
+  const typed = normalise(query).split(' ').filter(Boolean)
+  const kept = typed.filter((word) => !FILLER.has(word))
+  const words = kept.length > 0 ? kept : typed
+  const text = normalise(`${found.title} ${found.channel}`)
+  const spelt = ` ${text} `
+  const sound = ` ${soundOf(text)} `
+  return words.every((word) => spelt.includes(` ${word} `) || sound.includes(` ${soundKey(word)} `))
+}
 
 const hit = (track: Track): Hit => ({ id: track.i, title: track.t, channel: track.a, seconds: track.d, published: track.p })
 
@@ -113,12 +193,75 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
     titleSound: ` ${soundOf(title)} `,
     channelSound: ` ${soundOf(channel)} `,
     version: VERSION.test(normalise(track.t)),
+    alternate: ALTERNATE.test(normalise(track.t)),
+    format: FORMAT.test(normalise(track.t)),
+    names: [...new Set(titleNames(track.t).flatMap((name) => [name, bare(name)]).filter(Boolean))],
     weight: Math.log10(track.v + 10),
     fresh: track.p >= `${year}-01-01` ? 1.5 : track.p >= `${year - 1}-01-01` ? 0.6 : 0,
     }
   }
   const rows = initial.map(build)
   const known = new Set(initial.map((track) => track.i))
+  // The singers and labels with a channel of their own ("Karan Aujla", "Arijit Singh - Topic", "APDHILLON"), written
+  // without spaces: a title's name that is one of these says who sings the song, not which song it is.
+  const channelOf = (track: Track) => normalise(track.a).replace(/ topic$/, '').replace(/ /g, '')
+  const channels = new Set(initial.map(channelOf))
+  const isChannel = (name: string) => channels.has(name.replace(/ /g, ''))
+  /** The parts of a title's name, without brackets or upload words: "Kesariya - Brahmāstra | ..." is kesariya, brahmastra. */
+  const piecesOf = (title: string) =>
+    title
+      .split(/[|｜]/)[0]
+      .replace(/[([{][^)\]}]*[)\]}]/g, ' ')
+      .split(/\s[-–—]\s|:/)
+      .map((piece) => bare(normalise(piece)))
+      .filter(Boolean)
+  /** A mix's songs before shuffling, worked out once per station (and again after `add`). */
+  let pools = new WeakMap<ReadonlySet<string>, Track[]>()
+  /**
+   * The songs a mix plays from (see `mix`), from its channels (by tag, or by the channel a "Popular" song is on): the
+   * most-played first. Which song an upload is comes from its name, the
+   * first part of it that is not a singer's or a film's ("Kesariya - Brahmāstra" and "Kesariya (From "Brahmastra")" are
+   * both kesariya; "Arijit Singh: Pachtaoge" is pachtaoge): a part that is a channel's name, or that many titles carry,
+   * is a singer's or a film's.
+   */
+  const poolOf = (tags: ReadonlySet<string>, not: RegExp): Track[] => {
+    const fit = rows
+      .filter(
+        (row) =>
+          (tags.has(row.track.g) || tags.has(row.track.a)) &&
+          !row.version &&
+          !row.alternate &&
+          !row.format &&
+          row.track.d >= 120 &&
+          row.track.d <= 420 &&
+          !JUKEBOX.test(row.title) &&
+          !not.test(row.track.t),
+      )
+      .sort((a, b) => b.track.v - a.track.v)
+      .map((row) => ({ row, pieces: piecesOf(row.track.t) }))
+    const carried = new Map<string, number>()
+    for (const { pieces } of fit) for (const piece of new Set(pieces)) carried.set(piece, (carried.get(piece) ?? 0) + 1)
+    const songOf = (pieces: string[]) =>
+      pieces.find((piece) => !isChannel(piece) && (carried.get(piece) ?? 0) < SINGER_TITLES) ?? pieces.join(' ')
+    const pool: Track[] = []
+    const songs = new Set<string>()
+    const take = (from: typeof fit, upTo: number) => {
+      for (const { row, pieces } of from) {
+        if (pool.length >= upTo) break
+        const song = songOf(pieces)
+        if (songs.has(song)) continue
+        songs.add(song)
+        pool.push(row.track)
+      }
+    }
+    take(
+      fit.filter(({ row }) => row.fresh > 0),
+      MIX_NEW,
+    )
+    take(fit, MIX_POOL)
+    return pool
+  }
+
 
   /**
    * Which songs each word of 3 letters or more (in a title, channel or description) is in: `songs[start[n]..start[n+1]]`
@@ -240,6 +383,8 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
     const phrase = wanted.join(' ')
     const phraseSound = soundOf(phrase)
     const wantsVersion = VERSION.test(normalise(query))
+    const wantsAlternate = ALTERNATE.test(normalise(query))
+    const wantsFormat = FORMAT.test(normalise(query))
     // The longest word first: it is usually the rarest, so most songs are passed over after one look.
     // A search of only one- and two-letter words ("ka") still looks inside words; beside a longer word they must be whole.
     const allShort = wanted.every((word) => word.length < 3)
@@ -253,8 +398,16 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
         for (let r = 0; r < marked.length; r++) marked[r] |= alike[r]
       }
     }
-    // The best `limit` so far, best first; a later song with an equal score goes after, as a stable sort would put it.
-    const best: { track: Track; score: number }[] = []
+    // The best so far, best first; a later song with an equal score goes after, as a stable sort would put it. Three times
+    // `limit` are kept, so that once the copies of one song are folded together (below) there are still `limit` left.
+    const room = limit * 3
+    const best: { track: Track; score: number; name: string | undefined; kind: string }[] = []
+    // How many matching titles carry each name: a song has a few uploads (its video, audio, lyrics, covers), a singer
+    // ("arijit singh") or a film ("brahmastra") dozens.
+    const carrying = new Map<string, number>()
+    // A search for a singer ("karan aujla") lists their songs by how much they are played, not by how their titles start
+    // or how new they are.
+    const singer = isChannel(phrase)
     for (let r = 0; r < rows.length; r++) {
       if (marked && !marked[r]) continue
       const row = rows[r]
@@ -284,16 +437,44 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
       if (row.titleWords.includes(` ${phrase} `)) score += 6
       else if (row.titleSound.includes(` ${phraseSound} `)) score += 4.5
       else if (row.title.includes(phrase)) score += 3
-      if (row.title.startsWith(phrase) || row.titleSound.startsWith(` ${phraseSound}`)) score += 1.5
+      if (!singer && (row.title.startsWith(phrase) || row.titleSound.startsWith(` ${phraseSound}`))) score += 1.5
       if (row.channel.includes(phrase)) score += 1.5
-      score += row.weight * 0.45 + row.fresh - (row.version && !wantsVersion ? 10 : 0)
-      if (best.length === limit && score <= best[limit - 1].score) continue
+      // The song is called exactly what was typed ("tell me" is Karan Aujla's "Tell Me", not "Tell Me Honestly"), or the
+      // search is its name and its singer ("tell me karan aujla"). A name that is a singer's ("Karan Aujla - ...") says
+      // who sings it, not which song it is: a search for a singer lists their songs by how much they are played.
+      const named = !singer && row.names.includes(phrase)
+      const songName = named
+        ? phrase
+        : row.names.filter((name) => name.length >= 2 && ` ${phrase} `.includes(` ${name} `) && !isChannel(name)).sort((a, b) => b.length - a.length)[0]
+      if (named) score += 7
+      else if (songName) score += 4
+      if (songName) carrying.set(songName, (carrying.get(songName) ?? 0) + 1)
+      // How many people have played it counts for a lot between uploads that match equally well: the real song, with
+      // hundreds of millions of plays, above a re-upload or a cover with a few thousand.
+      score += row.weight * 1.1 + (singer ? 0 : row.fresh)
+      score -= (row.version && !wantsVersion ? 10 : 0) + (row.alternate && !wantsAlternate ? 6 : 0) + (row.format && !wantsFormat ? 3 : 0)
+      if (best.length === room && score <= best[room - 1].score) continue
       let at = best.length
       while (at > 0 && best[at - 1].score < score) at--
-      best.splice(at, 0, { track: row.track, score })
-      if (best.length > limit) best.pop()
+      best.splice(at, 0, { track: row.track, score, name: songName, kind: `${row.version ? 'v' : ''}${row.alternate ? 'a' : ''}` })
+      if (best.length > room) best.pop()
     }
-    return best.map((entry) => hit(entry.track))
+    // One song, one result: its 8K video, full audio, lyric video and the singer's auto-generated "Topic" upload are
+    // copies of the same recording, so one of them is shown, in the best one's place: the one most people have played,
+    // which is the real release. Copies carry the song's name that was typed (a song's, not a singer's or a film's) and
+    // run for the same length, give or take a few seconds; and are the same kind of take, so a lo-fi flip is not folded
+    // into the original. Titles that do not carry the typed name are never folded: hiding a song is worse than showing
+    // it twice.
+    const keyOf = (entry: (typeof best)[number]) =>
+      entry.name && (carrying.get(entry.name) ?? 0) <= SONG_UPLOADS ? `${bare(entry.name)}|${entry.kind}` : entry.track.i
+    const shown: (typeof best[number] & { key: string })[] = []
+    for (const entry of best) {
+      const key = keyOf(entry)
+      const at = shown.findIndex((kept) => kept.key === key && Math.abs(kept.track.d - entry.track.d) <= SAME_LENGTH)
+      if (at < 0) shown.push({ ...entry, key })
+      else if (entry.track.v > shown[at].track.v) shown[at] = { ...shown[at], track: entry.track }
+    }
+    return shown.slice(0, limit).map((entry) => hit(entry.track))
   }
 
   return {
@@ -327,6 +508,24 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
         .map((row) => hit(row.track))
     },
 
+    /**
+     * A station's songs (src/lib/music/mixes.ts), in a new random order each time: from the channels tagged `tags`, the
+     * MIX_POOL most-played songs, with the most-played of this year and last year among them, so it is not all old hits.
+     * One upload of each song (not its lyric video beside its video); no lo-fi flips, covers, remixes, 8K re-uploads,
+     * jukeboxes or very short or long uploads; and none whose title `not` finds.
+     */
+    mix(tags: ReadonlySet<string>, not: RegExp, count: number, random = Math.random): Hit[] {
+      let kept = pools.get(tags)
+      if (!kept) pools.set(tags, (kept = poolOf(tags, not)))
+      const pool = [...kept]
+      // Shuffled (Fisher-Yates), then the first `count`.
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1))
+        ;[pool[i], pool[j]] = [pool[j], pool[i]]
+      }
+      return pool.slice(0, count).map(hit)
+    },
+
     /** Whether a song (by YouTube id) is in the index already. */
     has: (id: string) => known.has(id),
 
@@ -336,12 +535,14 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
       for (const track of found) {
         if (known.has(track.i)) continue
         known.add(track.i)
+        channels.add(channelOf(track))
         rows.push(build(track))
         added++
       }
       if (added) {
         vocabulary = null
         wordIndex = null
+        pools = new WeakMap()
       }
       return added
     },
