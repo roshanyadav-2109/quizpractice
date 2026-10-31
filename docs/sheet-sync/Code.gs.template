@@ -405,8 +405,14 @@ function doPost(e) {
     return reply({ ok: true, queued: true });
   }
   try {
-    handle(body);
+    // Older events first. Whatever was queued while the sheet was busy is applied before this one, so an older event
+    // (a sign-up sent before its source was known, "not recorded") can never overwrite a newer one ("google").
     drainQueue(20);
+    if (queueTab().getLastRow() > 1) {
+      queueTab().appendRow([JSON.stringify({ site: body.site, users: body.users, groups: body.groups, bulk: body.bulk })]);
+      return reply({ ok: true, queued: true });
+    }
+    handle(body);
     return reply({ ok: true });
   } catch (error) {
     queueTab().appendRow([JSON.stringify({ site: body.site, users: body.users, groups: body.groups, bulk: body.bulk })]);
