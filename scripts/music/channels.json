@@ -57,27 +57,27 @@
  {
   "tag": "T-Series",
   "channel": "UCq-Fj5jknLsUf-MWSy4_brA",
-  "pages": 300
+  "pages": 550
  },
  {
   "tag": "Sony Music India",
   "channel": "UC56gTxNs4f9xZ7Pa2i5xNzg",
-  "pages": 200
+  "pages": 255
  },
  {
   "tag": "Zee Music Company",
   "channel": "UCFFbwnve3yF62-tVXkTyHqg",
-  "pages": 200
+  "pages": 348
  },
  {
   "tag": "Tips Official",
   "channel": "UCJrDMFOdv1I2k8n9oK_V21w",
-  "pages": 150
+  "pages": 214
  },
  {
   "tag": "Speed Records",
   "channel": "UCOsyDsO5tIt-VZ1iwjdQmew",
-  "pages": 150
+  "pages": 276
  },
  {
   "tag": "Tips Punjabi",
@@ -429,12 +429,12 @@
  {
   "tag": "YRF",
   "channel": "UCbTLwN10NoCU4WDzLf1JMOA",
-  "pages": 75
+  "pages": 104
  },
  {
   "tag": "Saregama Music",
   "channel": "UC_A7K2dXFsTMAciGmnNxy-Q",
-  "pages": 200
+  "pages": 222
  },
  {
   "tag": "Lahari Music",
@@ -494,7 +494,7 @@
  {
   "tag": "Shemaroo Filmi Gaane",
   "channel": "UCP6uH_XlsxrXwZQ4DlqbqPg",
-  "pages": 100
+  "pages": 207
  },
  {
   "tag": "Rajshri",
@@ -1114,7 +1114,7 @@
  {
   "tag": "White Hill Music",
   "channel": "UCxQRUQmsAHA5GMAI4nddx_w",
-  "pages": 50
+  "pages": 88
  },
  {
   "tag": "Geet MP3",
@@ -3181,5 +3181,20 @@
   "tag": "Peso Pluma",
   "channel": "UCzrM_068Odho89mTRrrxqbA",
   "pages": 4
+ },
+ {
+  "tag": "Saga Music",
+  "channel": "UCoD_inDntgJ3ZD8V9HPS9Tw",
+  "pages": 40
+ },
+ {
+  "tag": "5911 Records",
+  "channel": "UCV4iYJ7wTDWrRGbGZEvQsSg",
+  "pages": 2
+ },
+ {
+  "tag": "Brown Town Music",
+  "channel": "UColNRmGBE3dNzJ89zZZOh2Q",
+  "pages": 6
  }
 ]
