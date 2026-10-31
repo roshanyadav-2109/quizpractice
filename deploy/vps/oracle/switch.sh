@@ -49,6 +49,8 @@ for unit_port in quizspace:3100 quizspace-b:3101; do
   done
   [ "$ok" = 1 ] || out_of_rotation "$unit (port $port) did not come up on $SHA."
   echo "oracle: $unit (port $port) answers 200 on build $BUILD"
+  # The first music search of a copy reads the song catalogue (some 15 seconds): done here, so no student waits for it.
+  curl -s -o /dev/null -m 90 -H 'Host: quizspacee.com' "http://10.66.0.2:$port/api/music/search?q=warm" || true
 done
 
 # Keep the release in use and the two newest others (after a rollback the one in use can be older than both).
