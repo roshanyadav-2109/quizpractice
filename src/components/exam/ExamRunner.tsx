@@ -784,10 +784,13 @@ export function ExamRunner(props: ExamRunnerProps) {
           {review || attempt ? null : <ModeSwitch setId={setId} mode={mode} isSignedIn={isSignedIn} className="hidden md:flex" />}
 
           {/* Optional study music: closed and silent until the student opens it. */}
+          {/* It and the discussion take the same place at the right: opening one closes the other. */}
           <FocusMusic
             hint={learning}
             slot={oppeList ? sideSlot : stripRoom ? stripSlot : null}
             slotLayout={oppeList ? 'row' : 'strip'}
+            otherOpen={showAnswers && discussionOpen}
+            onOpen={() => setDiscussionOpen(false)}
           />
 
           {learning ? (
