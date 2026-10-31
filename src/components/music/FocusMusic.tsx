@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MusicNotes, Pause, Play, SkipBack, SkipForward, Stop, X } from '@/components/ui/icons'
 import { buttonClass } from '@/components/ui/primitives'
-import { SHOW_PLAYER } from '@/lib/music/config'
+import { SETTLED_MS, SHOW_PLAYER } from '@/lib/music/config'
 import { HIDDEN_GAP_MS, Listening, REPORT_EVERY_MS, type PlayEnding, type PlaySource } from '@/lib/music/listening'
 import { STATIONS } from '@/lib/music/stations'
 import { bandEdges, bandLevels, barHeight, nextPeak } from '@/lib/music/spectrum'
@@ -166,13 +166,39 @@ const HINT_KEY = 'qs-music-hint'
  * `slot`: where the small now-playing card goes while the panel is closed (an element of the screen): the free strip beside
  * the question, or the left section of an OPPE paper; `slotLayout` is how it is set out there.
  */
-export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: { hint?: boolean; slot?: HTMLElement | null; slotLayout?: 'strip' | 'row' }) {
+/**
+ * `otherOpen` and `onOpen`: another panel that takes the same place on the screen (the discussion). Only one is open at a
+ * time: when the other opens, this panel closes (the music plays on); when this one opens, `onOpen` closes the other.
+ */
+export function FocusMusic({
+  hint = false,
+  slot = null,
+  slotLayout = 'strip',
+  otherOpen = false,
+  onOpen,
+}: {
+  hint?: boolean
+  slot?: HTMLElement | null
+  slotLayout?: 'strip' | 'row'
+  otherOpen?: boolean
+  onOpen?: () => void
+}) {
   const panelId = useId()
   const host = useRef<HTMLDivElement>(null)
   const player = useRef<YTPlayer | null>(null)
   const startTimer = useRef<number | undefined>(undefined)
   const volume = useRef(DEFAULTS.volume)
   const [open, setOpen] = useState(false)
+  // The other panel opening closes this one (adjusted while rendering, as React advises, not in an effect).
+  const [otherWasOpen, setOtherWasOpen] = useState(otherOpen)
+  if (otherOpen !== otherWasOpen) {
+    setOtherWasOpen(otherOpen)
+    if (otherOpen) setOpen(false)
+  }
+  function show() {
+    setOpen(true)
+    onOpen?.()
+  }
   // Read on the client only. Nothing drawn while the panel is closed depends on it, so the server's markup and
   // the first client render still agree.
   const [prefs, setPrefs] = useState<Prefs>(() => (typeof window === 'undefined' ? DEFAULTS : readPrefs()))
@@ -183,6 +209,8 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
   const [problem, setProblem] = useState<string | null>(null)
   const [isList, setIsList] = useState(false)
   const queue = useRef<string[]>([])
+  // How many times the music has been stopped (a new pick stops the last one first).
+  const stops = useRef(0)
   // The songs already played from the queue (for Previous), and the one playing now.
   const past = useRef<string[]>([])
   const nowId = useRef<string | null>(null)
@@ -314,28 +342,30 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
     return () => document.removeEventListener('keydown', onKey)
   }, [open])
 
-  // The search box: asks our own server, which answers from its catalogue (no YouTube request), a moment after typing stops.
+  // The search box: asks our own server, which answers from its catalogue (no YouTube request), a moment after typing
+  // stops. When that finds little, it asks once more after the typing has settled, letting the server try YouTube's own
+  // search (which costs the site's daily quota, so never for a half-typed word).
   useEffect(() => {
     if (!open) return
     const controller = new AbortController()
-    const timer = window.setTimeout(
-      () => {
-        fetch(`/api/music/search?q=${encodeURIComponent(query)}`, {
-          signal: controller.signal,
+    let again = 0
+    const ask = (live: boolean) =>
+      fetch(`/api/music/search?q=${encodeURIComponent(query)}${live ? '&live=1' : ''}`, {
+        signal: controller.signal,
+      })
+        .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
+        .then((body: { results: Hit[]; searched: boolean; few?: boolean }) => {
+          setHits(body.results)
+          setSearched(body.searched)
+          if (!live && body.searched && body.few) again = window.setTimeout(() => ask(true), SETTLED_MS)
         })
-          .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
-          .then((body: { results: Hit[]; searched: boolean }) => {
-            setHits(body.results)
-            setSearched(body.searched)
-          })
-          .catch(() => {
-            // Aborted by the next keystroke, or offline: keep what is shown.
-          })
-      },
-      query ? 250 : 0,
-    )
+        .catch(() => {
+          // Aborted by the next keystroke, or offline: keep what is shown.
+        })
+    const timer = window.setTimeout(() => ask(false), query ? 250 : 0)
     return () => {
       window.clearTimeout(timer)
+      window.clearTimeout(again)
       controller.abort()
     }
   }, [open, query])
@@ -355,6 +385,7 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
 
   /** `how`: what the record says of the song playing, if one is: stopped by the student, or skipped for another pick. */
   function stop(how: PlayEnding = 'stopped') {
+    stops.current++
     listening.current?.close(how)
     window.clearTimeout(startTimer.current)
     try {
@@ -494,7 +525,35 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
     const station = STATIONS.find((entry) => entry.id === id)
     if (!station) return
     remember({ choice: id })
-    void begin(id, station.source)
+    if (station.source.kind !== 'mix') {
+      void begin(id, station.source)
+      return
+    }
+    // A mix: our server picks its songs from the catalogue, in a new order each time; they play one after another. If
+    // something else is picked (or Stop pressed) before they arrive, they are not played.
+    stop('skipped')
+    const ticket = stops.current
+    setChoice(id)
+    setProblem(null)
+    setState('loading')
+    fetch(`/api/music/search?mix=${station.source.mix}`)
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
+      .then((body: { results: Hit[] }) => {
+        if (ticket !== stops.current) return
+        const [first, ...rest] = body.results
+        if (!first) throw new Error('empty')
+        void begin(
+          id,
+          { kind: 'video', id: first.id },
+          rest.map((entry) => entry.id),
+          first,
+        )
+      })
+      .catch(() => {
+        if (ticket !== stops.current) return
+        setState('failed')
+        setProblem('That station could not be loaded. Check your connection and try again.')
+      })
   }
 
   function playHit(list: Hit[], at: number) {
@@ -571,7 +630,7 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
         <button
           ref={button}
           type="button"
-          onClick={() => setOpen((value) => !value)}
+          onClick={() => (open ? setOpen(false) : show())}
           aria-expanded={open}
           aria-controls={panelId}
           title="Study music"
@@ -593,9 +652,9 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
               style={{ left: hinting.caret }}
               className="absolute -top-1 h-2.5 w-2.5 rotate-45 rounded-[2px] bg-ink"
             />
-            <p className="text-ui text-surface">Headphones on?</p>
+            <p className="text-ui text-surface">Ad-free music while you study</p>
             <p className="mt-0.5 text-meta text-surface/65">
-              Pick a track and get rolling.
+              Search any song, or play a Bollywood, Punjabi or lo-fi station.
             </p>
           </div>
         ) : null}
@@ -623,7 +682,7 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
               onPrev={prevSong}
               onToggle={() => (state === 'playing' ? player.current?.pauseVideo() : player.current?.playVideo())}
               onNext={nextSong}
-              onOpen={() => setOpen(true)}
+              onOpen={show}
             />,
             slot,
           )
@@ -860,7 +919,7 @@ export function FocusMusic({ hint = false, slot = null, slotLayout = 'strip' }: 
           )}
         </div>
 
-        <p className="mt-3 text-micro text-ink-faint">Lo-fi radio stations</p>
+        <p className="mt-3 text-micro text-ink-faint">Stations</p>
         <ul className="mt-1 flex flex-col">
           {STATIONS.map((station) => {
             const on = choice === station.id && live
