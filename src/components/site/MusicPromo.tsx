@@ -34,7 +34,7 @@ function seen(): boolean {
 }
 
 const POINTS = [
-  { icon: MusicNotes, text: 'Search a song and play it while you practise' },
+  { icon: MusicNotes, text: 'Search any song, or play a Bollywood, Punjabi or lo-fi station' },
   { icon: Books, text: 'Every IITM BS paper with answers, in the same place' },
   { icon: Pause, text: 'Off until you press play, never in your way' },
 ] as const
@@ -137,14 +137,14 @@ export function MusicPromo() {
             New on Quiz Space
           </p>
           <h2 id={titleId} className="mt-3 text-[1.625rem] leading-[1.15] font-medium text-balance text-ink sm:text-[2.125rem] [@media(max-height:480px)]:text-[1.625rem]">
-            Practise your PYQs with your music on.
+            Listen to ad-free music while you study.
           </h2>
           <p id={bodyId} className="mt-2 text-body text-ink-muted sm:hidden">
-            Pick a song and practise without leaving the page.
+            Search any song or play a station, and practise your PYQs without leaving the page.
           </p>
           <p className="mt-3 hidden text-body text-ink-muted sm:block">
-            Put your earphones in, pick a song, and work through the papers without leaving the page. The papers and the playlist, in one
-            place, only on Quiz Space.
+            Put your earphones in and work through your PYQs with ad-free music playing, without leaving the page. The papers and your
+            music, in one place, only on Quiz Space.
           </p>
 
           <ul className="mt-5 hidden flex-col gap-2.5 sm:flex [@media(max-height:620px)]:hidden">
