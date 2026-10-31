@@ -8,3 +8,11 @@
  * true:  the player is shown in the corner at the size YouTube asks for. Switch to this if YouTube objects.
  */
 export const SHOW_PLAYER = false
+
+/**
+ * A search for which the catalogue has fewer songs than this with every word typed may also ask YouTube's own search,
+ * once the typing has settled: the player asks again with `live=1` after SETTLED_MS. A live search costs 100 of the
+ * site's daily quota points, so a half-typed word ("kes") never spends one.
+ */
+export const LIVE_BELOW = 5
+export const SETTLED_MS = 1000
