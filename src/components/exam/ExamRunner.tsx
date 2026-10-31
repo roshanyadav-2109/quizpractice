@@ -26,6 +26,7 @@ import { BackLink } from '@/components/site/BackLink'
 import { BrandLogo } from '@/components/site/Brand'
 import { DiscussionThread, countDiscussion } from '@/components/question/DiscussionPanel'
 import { ReportButton } from '@/components/question/ReportButton'
+import { RoughWorkButton, RoughWorkPanel } from './RoughWork'
 import { gradeQuestion, isAnswered } from '@/lib/scoring'
 import type { QuestionResult } from '@/lib/scoring'
 import type { LearningProgress } from '@/lib/learning-progress'
@@ -255,6 +256,8 @@ export function ExamRunner(props: ExamRunnerProps) {
   }, [])
   const submitDialog = useRef<HTMLDialogElement>(null)
   const instructionsDialog = useRef<HTMLDialogElement>(null)
+  // The rough-work board beside the question; it stays open from question to question.
+  const [roughOpen, setRoughOpen] = useState(false)
 
   const question = questions[index] ?? null
   const activeId = question?.id ?? null
@@ -830,8 +833,10 @@ export function ExamRunner(props: ExamRunnerProps) {
 
         {/* The question. */}
         <main className="flex min-w-0 flex-1 flex-col">
+          {/* With rough work open, the board sits beside the question (below it on a tablet). */}
+          <div className={roughOpen ? 'flex min-h-0 flex-1 flex-col lg:flex-row' : 'contents'}>
           {/* The question scrolls; the video dock sits over its bottom-left corner. */}
-          <div ref={questionPane} className="relative min-h-0 flex-1">
+          <div ref={questionPane} className="relative min-h-0 min-w-0 flex-1">
           {/* The study music's small card, in the white strip beside the question (the column keeps its place). */}
           {oppeList || !stripRoom ? null : (
             <div className="pointer-events-none absolute top-6 right-5 z-10 flex justify-end" style={{ width: 'calc((100% - 56rem) / 2 - 0.75rem)' }}>
@@ -1013,6 +1018,10 @@ export function ExamRunner(props: ExamRunnerProps) {
               }}
             /></div> : null}
           </div>
+          {roughOpen ? (
+            <RoughWorkPanel storageKey={`rough:${setId}`} onClose={() => setRoughOpen(false)} />
+          ) : null}
+          </div>
 
           {/* An OPPE paper moves between questions from its list on the left, as the OPPE screen does. */}
           {/* The CBT action bar, pinned under the question. We save as you go,
@@ -1022,6 +1031,7 @@ export function ExamRunner(props: ExamRunnerProps) {
           <div className="shrink-0 border-t border-rule bg-surface px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:px-5 sm:pb-3">
             <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-2">
               <ReportButton questionId={question.id} isSignedIn={isSignedIn} />
+              <RoughWorkButton open={roughOpen} onToggle={() => setRoughOpen((open) => !open)} />
               {!graded && !learning ? (
                 <button
                   type="button"
