@@ -143,11 +143,14 @@ export const getSeoCatalogue = cache(async (): Promise<SeoCatalogue> => {
       updatedAt: paper.updated_at ?? paper.created_at ?? null,
     })
   }
-  // Foundation papers first, then the diploma levels, then the degree levels; within a level, the newest sitting first, then by set code.
+  // Branch by branch (Data Science, Electronic Systems, Management, Aeronautics), then foundation, diploma and degree
+  // levels; within a level the newest sitting first, and on one day the level's own subject order, then by set code.
   papers.sort(
     (a, b) =>
+      a.program.sort_order - b.program.sort_order ||
       a.level.sort_order - b.level.sort_order ||
       (b.sessionDate ?? '').localeCompare(a.sessionDate ?? '') ||
+      a.subject.sort_order - b.subject.sort_order ||
       a.setCode.localeCompare(b.setCode, 'en', { numeric: true }),
   )
 
