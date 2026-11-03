@@ -11,6 +11,11 @@ export const SITE = {
   name: 'Quiz Space by Unknown IITians',
   /** The name on its own, where the publisher is already in view. */
   shortName: 'Quiz Space',
+  /**
+   * The name Google shows above a result instead of the address (the owner chose it, 2026-11-04): the WebSite structured
+   * data, og:site_name and the home page's title. Google takes a short name; the full one above it showed quizspacee.com.
+   */
+  siteName: 'QuizSpace',
   /** What else people call it, so an assistant connects the spellings. */
   // The spellings people type: one word or two, the new address, the publisher's short name (UI), the degree (IITM BS).
   alternateNames: [
