@@ -1,0 +1,10 @@
+[Unit]
+Description=Quiz Space: summarise the day before from the access logs, at 00:40 IST (qs-log-summary.service)
+
+[Timer]
+OnCalendar=*-*-* 00:40:00 Asia/Kolkata
+Persistent=true
+RandomizedDelaySec=2min
+
+[Install]
+WantedBy=timers.target
