@@ -14,7 +14,7 @@ import { SITE, absolute } from './site'
 /**
  * About what a results page shows before cutting a title off — 580 pixels,
  * roughly 60 characters. The short brand is added only when it still fits;
- * the full name is in og:site_name and the structured data either way.
+ * the site's name is in og:site_name and the structured data either way.
  */
 const TITLE_ROOM = 62
 
@@ -77,7 +77,7 @@ export function pageMetadata({ title, description, path, index = true, image, ty
       url,
       title: fullTitle,
       description: desc,
-      siteName: SITE.name,
+      siteName: SITE.siteName,
       locale: SITE.locale,
       images,
       ...(type === 'article' && modified ? { modifiedTime: modified } : {}),
