@@ -17,7 +17,6 @@ import { Faq, type FaqItem } from '@/components/seo/Faq'
 import { ArticleTable, SeoArticle, SeoHeading, SeoIntro } from '@/components/catalogue/SeoArticle'
 import { ExamPaperBrowser } from '@/components/catalogue/ExamPaperBrowser'
 import { browserData } from '@/components/catalogue/browser-data'
-import { Spotlight } from '@/components/site/Spotlight'
 import { Breadcrumb, SHELL, TitleCard } from '@/components/site/Page'
 import { Art } from '@/components/ui/Art'
 
@@ -164,7 +163,6 @@ export default async function ExamHub({ params }: { params: Params }) {
         })}
       />
 
-      <Spotlight placement="papers" shared className="mb-6" />
       <Breadcrumb crumbs={[{ label: 'Home', href: '/' }, { label: `${examType.name} PYQ` }]} />
       <TitleCard
         icon={art ? <Art src={art} size={48} alt={`IITM BS ${examType.name}`} /> : undefined}

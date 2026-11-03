@@ -12,7 +12,6 @@ import { Faq, type FaqItem } from '@/components/seo/Faq'
 import { ArticleTable, SeoArticle, SeoHeading, SeoIntro } from '@/components/catalogue/SeoArticle'
 import { ExamPaperBrowser } from '@/components/catalogue/ExamPaperBrowser'
 import { browserData, yearsOf } from '@/components/catalogue/browser-data'
-import { Spotlight } from '@/components/site/Spotlight'
 import { Breadcrumb, SHELL, TitleCard } from '@/components/site/Page'
 
 /**
@@ -129,7 +128,6 @@ export async function IntentHub({
         })}
       />
 
-      <Spotlight placement="papers" shared className="mb-6" />
       <Breadcrumb crumbs={[{ label: 'Home', href: '/' }, { label: crumb }]} />
       <TitleCard title={heading} subtitle={subtitle} share />
 
