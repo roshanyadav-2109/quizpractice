@@ -31,7 +31,7 @@ export const metadata: Metadata = { title: 'Your result', robots: { index: false
 
 type Params = Promise<{ attemptId: string }>
 
-const WIDE = 'mx-auto w-full px-4 sm:px-6 lg:px-[7.5vw]'
+const WIDE = 'mx-auto w-full px-4 sm:px-6 lg:px-[4vw]'
 
 const attemptedOn = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })
 
