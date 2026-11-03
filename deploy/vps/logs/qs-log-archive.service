@@ -1,0 +1,16 @@
+[Unit]
+Description=Quiz Space: keep 180 days of the logs Caddy and Docker would delete (deploy/vps/logs/qs-log-archive.py, docs/server-logs.md)
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/default/qs-log-archive
+ExecStart=/usr/local/sbin/qs-log-archive
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+PrivateTmp=yes
+# No ProtectSystem: Caddy's closed files are hard-linked into the archive, and a link cannot cross the separate mounts it makes.
+TimeoutStartSec=30min
+# It runs every minute: only what it keeps or deletes, warnings and failures reach the journal, not a start and stop each time.
+SyslogLevel=notice
+LogLevelMax=notice
