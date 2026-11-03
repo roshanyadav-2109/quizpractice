@@ -22,6 +22,8 @@ import { branchCrumbs, branchWords, inBranch, subjectFrames } from '@/lib/branch
 import { BranchText } from '@/components/site/BranchText'
 import { Art } from '@/components/ui/Art'
 import { CaretRight } from '@/components/ui/icons'
+import { nextExam, soonestFirst } from '@/lib/exam-calendar'
+import { ExamCountdown } from '@/components/site/ExamCountdown'
 
 /** How many of a subject's newest papers each exam shows here; the exam's own page lists them all. */
 const PER_EXAM = 8
@@ -74,6 +76,9 @@ export async function SubjectHubView({ slug, branch }: { slug: string; branch?: 
     { label: `${short} PYQ` },
   ]
 
+  // This subject's next exam day (its own OPPE days), for the countdown; only exams it has papers for.
+  const next = nextExam(new Date(), subject.slug, node.exams.map((exam) => exam.examType.slug))
+  const nextPath = next ? node.exams.find((exam) => exam.examType.slug === next.exam)?.path : undefined
   // "5 Quiz 1 papers and 3 End Term papers": the noun on every count, or a
   // bare "5 Quiz 1" reads as a garbled number.
   const examCounts = node.exams.map((exam) => plural(exam.papers.length, `${exam.examType.name} paper`))
@@ -242,9 +247,21 @@ export async function SubjectHubView({ slug, branch }: { slug: string; branch?: 
         share
       />
 
-      {/* The exams, as blocks to open. */}
+      {/* This subject's next exam day only, counting down. */}
+      {next && nextPath ? (
+        <ExamCountdown
+          className="mt-6"
+          names={next.names}
+          day={next.day}
+          startsAt={next.startsAt}
+          href={branch ? inBranch(nextPath, branch.program) : nextPath}
+          linkLabel={`${short} ${next.names[0].replace(/ reattempt$/, '')} PYQs`}
+        />
+      ) : null}
+
+      {/* The exams, as blocks to open: those coming up first (IITM's calendar). */}
       <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Exams">
-        {node.exams.map((exam) => (
+        {soonestFirst(node.exams, (exam) => exam.examType.slug, subject.slug).map((exam) => (
           <li key={exam.examType.id}>
             <Link
               href={branch ? inBranch(exam.path, branch.program) : exam.path}

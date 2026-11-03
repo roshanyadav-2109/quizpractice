@@ -26,6 +26,8 @@ import { WeekwiseShowcase } from '@/components/home/WeekwiseShowcase'
 import { WhyPractise } from '@/components/home/WhyPractise'
 import { ProductShowcase } from '@/components/home/ProductShowcase'
 import { RotatingWords } from '@/components/home/RotatingWords'
+import { nextExam, soonestFirst } from '@/lib/exam-calendar'
+import { ExamCountdown } from '@/components/site/ExamCountdown'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { Faq, type FaqItem } from '@/components/seo/Faq'
 import { BestScore } from '@/components/seo/BestScore'
@@ -70,9 +72,15 @@ export default async function HomePage() {
   const allYears = [...new Set(papers.flatMap((paper) => (paper.term ? [paper.term.year] : [])))]
   const questions = papers.reduce((sum, paper) => sum + paper.questionCount, 0)
 
-  const exams = examTypes
-    .map((exam) => ({ exam, papers: papers.filter((paper) => paper.examType.id === exam.id) }))
-    .filter((entry) => entry.papers.length > 0)
+  // The exams coming up first, soonest first (IITM's calendar); the rest in their usual order.
+  const exams = soonestFirst(
+    examTypes
+      .map((exam) => ({ exam, papers: papers.filter((paper) => paper.examType.id === exam.id) }))
+      .filter((entry) => entry.papers.length > 0),
+    ({ exam }) => exam.slug,
+  )
+  // The next exam day only, for the countdown.
+  const next = nextExam(new Date(), undefined, exams.map(({ exam }) => exam.slug))
 
   // The ways of practising a subject, for the panel that opens on a tap (a subject with Week-wise questions offers both).
   const weekwise = await getWeekwise()
@@ -224,6 +232,18 @@ export default async function HomePage() {
 
       {/* ------------------------------------------------------------ Search */}
       <section className={`${SHELL} pt-12 pb-10 text-center lg:pt-16`}>
+        {/* The next exam day only, counting down: one line above the heading. */}
+        {next ? (
+          <ExamCountdown
+            variant="inline"
+            className="mb-6"
+            names={next.names}
+            day={next.day}
+            startsAt={next.startsAt}
+            href={paths.exam(next.exam)}
+            linkLabel={`${next.names[0].replace(/ reattempt$/, '')} PYQs`}
+          />
+        ) : null}
         <ProductBy className="mb-4" />
         <h1 className="mx-auto max-w-3xl text-[2rem] leading-[1.15] font-medium text-balance text-ink sm:text-[2.5rem]">
           Your practice space for the IIT Madras BS degree
