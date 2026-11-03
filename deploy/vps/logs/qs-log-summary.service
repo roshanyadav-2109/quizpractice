@@ -1,0 +1,12 @@
+[Unit]
+Description=Quiz Space: yesterday's visitors and study activity from the access logs (deploy/vps/logs/qs-log-summary.py, docs/server-logs.md)
+
+[Service]
+Type=oneshot
+Environment=QS_LOG_ROOT=/var/lib/quizspace-logs
+ExecStart=/usr/local/sbin/qs-log-summary
+Nice=15
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+PrivateTmp=yes
+TimeoutStartSec=2h
