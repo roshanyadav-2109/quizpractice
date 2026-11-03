@@ -49,7 +49,7 @@ export const metadata: Metadata = {
     template: `%s | ${SITE.name}`,
   },
   description: SITE.description,
-  applicationName: SITE.name,
+  applicationName: SITE.siteName,
   authors: [{ name: SITE.publisher, url: SITE.publisherUrl }],
   creator: SITE.publisher,
   publisher: SITE.publisher,
@@ -58,7 +58,7 @@ export const metadata: Metadata = {
   // own and point them all at the home page. Each page sets its own.
   openGraph: {
     type: 'website',
-    siteName: SITE.name,
+    siteName: SITE.siteName,
     locale: SITE.locale,
     title: 'IITM BS PYQ — Previous Year Question Papers with Answers',
     description: SITE.description,
