@@ -79,6 +79,8 @@ type Gesture =
 
 /** A finger within this long of the pen lifting is a palm, not a pan. */
 const PALM_MS = 500
+/** A touch wider than this (CSS px) is a palm, not a fingertip. */
+const PALM_WIDTH = 40
 /** Largest backing store for the on-screen canvas, in device pixels. */
 const MAX_BACKING = 4096
 /**
@@ -86,6 +88,13 @@ const MAX_BACKING = 4096
  * streamline of 0.5 (0.15 + 0.5 × 0.85).
  */
 const STREAMLINE = 0.575
+/**
+ * STREAMLINE is tuned for a sample every 4 ms (a 240 Hz pen with coalesced
+ * events). Safari on iPad delivers one sample per frame, 16 ms apart, so a
+ * per-sample pull left the ink trailing the Apple Pencil; the pull is scaled
+ * to the time between samples instead.
+ */
+const STREAMLINE_SAMPLE_MS = 4
 /** Commit-time simplification: invisible, but keeps the autosave small. */
 const COMMIT_EPSILON = 0.3
 const COMMIT_PRESSURE_EPSILON = 0.03
@@ -212,8 +221,11 @@ export function useBoardInput(canvasRef: RefObject<HTMLCanvasElement | null>, op
       const count = gesture.pts.length
       const lastX = gesture.pts[count - 3]
       const lastY = gesture.pts[count - 2]
-      const x = lifting ? rawX : lastX + (rawX - lastX) * STREAMLINE
-      const y = lifting ? rawY : lastY + (rawY - lastY) * STREAMLINE
+      const follow = lifting
+        ? 1
+        : 1 - Math.pow(1 - STREAMLINE, Math.max(1, elapsed / STREAMLINE_SAMPLE_MS))
+      const x = lastX + (rawX - lastX) * follow
+      const y = lastY + (rawY - lastY) * follow
       // A repeat of the last point adds nothing but weight.
       if (Math.hypot(x - lastX, y - lastY) < 0.2 && Math.abs(gesture.pressure - gesture.pts[count - 1]) < 0.02) return
       gesture.pts.push(x, y, gesture.pressure)
@@ -313,6 +325,8 @@ export function useBoardInput(canvasRef: RefObject<HTMLCanvasElement | null>, op
       if (event.pointerType === 'touch' && penSeen && !latest.current.fingerDraw) {
         // A palm resting while writing is ignored outright; a finger on its own scrolls.
         if (now - lastPen < PALM_MS) return
+        // A palm set down before the pen is wide; scrolling under it shifts the page while writing.
+        if (Math.max(event.width, event.height) > PALM_WIDTH) return
         event.preventDefault()
         try {
           canvas.setPointerCapture(event.pointerId)
@@ -419,6 +433,7 @@ export function useBoardInput(canvasRef: RefObject<HTMLCanvasElement | null>, op
       switch (gesture.kind) {
         case 'ink':
           for (const sample of samples(event)) addInkPoint(gesture, sample)
+          if (feedback.live) feedback.live.tip = [gesture.rawX, gesture.rawY, gesture.pressure]
           painter.invalidate()
           break
         case 'shape': {

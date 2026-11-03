@@ -74,10 +74,16 @@ export interface LiveStroke {
   color: string
   size: number
   pts: number[]
+  /**
+   * Where the pen tip is now (x, y, pressure). The stored points trail it a
+   * little to steady the line; drawing on to the tip keeps the ink under the pen.
+   */
+  tip?: [number, number, number] | null
 }
 
 export function drawLiveStroke(ctx: Ctx, live: LiveStroke): void {
-  const paint = strokePaint(live.tool, live.color, live.size, live.pts, false)
+  const pts = live.tip ? live.pts.concat(live.tip) : live.pts
+  const paint = strokePaint(live.tool, live.color, live.size, pts, false)
   if (paint.d) paintPath(ctx, paint, new Path2D(paint.d))
 }
 
