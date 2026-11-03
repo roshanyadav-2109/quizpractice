@@ -21,7 +21,7 @@ export const OUTCOME_ORDER: Outcome[] = ['correct', 'partial', 'incorrect', 'ski
 /** A white card with a title, for a chart. */
 export function ChartCard({ title, children, className = '' }: { title: string; children: ReactNode; className?: string }) {
   return (
-    <section className={`min-w-0 rounded-[12px] border border-rule bg-surface p-5 ${className}`}>
+    <section className={`min-w-0 rounded-[6px] border border-rule bg-surface p-5 ${className}`}>
       <h2 className="text-[1.0625rem] leading-snug font-medium text-ink">{title}</h2>
       <div className="mt-4">{children}</div>
     </section>
@@ -31,7 +31,7 @@ export function ChartCard({ title, children, className = '' }: { title: string; 
 /** One headline figure: a label and the value. */
 export function StatCard({ label, value, unit }: { label: string; value: ReactNode; unit?: string }) {
   return (
-    <div className="rounded-[12px] border border-rule bg-surface px-5 py-4">
+    <div className="rounded-[6px] border border-rule bg-surface px-5 py-4">
       <p className="text-meta text-ink-muted">{label}</p>
       <p className="mt-1 text-[1.5rem] leading-tight font-semibold text-ink tabular-nums">
         {value}

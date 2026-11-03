@@ -10,7 +10,6 @@ import { SetupNotice } from '@/components/site/SetupNotice'
 import { responseValue, selectedOptionIds } from '@/lib/scoring'
 import { analyseQuestion, toAnalysisInput } from '@/lib/analysis'
 import { buttonClass } from '@/components/ui/primitives'
-import { TitleCard } from '@/components/site/Page'
 import { ArrowRight } from '@/components/ui/icons'
 import { ArticleTable } from '@/components/catalogue/SeoArticle'
 import {
@@ -19,7 +18,6 @@ import {
   Donut,
   OUTCOME,
   OUTCOME_ORDER,
-  StatCard,
   TimeChart,
   short,
   type Outcome,
@@ -33,7 +31,9 @@ export const metadata: Metadata = { title: 'Your result', robots: { index: false
 
 type Params = Promise<{ attemptId: string }>
 
-const WIDE = 'mx-auto w-full max-w-[100rem] px-4 sm:px-6 lg:px-10'
+const WIDE = 'mx-auto w-full px-4 sm:px-6 lg:px-[7.5vw]'
+
+const attemptedOn = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })
 
 const TYPE_GROUP: Record<QuestionWithOptions['type'], string> = {
   mcq: 'Single correct',
@@ -107,6 +107,17 @@ export default async function ResultPage({ params }: { params: Params }) {
   const answered = questions.length - counts.skipped
   const accuracy = answered > 0 ? Math.round((counts.correct / answered) * 100) : 0
 
+  const completed = questions.length ? Math.round((answered / questions.length) * 100) : 0
+  let gained = 0
+  let lost = 0
+  let skippedMarks = 0
+  questions.forEach((question, i) => {
+    const awarded = Number(answerBy.get(question.id)?.marks_awarded ?? 0)
+    if (awarded > 0) gained += awarded
+    else if (awarded < 0) lost -= awarded
+    if (outcomes[i] === 'skipped') skippedMarks += Number(question.marks)
+  })
+
   // Others' figures only mean something once someone else has sat the paper.
   const others = peer.set && peer.set.attempt_count > 1 ? peer.set : null
   const percentile =
@@ -136,61 +147,111 @@ export default async function ResultPage({ params }: { params: Params }) {
   const outcomeParts = OUTCOME_ORDER.filter((key) => counts[key] > 0 || key === 'correct' || key === 'incorrect' || key === 'skipped')
 
   return (
-    <div className="min-h-[calc(100dvh-4rem)] bg-canvas">
-      <div className={`${WIDE} py-8`}>
-        <TitleCard
-          back={paths.subject(subject.slug)}
-          title="Your result"
-          aside={
-            <>
-              <Link href={`/practice/${set.id}?mode=learning`} className={buttonClass('outline', 'md')}>
-                Learning mode
-              </Link>
-              <Link href={`/paper/${set.id}`} className={buttonClass('primary', 'md')}>
-                Re-attempt
-              </Link>
-            </>
-          }
-        />
+    <div className="min-h-[calc(100dvh-4rem)] bg-surface">
+      <div className={`${WIDE} py-8 lg:py-12`}>
+        <Link
+          href={paths.subject(subject.slug)}
+          className="inline-flex items-center gap-1.5 text-ui text-ink-muted hover:text-ink"
+        >
+          <ArrowRight size={16} aria-hidden="true" className="rotate-180" />
+          Back
+        </Link>
 
-        <div className={`mt-7 grid grid-cols-2 gap-3 max-md:[&>div:last-child:nth-child(odd)]:col-span-2 sm:gap-4 md:grid-cols-3 ${others ? 'xl:grid-cols-5' : 'xl:grid-cols-3'}`}>
-          <StatCard label="Score" value={trim(score)} unit={`/${trim(maxScore)}`} />
-          {others ? (
-            <>
-              <StatCard
-                label="Rank"
-                value={others.your_rank ?? '—'}
-                unit={`/${others.attempt_count}`}
-              />
-              <StatCard label="Percentile" value={percentile ?? '—'} />
-            </>
-          ) : null}
-          <StatCard label="Accuracy" value={`${accuracy}%`} />
-          <StatCard
+        {/* The paper: what it was, when it was sat, and the two ways on. */}
+        <section className="mt-5 rounded-[6px] bg-accent-soft px-5 py-6 sm:px-8 sm:py-7">
+          <h1 className="text-[1.375rem] leading-snug font-medium text-ink sm:text-[1.625rem]">
+            {subject.name} {examType.name}
+            <span className="font-normal text-ink-muted">
+              , {formatSession(paper.session_date)}, Set {set.set_code}
+            </span>
+          </h1>
+          <p className="mt-2.5 flex flex-wrap gap-x-6 gap-y-1.5 text-ui text-ink-muted">
+            <span >
+              {questions.length} Questions, {trim(maxScore)} Marks
+            </span>
+            {paper.duration_minutes ? (
+              <span >
+                {paper.duration_minutes} mins
+              </span>
+            ) : null}
+            {attempt.submitted_at ? (
+              <span >
+                Attempted on {attemptedOn.format(new Date(attempt.submitted_at))}
+              </span>
+            ) : null}
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Link href={`/paper/${set.id}`} className={buttonClass('outline', 'md', 'min-w-36 bg-surface')}>
+              Re-attempt
+            </Link>
+            <Link href={`/result/${attempt.id}/review`} className={buttonClass('primary', 'md', 'min-w-36')}>
+              View solutions
+            </Link>
+          </div>
+        </section>
+
+        {/* The score large, the other figures beside it; the rank in its own card. */}
+        <div className="mt-6 grid gap-4 lg:grid-cols-3">
+          <section className="rounded-[6px] border border-rule bg-surface px-5 py-6 sm:px-7 lg:col-span-2">
+            <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
+              <div>
+                <p className="text-meta font-medium tracking-wide text-ink-muted uppercase">Score</p>
+                <p className="mt-2 text-[2.75rem] leading-none font-semibold text-ink tabular-nums">
+                  {trim(score)}
+                  <span className="text-[1.5rem] font-normal text-ink-faint">/{trim(maxScore)}</span>
+                </p>
+              </div>
+              <dl className="grid grid-cols-2 gap-x-10 gap-y-1">
+                <div>
+                  <dt className="text-meta text-ink-muted">Percentage</dt>
+                  <dd className="mt-1 text-[1.25rem] leading-tight font-medium text-ink tabular-nums">{percentage}%</dd>
+                </div>
+                <div>
+                  <dt className="text-meta text-ink-muted">Time per question</dt>
+                  <dd className="mt-1 text-[1.25rem] leading-tight font-medium text-ink tabular-nums">
+                    {duration !== null && questions.length ? clock(duration / questions.length) : '—'}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </section>
+
+          <section className="rounded-[6px] border border-rule bg-surface px-5 py-6 sm:px-7">
+            <p className="text-meta font-medium tracking-wide text-ink-muted uppercase">Rank</p>
+            {others ? (
+              <>
+                <p className="mt-2 text-[2.75rem] leading-none font-semibold text-ink tabular-nums">
+                  {others.your_rank ?? '—'}
+                  <span className="text-[1.5rem] font-normal text-ink-faint">/{others.attempt_count}</span>
+                </p>
+                <p className="mt-3 text-ui text-ink-muted">
+                  Percentile: <span className="font-medium text-ink">{percentile ?? '—'}</span>
+                </p>
+              </>
+            ) : (
+              <p className="mt-3 text-ui text-ink-muted">Shows once others sit this paper</p>
+            )}
+          </section>
+        </div>
+
+        {/* Each figure with a bar: how far it got out of its whole. */}
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+          <Meter label="Correct" value={`${counts.correct}/${questions.length}`} fill={counts.correct / (questions.length || 1)} color="var(--correct)" note="Marks obtained" noteValue={`+${trim(gained)}`} />
+          <Meter label="Incorrect" value={`${counts.incorrect}/${questions.length}`} fill={counts.incorrect / (questions.length || 1)} color="var(--incorrect)" note="Marks lost" noteValue={lost ? `-${trim(lost)}` : '0'} />
+          <Meter label="Skipped" value={`${counts.skipped}/${questions.length}`} fill={counts.skipped / (questions.length || 1)} color="var(--ink-faint)" note="Marks left" noteValue={trim(skippedMarks)} />
+          <Meter label="Accuracy" value={`${accuracy}%`} fill={accuracy / 100} color="var(--accent)" />
+          <Meter label="Completed" value={`${completed}%`} fill={completed / 100} color="var(--accent)" />
+          <Meter
             label="Time taken"
             value={duration !== null ? clock(duration) : '—'}
+            fill={duration !== null && paper.duration_minutes ? Math.min(1, duration / (paper.duration_minutes * 60)) : 0}
+            color="var(--accent)"
+            note={paper.duration_minutes ? 'Out of' : undefined}
+            noteValue={paper.duration_minutes ? `${paper.duration_minutes} mins` : undefined}
           />
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-[12px] border border-rule bg-surface px-5 py-4">
-          <div className="min-w-0">
-            <p className="text-meta text-ink-muted">Paper attempted</p>
-            <p className="mt-1 text-body font-medium text-ink">
-              <Link href={paths.subject(subject.slug)} className="hover:text-accent">
-                {subject.name} {examType.name}
-              </Link>
-              <span className="font-normal text-ink-muted">
-                , {formatSession(paper.session_date)}, Set {set.set_code}
-              </span>
-            </p>
-          </div>
-          <Link href={`/result/${attempt.id}/review`} className={buttonClass('primary', 'md')}>
-            Review the paper
-            <ArrowRight size={16} aria-hidden="true" />
-          </Link>
-        </div>
-
-        <div className={`mt-4 grid gap-4 ${others ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
+        <div className={`mt-6 grid gap-4 ${others ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
           {others ? (
             <ChartCard title="Compare with topper">
               <CompareBars
@@ -292,7 +353,7 @@ export default async function ResultPage({ params }: { params: Params }) {
                     `Q${question.number}`,
                     yourAnswer(question, answer),
                     correctAnswer(question),
-                    <span key="s" className="inline-flex items-center gap-1.5">
+                    <span key="s" >
                       <span className="size-2 rounded-full" style={{ background: OUTCOME[outcome].color }} aria-hidden="true" />
                       {OUTCOME[outcome].label}
                     </span>,
@@ -315,6 +376,41 @@ export default async function ResultPage({ params }: { params: Params }) {
           </div>
         </section>
       </div>
+    </div>
+  )
+}
+
+/** One figure with a thin bar under it, and a line of marks beneath when there is one. */
+function Meter({
+  label,
+  value,
+  fill,
+  color,
+  note,
+  noteValue,
+}: {
+  label: string
+  value: string
+  fill: number
+  color: string
+  note?: string
+  noteValue?: string
+}) {
+  return (
+    <div className="rounded-[6px] border border-rule bg-surface px-4 py-4 sm:px-5">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-ui font-medium text-ink">{label}</p>
+        <p className="text-ui font-medium whitespace-nowrap text-ink tabular-nums">{value}</p>
+      </div>
+      <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-rule">
+        <div className="h-full rounded-full" style={{ width: `${Math.round(Math.max(0, Math.min(1, fill)) * 100)}%`, background: color }} />
+      </div>
+      {note ? (
+        <div className="mt-2 flex items-baseline justify-between gap-3 text-meta text-ink-muted">
+          <span>{note}</span>
+          <span className="tabular-nums">{noteValue}</span>
+        </div>
+      ) : null}
     </div>
   )
 }

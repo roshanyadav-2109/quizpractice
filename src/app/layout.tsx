@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Lexend, JetBrains_Mono } from 'next/font/google'
+import { Inter, JetBrains_Mono } from 'next/font/google'
 import './globals.css'
 import { SiteHeader } from '@/components/site/SiteHeader'
 import { SiteChrome } from '@/components/site/SiteChrome'
@@ -18,14 +18,14 @@ import { ORIGIN, SITE } from '@/lib/seo/site'
 import { siteGraph } from '@/lib/seo/jsonld'
 
 /**
- * Everything that is words or numbers: regular for text, medium for headings,
- * light for large display lines and quiet secondary copy. Nothing heavier is
- * ever used, so nothing heavier is loaded.
+ * Everything that is words or numbers, in Inter (as on unknowniitians.com):
+ * regular for text, medium for headings, light for large display lines and
+ * quiet secondary copy, semibold for the result page's headline figures.
  */
-const lexend = Lexend({
-  variable: '--font-lexend',
+const inter = Inter({
+  variable: '--font-inter',
   subsets: ['latin'],
-  weight: ['300', '400', '500'],
+  weight: ['300', '400', '500', '600'],
   display: 'swap',
 })
 
@@ -106,7 +106,7 @@ export default function RootLayout({
         <GoogleAnalytics />
       </head>
       <body
-        className={`${lexend.variable} ${jetbrainsMono.variable} flex min-h-screen flex-col antialiased`}
+        className={`${inter.variable} ${jetbrainsMono.variable} flex min-h-screen flex-col antialiased`}
       >
         {/* Who runs the site, on every page: the identity search engines and
             AI assistants join the rest of the structured data to. */}

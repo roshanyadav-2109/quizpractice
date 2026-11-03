@@ -196,7 +196,7 @@
   --color-pal-marked: var(--pal-marked);
   --color-pal-current: var(--pal-current);
 
-  --font-sans: var(--font-lexend), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 }
 
@@ -245,7 +245,7 @@ html {
 body {
   background: var(--bg);
   color: var(--ink);
-  font-family: var(--font-lexend), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   font-size: 1rem;
   line-height: 1.6;
   letter-spacing: 0;
@@ -1060,7 +1060,7 @@ mark {
 /* Everything in the study-music panel, form fields and buttons included, is set in the site font. */
 .qs-music,
 .qs-music * {
-  font-family: var(--font-lexend), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
 /* The one-time note under the Music button: it eases in and is plain for anyone who has asked for less motion. */
