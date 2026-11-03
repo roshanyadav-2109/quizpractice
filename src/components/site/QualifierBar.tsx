@@ -26,7 +26,7 @@ function otherBottomBars(own: HTMLElement | null): number {
 }
 
 /**
- * A strip fixed to the bottom of the screen, as on unknowniitians.com, pointing to the Qualifier important questions.
+ * A strip fixed to the bottom of the home page, as on unknowniitians.com, pointing to the Qualifier important questions.
  * Where a page has its own bar at the bottom (on phones), this one sits just above it instead of covering it. Black in the
  * light theme, red in the dark theme (globals.css, .qs-imp-bar). The spacer keeps the end of the page clear of it.
  */
@@ -47,6 +47,9 @@ export function QualifierBar() {
       window.removeEventListener('resize', measure)
     }
   }, [pathname])
+
+  // On the home page only.
+  if (pathname !== '/') return null
 
   return (
     <>
