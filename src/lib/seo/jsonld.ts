@@ -57,8 +57,9 @@ export function siteGraph(): Json {
       {
         '@type': 'WebSite',
         '@id': IDS.website,
-        name: SITE.name,
-        alternateName: SITE.alternateNames,
+        // The short name Google shows above a result; the other spellings in case it prefers one of them.
+        name: SITE.siteName,
+        alternateName: [SITE.shortName, SITE.name, ...SITE.alternateNames.filter((name) => name !== SITE.siteName)],
         url: ORIGIN,
         description: SITE.description,
         inLanguage: SITE.language,
