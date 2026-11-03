@@ -1,0 +1,10 @@
+[Unit]
+Description=Quiz Space: keep 180 days of logs, every minute (qs-log-archive.service)
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
