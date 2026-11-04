@@ -531,7 +531,8 @@ export function blocksToText(blocks: Block[]): string {
   for (const block of blocks) {
     switch (block.type) {
       case 'text':
-        parts.push(block.md)
+        // Underline tags are markup, not words: "the <u>underlined</u> word" reads as "the underlined word".
+        parts.push(block.md.replace(/<\/?u>/gi, ''))
         break
       case 'math':
         parts.push(block.latex)

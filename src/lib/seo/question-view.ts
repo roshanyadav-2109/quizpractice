@@ -39,6 +39,8 @@ export function plain(text: string, max = 5000): string {
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/(\*\*|__|\*|`)/g, '')
+    // Underline tags (<u>word</u>, src/lib/blocks/remark-underline.ts): the word stays, the tag goes.
+    .replace(/<\/?u>/gi, '')
     .replace(/^#+\s*/gm, '')
     // List markers, which read as stray dashes once the lines are joined.
     .replace(/^\s*(?:[-+•]|\d{1,2}[.)])\s+/gm, '')
