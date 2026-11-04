@@ -4,6 +4,8 @@ import { getCurrentProfile } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getSeoCatalogue, type PaperEntry } from '@/lib/seo/catalogue'
 import { shortName, sittingDate } from '@/lib/seo/names'
+import { pdfDownloadsOn } from '@/lib/settings'
+import { PdfSwitch } from './PdfSwitch'
 
 export const dynamic = 'force-dynamic'
 
@@ -50,7 +52,7 @@ export default async function PdfDownloadsPage({ searchParams }: { searchParams:
   let query = admin.from('pdf_downloads').select('id, user_id, set_id, email, ip, created_at').order('created_at', { ascending: false }).limit(5000)
   if (user && uuid.test(user)) query = query.eq('user_id', user)
   if (paper && uuid.test(paper)) query = query.eq('set_id', paper)
-  const [{ data, error }, catalogue] = await Promise.all([query, getSeoCatalogue()])
+  const [{ data, error }, catalogue, downloadsOn] = await Promise.all([query, getSeoCatalogue(), pdfDownloadsOn()])
   if (error) console.error(`admin pdfs: ${error.message}`)
   const rows = (data ?? []) as DownloadRow[]
 
@@ -88,6 +90,8 @@ export default async function PdfDownloadsPage({ searchParams }: { searchParams:
           </p>
         ) : null}
       </div>
+
+      <PdfSwitch initial={downloadsOn} />
 
       <dl className="mb-6 grid grid-cols-3 divide-x divide-rule rounded-[3px] border border-rule text-center">
         {[

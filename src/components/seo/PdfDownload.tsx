@@ -1,10 +1,20 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSignIn } from '@/components/site/AuthDialog'
 import { useViewer } from '@/components/site/Viewer'
 import { DownloadSimple } from '@/components/ui/icons'
 import { buttonClass } from '@/components/ui/primitives'
+
+/** Whether downloads are on (Admin > PDF downloads): asked once per page, however many icons it has. */
+let enabled: Promise<boolean> | null = null
+function pdfEnabled(): Promise<boolean> {
+  enabled ??= fetch('/api/pdf-enabled', { credentials: 'same-origin' })
+    .then((response) => (response.ok ? response.json() : { on: false }))
+    .then((body: { on?: boolean }) => body.on === true)
+    .catch(() => false)
+  return enabled
+}
 
 /** The PDF file icon: a red page with a folded corner and "PDF" on it, as Google Drive draws it. */
 export function PdfIcon({ size = 20 }: { size?: number }) {
@@ -29,6 +39,15 @@ export function PdfIcon({ size = 20 }: { size?: number }) {
  */
 export function PdfDownload({ setId, className = '', variant = 'button' }: { setId: string; className?: string; variant?: 'button' | 'icon' }) {
   const { status } = useViewer()
+  // Hidden until the site says downloads are on, so turning them off in admin hides every icon at once.
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    let live = true
+    void pdfEnabled().then((value) => live && setOn(value))
+    return () => {
+      live = false
+    }
+  }, [])
   const { openSignIn } = useSignIn()
   // What the button is doing: making the PDF on the server, then bringing it down (with how far it has got).
   const [stage, setStage] = useState<null | 'preparing' | number>(null)
@@ -101,6 +120,8 @@ export function PdfDownload({ setId, className = '', variant = 'button' }: { set
       setStage(null)
     }
   }
+
+  if (!on) return null
 
   const doing = stage === 'preparing' ? 'Preparing the PDF…' : typeof stage === 'number' ? `Downloading ${stage}%…` : null
 

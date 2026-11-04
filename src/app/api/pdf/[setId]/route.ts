@@ -8,6 +8,7 @@ import { openSet, refusal, requestIp } from '@/lib/access'
 import { isPdfExam, redactEmail } from '@/lib/pdf/brand'
 import { linksForPaper } from '@/lib/pdf/links'
 import { basePdf, contentKey, stamp } from '@/lib/pdf/render'
+import { pdfDownloadsOn } from '@/lib/settings'
 
 /**
  * A PYQ paper as a PDF, for a signed-in student: every question with its correct option marked and a link to its
@@ -31,6 +32,8 @@ function fail(status: number, title: string, message: string) {
 export async function GET(_request: Request, { params }: { params: Params }) {
   const { setId } = await params
   if (!/^[0-9a-f-]{36}$/i.test(setId)) return fail(404, 'Not found', 'There is no such paper.')
+
+  if (!(await pdfDownloadsOn())) return fail(403, 'PDFs are off', 'PDF downloads are turned off for now. You can still practise this paper on the site.')
 
   const profile = await getCurrentProfile()
   if (!profile) return fail(401, 'Sign in to download', 'Sign in with Google to download this paper as a PDF.')
