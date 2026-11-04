@@ -69,7 +69,7 @@ export function RoughWorkPanel({ storageKey, onClose }: { storageKey: string; on
   return (
     <section
       aria-labelledby="rough-title"
-      className="flex h-[52%] min-h-0 shrink-0 flex-col max-md:hidden border-t border-rule bg-surface-2 lg:h-auto lg:w-[52%] lg:border-t-0 lg:border-l"
+      className="flex h-[52%] min-h-0 shrink-0 select-none flex-col max-md:hidden border-t border-rule bg-surface-2 lg:h-auto lg:w-[52%] lg:border-t-0 lg:border-l"
     >
       <div className="flex shrink-0 items-center justify-between gap-3 px-3 pt-2">
         <h2 id="rough-title" className="text-meta font-medium text-ink-muted">

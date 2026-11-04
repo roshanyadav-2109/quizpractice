@@ -203,6 +203,19 @@ export function Whiteboard({
     observer.observe(element)
     return () => observer.disconnect()
   }, [layout])
+  // Full screen (rough work): a palm or wrist resting on the margin, toolbar or
+  // page strip must not start a scroll or a text selection, which on iPad
+  // Safari cancels the pencil stroke under way. touchmove only, so taps still click.
+  const rootRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const element = rootRef.current
+    if (layout !== 'fill' || !element) return
+    const stop = (event: TouchEvent) => {
+      if (event.cancelable) event.preventDefault()
+    }
+    element.addEventListener('touchmove', stop, { passive: false })
+    return () => element.removeEventListener('touchmove', stop)
+  }, [layout])
   const cursor = state.tool === 'eraser' || state.tool === 'laser' ? 'cursor-none' : 'cursor-crosshair'
 
   // 'fill' (full screen): the page as large as the space allows.
@@ -210,7 +223,11 @@ export function Whiteboard({
   const pw = pageWidth(page)
 
   return (
-    <div className={fill ? `relative flex h-full min-h-0 flex-col gap-2 p-2 ${className}` : `flex flex-col gap-2 ${className}`}>
+    <div
+      ref={rootRef}
+      className={fill ? `relative flex h-full min-h-0 touch-none select-none flex-col gap-2 p-2 ${className}` : `flex flex-col gap-2 ${className}`}
+      style={fill ? { WebkitTouchCallout: 'none', WebkitUserSelect: 'none' } : undefined}
+    >
       {/* Full screen: the pens in a slim bar above the page, never over it. */}
       <div className={fill ? 'flex justify-center' : undefined}>
         <BoardToolbar

@@ -250,6 +250,22 @@ export function useBoardInput(canvasRef: RefObject<HTMLCanvasElement | null>, op
       painter.invalidate()
     }
 
+    /**
+     * Where the browser expects the pen to be a frame from now, drawn but never
+     * stored: it closes the gap between the ink and the pencil tip.
+     */
+    const predictedTip = (event: PointerEvent): [number, number, number] | null => {
+      const gesture = active
+      if (gesture?.kind !== 'ink' || typeof event.getPredictedEvents !== 'function') return null
+      const predicted = event.getPredictedEvents()
+      const next = predicted[predicted.length - 1]
+      if (!next) return null
+      const [x, y] = toBoard(next)
+      // A wild guess (a sudden turn) is worse than a short gap.
+      if (Math.hypot(x - gesture.rawX, y - gesture.rawY) > gesture.size * 6) return null
+      return [x, y, gesture.pressure]
+    }
+
     const laserTo = (event: PointerEvent) => {
       const now = performance.now()
       for (const sample of samples(event)) {
@@ -433,8 +449,8 @@ export function useBoardInput(canvasRef: RefObject<HTMLCanvasElement | null>, op
       switch (gesture.kind) {
         case 'ink':
           for (const sample of samples(event)) addInkPoint(gesture, sample)
-          if (feedback.live) feedback.live.tip = [gesture.rawX, gesture.rawY, gesture.pressure]
-          painter.invalidate()
+          if (feedback.live) feedback.live.tip = predictedTip(event) ?? [gesture.rawX, gesture.rawY, gesture.pressure]
+          painter.flush()
           break
         case 'shape': {
           const [x, y] = toBoard(event)

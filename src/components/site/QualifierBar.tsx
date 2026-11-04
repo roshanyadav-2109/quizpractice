@@ -12,17 +12,24 @@ const COURSES = [
   { slug: 'computational-thinking', label: 'CT' },
 ]
 
-/** The tallest other bar fixed to the bottom of the screen (a page's own "Start practising" bar on a phone), in pixels. */
-function otherBottomBars(own: HTMLElement | null): number {
-  let height = 0
+/**
+ * What else is fixed to the bottom of the screen: the tallest short bar (a page's own "Start practising" bar on a
+ * phone), which this one sits above, and whether a panel is open there (a paper being taken, the calculator, a
+ * sheet or menu), which this one must not cover, so it steps aside.
+ */
+function otherBottomBars(own: HTMLElement | null): { lift: number; panel: boolean } {
+  let lift = 0
+  let panel = false
   for (const element of document.querySelectorAll<HTMLElement>('.fixed')) {
     if (element === own || own?.contains(element)) continue
     const box = element.getBoundingClientRect()
-    if (box.height > 0 && box.height < 200 && box.width > window.innerWidth * 0.6 && Math.abs(box.bottom - window.innerHeight) < 2) {
-      height = Math.max(height, box.height)
-    }
+    if (box.height <= 0 || box.width <= window.innerWidth * 0.6 || Math.abs(box.bottom - window.innerHeight) >= 2) continue
+    // A see-through layer over the whole screen (the study buddy's) is not a panel.
+    if (getComputedStyle(element).pointerEvents === 'none') continue
+    if (box.height < 200) lift = Math.max(lift, box.height)
+    else panel = true
   }
-  return height
+  return { lift, panel }
 }
 
 /**
@@ -34,17 +41,30 @@ export function QualifierBar() {
   const pathname = usePathname()
   const bar = useRef<HTMLDivElement>(null)
   const [lift, setLift] = useState(0)
+  const [hidden, setHidden] = useState(false)
 
   useEffect(() => {
-    const measure = () => setLift(otherBottomBars(bar.current))
-    // After the new page has drawn its own bars.
-    const frame = requestAnimationFrame(measure)
+    let frame = 0
+    const measure = () => {
+      frame = 0
+      const other = otherBottomBars(bar.current)
+      setLift(other.lift)
+      setHidden(other.panel)
+    }
+    const later = () => {
+      if (!frame) frame = requestAnimationFrame(measure)
+    }
+    // After the new page has drawn its own bars, and again whenever a panel or sheet opens or closes.
+    later()
     const late = window.setTimeout(measure, 600)
-    window.addEventListener('resize', measure)
+    const observer = new MutationObserver(later)
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] })
+    window.addEventListener('resize', later)
     return () => {
       cancelAnimationFrame(frame)
       window.clearTimeout(late)
-      window.removeEventListener('resize', measure)
+      observer.disconnect()
+      window.removeEventListener('resize', later)
     }
   }, [pathname])
 
@@ -56,7 +76,7 @@ export function QualifierBar() {
         role="region"
         aria-label="Qualifier important questions"
         style={{ bottom: lift, paddingBottom: lift ? undefined : 'env(safe-area-inset-bottom, 0px)' }}
-        className="qs-imp-bar fixed inset-x-0 z-40 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-[0.8125rem] lg:h-14 lg:flex-nowrap lg:px-6 lg:py-0 lg:text-[0.9375rem]"
+        className={`qs-imp-bar fixed inset-x-0 z-40 ${hidden ? 'hidden' : 'flex'} flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-[0.8125rem] lg:h-14 lg:flex-nowrap lg:px-6 lg:py-0 lg:text-[0.9375rem]`}
       >
         <span className="inline-flex items-center gap-2">
           <ImpTag />

@@ -483,6 +483,16 @@ export class BoardPainter {
   }
 
   /**
+   * Draws now rather than at the next animation frame. Pen moves arrive once
+   * a frame already; waiting for the frame after adds 16 ms of lag behind the
+   * pen, which shows on an iPad.
+   */
+  flush = (): void => {
+    if (this.frame) cancelAnimationFrame(this.frame)
+    this.tick(performance.now())
+  }
+
+  /**
    * Draws the current page, the stroke in progress and the laser into any
    * canvas, filling dest (in that canvas's current units).
    */
