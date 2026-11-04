@@ -76,9 +76,9 @@ export function PdfDownload({ setId, className = '', variant = 'button' }: { set
           disabled={busy}
           aria-label="Download PDF with answers"
           title={busy ? 'Preparing the PDF…' : 'Download PDF with answers'}
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-control border border-rule bg-surface transition-colors hover:border-rule-strong hover:bg-surface-2 disabled:cursor-wait ${busy ? 'animate-pulse' : ''}`}
+          className={`flex h-8 w-8 shrink-0 items-center justify-center transition-transform hover:scale-110 disabled:cursor-wait ${busy ? 'animate-pulse' : ''}`}
         >
-          <PdfIcon size={20} />
+          <PdfIcon size={24} />
         </button>
         {problem ? (
           <span role="alert" className="absolute top-full right-0 z-20 mt-1 w-64 rounded-control border border-rule bg-surface p-2 text-meta text-incorrect shadow-lg">
