@@ -21,6 +21,8 @@ export function SiteChrome({ children, part = 'header' }: { children: ReactNode;
   if (
     pathname?.startsWith('/practice/') ||
     pathname?.startsWith('/mistakes/practice') ||
+    // A paper laid out for its PDF (src/app/pdf-print): nothing but the paper.
+    pathname?.startsWith('/pdf-print/') ||
     pathname === '/teach' ||
     pathname?.startsWith('/teach/')
   ) {

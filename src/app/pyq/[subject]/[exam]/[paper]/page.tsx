@@ -22,6 +22,8 @@ import { PaperTable } from '@/components/seo/PaperTable'
 import { PaperQuestion, type CopyLink } from '@/components/seo/PaperQuestion'
 import { PaperLock } from '@/components/seo/PaperLock'
 import { BestScore } from '@/components/seo/BestScore'
+import { PdfDownload } from '@/components/seo/PdfDownload'
+import { isPdfExam } from '@/lib/pdf/brand'
 import { Breadcrumb, SHELL, TitleCard } from '@/components/site/Page'
 import { BranchBreadcrumb } from '@/components/site/BranchBreadcrumb'
 import { branchCrumbs, branchWords, subjectFrames } from '@/lib/branches'
@@ -281,6 +283,7 @@ export default async function PaperPage({ params }: { params: Params }) {
             <Link href={paths.practice(paper.setId, 'learning')} prefetch={false} className={buttonClass('outline', 'lg', 'w-full justify-center')}>
               Practise with answers
             </Link>
+            {isPdfExam(paper.examType.slug) ? <PdfDownload setId={paper.setId} /> : null}
             <BestScore setId={paper.setId} className="mt-1 self-center" />
           </div>
 
