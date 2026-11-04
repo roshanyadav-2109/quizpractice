@@ -70,7 +70,12 @@ export function SolutionPanel({
       {solutions.map((solution) => (
         <section key={solution.id} aria-label={kindLabel(solution.kind)}>
           <div className={`flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 ${showKind || (showAuthor && solution.author_name) ? 'mb-2' : ''}`}>
-            {showKind ? <p className="label">{kindLabel(solution.kind)}</p> : null}
+            {/* In red, so the explanation stands out under the answer (the owner's choice). */}
+            {showKind ? (
+              <p className="label font-medium" style={{ color: 'var(--incorrect)' }}>
+                {kindLabel(solution.kind)}
+              </p>
+            ) : null}
             {showAuthor && solution.author_name ? (
               <p className="text-meta text-ink-muted">Explained by {solution.author_name}</p>
             ) : null}

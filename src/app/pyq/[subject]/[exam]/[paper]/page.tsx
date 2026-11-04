@@ -261,7 +261,10 @@ export default async function PaperPage({ params }: { params: Params }) {
       />
 
       <BranchBreadcrumb crumbs={crumbs} alts={branchCrumbs(frames, crumbs.slice(2))} subject={paper.subject.slug} />
-      <TitleCard back={examNode.path} icon={art ? <Art src={art} size={48} alt={short} /> : undefined} title={titles.paperHeading(paper)} share />
+      <TitleCard back={examNode.path} icon={art ? <Art src={art} size={48} alt={short} /> : undefined} title={titles.paperHeading(paper)}
+        share
+        aside={isPdfExam(paper.examType.slug) ? <PdfDownload setId={paper.setId} variant="icon" /> : undefined}
+      />
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
         {/* The paper in figures, the two ways in and the question palette: above the paper on a phone, beside it on a wide screen. */}
@@ -283,7 +286,6 @@ export default async function PaperPage({ params }: { params: Params }) {
             <Link href={paths.practice(paper.setId, 'learning')} prefetch={false} className={buttonClass('outline', 'lg', 'w-full justify-center')}>
               Practise with answers
             </Link>
-            {isPdfExam(paper.examType.slug) ? <PdfDownload setId={paper.setId} /> : null}
             <BestScore setId={paper.setId} className="mt-1 self-center" />
           </div>
 

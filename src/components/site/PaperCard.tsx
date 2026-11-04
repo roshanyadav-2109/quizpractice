@@ -2,6 +2,8 @@ import Link from 'next/link'
 import { ArrowRight } from '@/components/ui/icons'
 import { Badge, buttonClass } from '@/components/ui/primitives'
 import { CardShare } from '@/components/site/ShareBar'
+import { PdfDownload } from '@/components/seo/PdfDownload'
+import { isPdfExam } from '@/lib/pdf/brand'
 
 export interface PaperCardProps {
   setId: string
@@ -25,6 +27,12 @@ export interface PaperCardProps {
  * "Start paper" opens the paper's instructions rather than the runner — the
  * clock starts there, deliberately, not on a stray click here.
  */
+/** A PYQ paper's page, /pyq/<subject>/<exam>/<paper>, of an exam that has PDFs (not OPPE). */
+function hasPdf(href: string | undefined): boolean {
+  const exam = href ? /^\/pyq\/[^/]+\/([^/]+)\/[^/]+$/.exec(href)?.[1] : undefined
+  return Boolean(exam && isPdfExam(exam))
+}
+
 export function PaperCard({ setId, href, title, tags, date, facts, best }: PaperCardProps) {
   return (
     <article className="flex h-full flex-col rounded-card border border-rule bg-surface p-4 transition-colors hover:border-rule-strong">
@@ -65,6 +73,7 @@ export function PaperCard({ setId, href, title, tags, date, facts, best }: Paper
 
         <div className="flex items-center gap-2">
           {href ? <CardShare href={href} /> : null}
+          {hasPdf(href) ? <PdfDownload setId={setId} variant="icon" /> : null}
           <Link href={`/paper/${setId}`} prefetch={false} className={buttonClass('primary', 'sm')}>
             {best ? 'Re-attempt' : 'Start paper'}
             <ArrowRight size={14} aria-hidden="true" />

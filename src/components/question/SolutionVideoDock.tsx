@@ -1,7 +1,7 @@
 'use client'
 
 import { Suspense, use, useEffect, useLayoutEffect, useState, type RefObject } from 'react'
-import { CornersIn, Play } from '@/components/ui/icons'
+import { CaretUp, CornersIn, Play } from '@/components/ui/icons'
 import { parseYouTubeUrl } from '@/lib/youtube/url'
 import { CleanPlayer, type VideoSource } from '@/components/video/CleanPlayer'
 import { fetchYouTube } from '@/lib/video-client'
@@ -30,6 +30,12 @@ const NOTE_W = 440
  * over part of the question, never over the palette, and the video plays.
  * Esc or the fold button shrinks it. A question without a video yet keeps the
  * same card, and opening it says the solution is on its way.
+ *
+ * Where there is no white space beside the question (a narrow screen, or the
+ * rough-work board taking half of it), a card would sit on the question's
+ * text, so it folds further into a small "Video solution" tab with an up
+ * arrow: the text behind stays readable, and a tap opens the player. Space
+ * running out while the video is open folds it to that tab.
  *
  * It reads the explanations the explanation panel already loaded, so it costs
  * no extra request.
@@ -116,6 +122,15 @@ function Frame({ video, bounds, column, caption }: { video: VideoSource | null; 
   // The words take two lines on a narrow card, one on a wide one.
   const textH = foldedWidth - PAD * 2 < 170 ? 40 : 22
   const foldedHeight = frameH + PAD * 3 + textH
+  const tight = !inMargin
+
+  // The space running out (the rough-work board opening) folds an open video: the question behind must stay readable.
+  const [wasTight, setWasTight] = useState(tight)
+  if (tight !== wasTight) {
+    setWasTight(tight)
+    if (tight && open) setOpen(false)
+  }
+
   // As wide as the pane allows, and short enough that the player never runs
   // off the top: 16:9 under the strip.
   const openWidth = Math.max(
@@ -125,6 +140,25 @@ function Frame({ video, bounds, column, caption }: { video: VideoSource | null; 
     ),
   )
   const openHeight = Math.round((openWidth * 9) / 16) + HEADER_H
+
+  if (tight && !open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-expanded={false}
+        aria-label="Watch the video solution"
+        title="Watch the video solution"
+        className="absolute bottom-3 left-3 z-20 flex h-9 items-center gap-2 rounded-[6px] border border-[#134e4a] bg-[#115e59] pr-2.5 pl-2 text-white shadow-md transition-colors hover:bg-[#134e4a]"
+      >
+        <span className="flex h-6 w-6 items-center justify-center rounded-[4px] bg-white/15">
+          <Play size={11} weight="fill" aria-hidden="true" />
+        </span>
+        <span className="text-meta font-medium">Video solution</span>
+        <CaretUp size={14} weight="bold" aria-hidden="true" />
+      </button>
+    )
+  }
 
   return (
     <div
