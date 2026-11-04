@@ -21,7 +21,7 @@ import { PDF_HEADER_SOCIALS, PDF_LINKS } from './brand'
  * burst of downloads does not start a browser each, and a quiet server does not hold one.
  *
  * Settings, all optional: PDF_CHROMIUM (the browser to run; else Playwright's own), PDF_CACHE_DIR (else the system
- * temporary folder), PORT (this server's own port, which the print page is fetched from).
+ * temporary folder).
  */
 
 /** Bumped when the PDF's design changes, so copies drawn to the old design are not served. */
@@ -131,8 +131,10 @@ async function decorate(pdf: Uint8Array, icons: { url: string; png: Buffer }[]):
 }
 
 async function draw(setId: string): Promise<Buffer> {
-  const port = process.env.PORT || '3000'
-  const url = `http://127.0.0.1:${port}/pdf-print/${setId}?key=${printKey()}`
+  // This server's own address, as Next recorded it when it started listening (start-server.js): 127.0.0.1 on
+  // Hostinger, the private network address on Oracle, which does not listen on 127.0.0.1.
+  const origin = process.env.__NEXT_PRIVATE_ORIGIN || `http://127.0.0.1:${process.env.PORT || '3000'}`
+  const url = `${origin}/pdf-print/${setId}?key=${printKey()}`
   const instance = await getBrowser()
   // Three device pixels to the CSS pixel, so the channel logos photographed for the header stay sharp.
   const context = await instance.newContext({ viewport: { width: 900, height: 1200 }, deviceScaleFactor: 3, colorScheme: 'light' })
