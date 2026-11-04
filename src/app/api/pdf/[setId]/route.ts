@@ -86,6 +86,10 @@ export async function GET(_request: Request, { params }: { params: Params }) {
   return new Response(Buffer.from(pdf), {
     headers: {
       'Content-Type': 'application/pdf',
+      // The size up front: the browser can show how far it has got, and nothing between here and it has to guess.
+      'Content-Length': String(pdf.byteLength),
+      // Already compressed inside; compressing it again on the way only delays the first bytes.
+      'Content-Encoding': 'identity',
       'Content-Disposition': `attachment; filename="${file}"`,
       'Cache-Control': 'private, no-store',
       'X-Robots-Tag': 'noindex',

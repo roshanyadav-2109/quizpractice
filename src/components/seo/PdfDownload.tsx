@@ -30,7 +30,9 @@ export function PdfIcon({ size = 20 }: { size?: number }) {
 export function PdfDownload({ setId, className = '', variant = 'button' }: { setId: string; className?: string; variant?: 'button' | 'icon' }) {
   const { status } = useViewer()
   const { openSignIn } = useSignIn()
-  const [busy, setBusy] = useState(false)
+  // What the button is doing: making the PDF on the server, then bringing it down (with how far it has got).
+  const [stage, setStage] = useState<null | 'preparing' | number>(null)
+  const busy = stage !== null
   const [problem, setProblem] = useState<string | null>(null)
 
   async function download() {
@@ -38,10 +40,19 @@ export function PdfDownload({ setId, className = '', variant = 'button' }: { set
       openSignIn(window.location.pathname)
       return
     }
-    setBusy(true)
+    setStage('preparing')
     setProblem(null)
+    // A connection that stops moving is given up on after this long, rather than left to hang for minutes.
+    const STALL_MS = 30_000
+    const controller = new AbortController()
+    let stalled = false
+    let watchdog = window.setTimeout(() => ((stalled = true), controller.abort()), 90_000)
+    const moved = () => {
+      window.clearTimeout(watchdog)
+      watchdog = window.setTimeout(() => ((stalled = true), controller.abort()), STALL_MS)
+    }
     try {
-      const response = await fetch(`/api/pdf/${setId}`, { credentials: 'same-origin' })
+      const response = await fetch(`/api/pdf/${setId}`, { credentials: 'same-origin', signal: controller.signal })
       if (response.status === 401) {
         openSignIn(window.location.pathname)
         return
@@ -52,7 +63,26 @@ export function PdfDownload({ setId, className = '', variant = 'button' }: { set
         return
       }
       const name = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? 'Quiz-Space-PYQ.pdf'
-      const url = URL.createObjectURL(await response.blob())
+      const total = Number(response.headers.get('Content-Length')) || 0
+      moved()
+      setStage(0)
+      // Read it piece by piece, so the button can say how far it has got and a stalled connection is noticed.
+      const chunks: Uint8Array<ArrayBuffer>[] = []
+      let received = 0
+      const reader = response.body?.getReader()
+      if (reader) {
+        for (;;) {
+          const { done, value } = await reader.read()
+          if (done) break
+          chunks.push(value)
+          received += value.length
+          moved()
+          if (total) setStage(Math.min(99, Math.round((received / total) * 100)))
+        }
+      } else {
+        chunks.push(new Uint8Array(await response.arrayBuffer()))
+      }
+      const url = URL.createObjectURL(new Blob(chunks, { type: 'application/pdf' }))
       const link = document.createElement('a')
       link.href = url
       link.download = name
@@ -61,11 +91,18 @@ export function PdfDownload({ setId, className = '', variant = 'button' }: { set
       link.remove()
       setTimeout(() => URL.revokeObjectURL(url), 60_000)
     } catch {
-      setProblem('The PDF could not be downloaded. Check your connection and try again.')
+      setProblem(
+        stalled
+          ? 'The download stalled on the way. Try again: the PDF is ready now, so it will be quick.'
+          : 'The PDF could not be downloaded. Check your connection and try again.',
+      )
     } finally {
-      setBusy(false)
+      window.clearTimeout(watchdog)
+      setStage(null)
     }
   }
+
+  const doing = stage === 'preparing' ? 'Preparing the PDF…' : typeof stage === 'number' ? `Downloading ${stage}%…` : null
 
   if (variant === 'icon') {
     return (
@@ -75,11 +112,16 @@ export function PdfDownload({ setId, className = '', variant = 'button' }: { set
           onClick={download}
           disabled={busy}
           aria-label="Download PDF with answers"
-          title={busy ? 'Preparing the PDF…' : 'Download PDF with answers'}
+          title={doing ?? 'Download PDF with answers'}
           className={`flex h-8 w-8 shrink-0 items-center justify-center transition-transform hover:scale-110 disabled:cursor-wait ${busy ? 'animate-pulse' : ''}`}
         >
           <PdfIcon size={24} />
         </button>
+        {doing ? (
+          <span role="status" className="absolute top-full right-0 z-20 mt-1 rounded-control border border-rule bg-surface px-2 py-1 text-meta whitespace-nowrap text-ink-muted shadow-lg">
+            {doing}
+          </span>
+        ) : null}
         {problem ? (
           <span role="alert" className="absolute top-full right-0 z-20 mt-1 w-64 rounded-control border border-rule bg-surface p-2 text-meta text-incorrect shadow-lg">
             {problem}
@@ -98,7 +140,7 @@ export function PdfDownload({ setId, className = '', variant = 'button' }: { set
         className={buttonClass('outline', 'lg', 'w-full justify-center disabled:opacity-70')}
       >
         <DownloadSimple size={18} aria-hidden="true" />
-        {busy ? 'Preparing the PDF…' : 'Download PDF with answers'}
+        {doing ?? 'Download PDF with answers'}
       </button>
       {problem ? (
         <p role="alert" className="mt-2 text-meta text-incorrect">
