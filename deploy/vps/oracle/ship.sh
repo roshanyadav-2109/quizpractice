@@ -45,9 +45,11 @@ case "$SHA" in *-selfhosted) ENV_FILE=.env.selfhosted ;; *) ENV_FILE=.env.local 
 ln -sfn "/srv/quizspace/shared/$ENV_FILE" "$REL/.env.local"
 chown -R quiz:quiz "$REL"
 # At the lowest priority, so the copies serving visitors on this machine are not slowed.
+# Packages unchanged since the release this machine runs (same package-lock.json): its own (arm64) node_modules is reused as
+# hard links; otherwise npm ci.
 systemd-run --wait --collect --pipe --quiet --unit="quizspace-install-$SHA" -p User=quiz -p Nice=19 -p IOSchedulingClass=idle \
   -p WorkingDirectory="$REL" -p Environment=HOME=/srv/quizspace \
-  /bin/bash -c 'npm ci --no-audit --no-fund --loglevel=error && touch .built' < /dev/null
+  /bin/bash -c 'P=$(readlink -f /srv/quizspace/current 2>/dev/null); if [ -n "$P" ] && [ -d "$P/node_modules" ] && cmp -s "$P/package-lock.json" package-lock.json; then cp -al "$P/node_modules" node_modules && rm -rf node_modules/.cache && echo "packages: unchanged since $(basename "$P"), reused"; else npm ci --no-audit --no-fund --loglevel=error; fi && touch .built' < /dev/null
 [ -f "$REL/.built" ] && [ -f "$REL/.next/BUILD_ID" ]
 echo "oracle: $SHA copied and installed (build $(cat "$REL/.next/BUILD_ID"))"
 REMOTE

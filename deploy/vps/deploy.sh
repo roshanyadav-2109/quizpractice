@@ -73,7 +73,11 @@ if [ "$BUILT" = 0 ]; then
     ssh_ "cat > /srv/quizspace/shared/catalogue.json.new && mv /srv/quizspace/shared/catalogue.json.new /srv/quizspace/shared/catalogue.json && chown quiz:quiz /srv/quizspace/shared/catalogue.json" < "$CAT"
   fi
   ssh_ "REL=/srv/quizspace/releases/$RELEASE; if [ -f /srv/quizspace/shared/catalogue.json ]; then cp /srv/quizspace/shared/catalogue.json \$REL/src/lib/music/catalogue.json; else echo '{\"builtAt\":\"\",\"count\":0,\"tags\":{},\"tracks\":[]}' > \$REL/src/lib/music/catalogue.json; fi; chown quiz:quiz \$REL/src/lib/music/catalogue.json"
-  ssh_ "systemd-run --wait --collect --pipe --unit=quizspace-build-$RELEASE -p User=quiz -p MemoryMax=6G -p CPUQuota=300% -p Nice=19 -p WorkingDirectory=/srv/quizspace/releases/$RELEASE -p Environment=HOME=/srv/quizspace -p Environment=NODE_OPTIONS=--max-old-space-size=2560 /bin/bash -c 'npm ci --no-audit --no-fund --loglevel=error && npm run build && touch .built'"
+  # Packages: when package-lock.json is the same as the running release's, its node_modules is reused as hard links (instant,
+  # no download); only a change of packages runs npm ci. Build tools' caches inside it are dropped so they never write into the
+  # running release's files.
+  INSTALL='P=$(readlink -f /srv/quizspace/current 2>/dev/null); if [ -n "$P" ] && [ -d "$P/node_modules" ] && cmp -s "$P/package-lock.json" package-lock.json; then cp -al "$P/node_modules" node_modules && rm -rf node_modules/.cache && echo "packages: unchanged since $(basename "$P"), reused"; else npm ci --no-audit --no-fund --loglevel=error; fi'
+  ssh_ "systemd-run --wait --collect --pipe --unit=quizspace-build-$RELEASE -p User=quiz -p MemoryMax=6G -p CPUQuota=300% -p Nice=19 -p WorkingDirectory=/srv/quizspace/releases/$RELEASE -p Environment=HOME=/srv/quizspace -p Environment=NODE_OPTIONS=--max-old-space-size=2560 /bin/bash -c '$INSTALL && npm run build && touch .built'"
 fi
 
 # The hashed script and style files of this release join the pool Caddy serves them from, beside those of earlier releases (see
