@@ -5,7 +5,7 @@ downloads costs the server milliseconds each (src/app/api/pdf-prepare). Run on t
     make-all.py <release folder> [--copies 6] [--limit N]
 
 It starts <copies> extra copies of the app from <release folder> on ports 3190 and up, listening on 127.0.0.1 only and
-not in Caddy (no visitor reaches them), in their own slice qs-pdf.slice. They may use every core nothing else is using,
+not in Caddy (no visitor reaches them), in their own slice qspdf.slice. They may use every core nothing else is using,
 but the copies serving visitors and the other sites on this machine come first (CPUWeight 20 against their 100), and
 together they never hold more than 8 GB, so a copy serving visitors can never be the one that runs out of memory. Each
 extra copy draws one paper at a time in its own Chromium, with PDF_STRICT_IMAGES=1: a copy with a picture missing is
@@ -32,7 +32,7 @@ import urllib.error
 import urllib.request
 
 FIRST_PORT = 3190
-SLICE = 'qs-pdf.slice'
+SLICE = 'qspdf.slice'
 SLICE_FILE = f'/run/systemd/system/{SLICE}'
 CACHE = '/srv/quizspace/shared/pdf-cache'
 STATE = '/var/lib/quizspace-pdf'
