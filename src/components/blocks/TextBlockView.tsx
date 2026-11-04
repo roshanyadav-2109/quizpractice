@@ -94,7 +94,8 @@ export function TextBlockView({
           h4: ({ children }) => <h4 className="mt-4 mb-1 font-medium text-ink first:mt-0">{children}</h4>,
           u: ({ children }) => <u className="underline underline-offset-2">{children}</u>,
           strong: ({ children }) => (
-            <strong className="font-medium text-ink">{children}</strong>
+            // Real bold: a question that asks about "the word in bold" must show it plainly, as the paper did.
+            <strong className="font-semibold text-ink">{children}</strong>
           ),
           em: ({ children }) => <em className="italic">{children}</em>,
           code: ({ children }) => (
