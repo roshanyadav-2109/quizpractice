@@ -40,7 +40,8 @@ export function contentKey(setId: string, content: unknown): string {
   return `${setId}-v${DESIGN_VERSION}-${hash}`
 }
 
-function cacheDir(): string {
+/** Where the drawn copies are kept (one folder for every copy of the app on a machine). */
+export function cacheDir(): string {
   return process.env.PDF_CACHE_DIR || path.join(tmpdir(), 'quizspace-pdf')
 }
 
@@ -161,6 +162,17 @@ async function draw(setId: string): Promise<Buffer> {
     })
     // Anything still arriving (a late figure): a short wait, not an endless one.
     await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {})
+    // The run that draws every paper ahead of time (PDF_STRICT_IMAGES=1, deploy/vps/pdf/make-all.py) refuses a copy
+    // with a picture missing, which would otherwise stay missing for as long as the paper is unchanged, and tries the
+    // paper again later. A download still takes the copy as it comes.
+    if (process.env.PDF_STRICT_IMAGES === '1') {
+      const missing = await page.evaluate(() =>
+        Array.from(document.images)
+          .filter((img) => img.currentSrc && (!img.complete || img.naturalWidth === 0))
+          .map((img) => img.currentSrc),
+      )
+      if (missing.length) throw new Error(`${missing.length} image(s) did not load: ${missing.slice(0, 3).join(' ')}`)
+    }
     const icons: { url: string; png: Buffer }[] = []
     // Each logo carries the link chosen for this paper's branch, level or subject (src/lib/pdf/links.ts).
     for (const { network } of PDF_HEADER_SOCIALS) {
