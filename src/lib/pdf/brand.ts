@@ -1,12 +1,16 @@
 /**
- * What every PYQ paper PDF links to. The Telegram channel is left empty until the owner sends its address: while it
- * is empty the PDF simply leaves the Telegram link out.
+ * What every PYQ paper PDF links to. Always the live site, never the address the PDF happened to be drawn on, so a
+ * copy made anywhere opens quizspacee.com. The channel links are chosen per paper in admin (src/lib/pdf/links.ts).
  */
 export const PDF_LINKS = {
-  telegram: '',
   notes: 'https://unknowniitians.com',
   practice: 'https://quizspacee.com',
 } as const
+
+/** The channels in the header of every page after the first, in this order. */
+export const PDF_HEADER_SOCIALS: { network: 'telegram' | 'instagram' | 'whatsapp' | 'youtube' }[] = (['telegram', 'instagram', 'whatsapp', 'youtube'] as const).map((network) => ({
+  network,
+}))
 
 /**
  * An email partly hidden, for the PDF's "Downloaded by" line: enough for the owner of the copy to recognise it and

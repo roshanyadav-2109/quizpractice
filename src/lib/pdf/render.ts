@@ -4,7 +4,9 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { Browser } from 'playwright-core'
+import { PDFDocument, PDFString, StandardFonts, rgb, type PDFPage } from 'pdf-lib'
 import { supabaseServiceRoleKey } from '@/lib/env'
+import { PDF_HEADER_SOCIALS, PDF_LINKS } from './brand'
 
 /**
  * PYQ paper PDFs, drawn by a real browser so the maths, code and figures come out exactly as on the site and every
@@ -23,7 +25,7 @@ import { supabaseServiceRoleKey } from '@/lib/env'
  */
 
 /** Bumped when the PDF's design changes, so copies drawn to the old design are not served. */
-const DESIGN_VERSION = 1
+const DESIGN_VERSION = 2
 const IDLE_CLOSE_MS = 5 * 60_000
 const RENDER_TIMEOUT_MS = 90_000
 
@@ -72,19 +74,68 @@ function closeLater() {
   }, IDLE_CLOSE_MS)
 }
 
-/** Running headers and footers: Chromium draws these on every page, in their own small boxes. */
-function footerTemplate(): string {
-  return `<div style="width:100%;padding:0 14mm;font-family:Inter,Arial,sans-serif;font-size:7.5pt;color:#78716c;display:flex;justify-content:space-between;">
-    <span>Quiz Space by Unknown IITians, quizspacee.com</span>
-    <span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span>
-  </div>`
+const MM = 72 / 25.4
+const GREY = { r: 0.47, g: 0.44, b: 0.42 }
+
+/** A tappable area on a page that opens an address. */
+function addLink(doc: PDFDocument, page: PDFPage, rect: [number, number, number, number], url: string) {
+  const annotation = doc.context.register(
+    doc.context.obj({
+      Type: 'Annot',
+      Subtype: 'Link',
+      Rect: rect,
+      Border: [0, 0, 0],
+      A: { Type: 'Action', S: 'URI', URI: PDFString.of(url) },
+    }),
+  )
+  page.node.addAnnot(annotation)
+}
+
+/**
+ * The running parts, drawn onto Chromium's pages: the channel logos across the top of every page after the first
+ * (the first has the full header), and at the foot the site's address on the left and the page number on the
+ * right. Drawn here rather than by Chromium's own header and footer, whose links cannot be tapped.
+ */
+async function decorate(pdf: Uint8Array, icons: { url: string; png: Buffer }[]): Promise<Buffer> {
+  const doc = await PDFDocument.load(pdf)
+  const font = await doc.embedFont(StandardFonts.Helvetica)
+  const images = await Promise.all(icons.map(async (icon) => ({ url: icon.url, image: await doc.embedPng(icon.png) })))
+  const pages = doc.getPages()
+  const colour = rgb(GREY.r, GREY.g, GREY.b)
+  const site = PDF_LINKS.practice.replace(/^https?:\/\//, '')
+  pages.forEach((page, index) => {
+    const { width, height } = page.getSize()
+    const left = 14 * MM
+    const right = width - 14 * MM
+
+    if (index > 0 && images.length) {
+      const size = 13
+      const gap = 7
+      let x = right - images.length * size - (images.length - 1) * gap
+      const y = height - 8 * MM - size
+      for (const { url, image } of images) {
+        page.drawImage(image, { x, y, width: size, height: size })
+        if (url) addLink(doc, page, [x, y, x + size, y + size], url)
+        x += size + gap
+      }
+    }
+
+    const y = 8 * MM
+    const size = 7.5
+    page.drawText(site, { x: left, y, size, font, color: colour })
+    addLink(doc, page, [left, y - 2, left + font.widthOfTextAtSize(site, size), y + size], PDF_LINKS.practice)
+    const number = `Page ${index + 1} of ${pages.length}`
+    page.drawText(number, { x: right - font.widthOfTextAtSize(number, size), y, size, font, color: colour })
+  })
+  return Buffer.from(await doc.save())
 }
 
 async function draw(setId: string): Promise<Buffer> {
   const port = process.env.PORT || '3000'
   const url = `http://127.0.0.1:${port}/pdf-print/${setId}?key=${printKey()}`
   const instance = await getBrowser()
-  const context = await instance.newContext({ viewport: { width: 900, height: 1200 }, deviceScaleFactor: 1, colorScheme: 'light' })
+  // Three device pixels to the CSS pixel, so the channel logos photographed for the header stay sharp.
+  const context = await instance.newContext({ viewport: { width: 900, height: 1200 }, deviceScaleFactor: 3, colorScheme: 'light' })
   try {
     // Only the page and what it is drawn from: no analytics, no visit records, no beacons.
     await context.route('**/*', (route) => {
@@ -94,7 +145,7 @@ async function draw(setId: string): Promise<Buffer> {
     })
     const page = await context.newPage()
     page.setDefaultTimeout(RENDER_TIMEOUT_MS)
-    const response = await page.goto(url, { waitUntil: 'networkidle', timeout: RENDER_TIMEOUT_MS })
+    const response = await page.goto(url, { waitUntil: 'load', timeout: RENDER_TIMEOUT_MS })
     if (!response || !response.ok()) throw new Error(`print page answered ${response?.status() ?? 'nothing'}`)
     // Figures below the fold are lazy: load them all, then wait for every picture and the fonts.
     await page.evaluate(async () => {
@@ -106,18 +157,24 @@ async function draw(setId: string): Promise<Buffer> {
       )
       await document.fonts.ready
     })
-    await page.waitForLoadState('networkidle')
+    // Anything still arriving (a late figure): a short wait, not an endless one.
+    await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {})
+    const icons: { url: string; png: Buffer }[] = []
+    // Each logo carries the link chosen for this paper's branch, level or subject (src/lib/pdf/links.ts).
+    for (const { network } of PDF_HEADER_SOCIALS) {
+      const icon = page.locator(`#pdf-icon-${network}`)
+      if (!(await icon.count())) continue
+      const link = (await icon.getAttribute('data-url')) ?? ''
+      if (link) icons.push({ url: link, png: await icon.screenshot({ omitBackground: false }) })
+    }
     const pdf = await page.pdf({
       format: 'A4',
       printBackground: true,
       // The site's type is set for screens; a little smaller reads as print.
       scale: 0.85,
-      displayHeaderFooter: true,
-      headerTemplate: '<div></div>',
-      footerTemplate: footerTemplate(),
-      margin: { top: '14mm', bottom: '18mm', left: '14mm', right: '14mm' },
+      margin: { top: '14mm', bottom: '16mm', left: '14mm', right: '14mm' },
     })
-    return Buffer.from(pdf)
+    return await decorate(pdf, icons)
   } finally {
     await context.close().catch(() => {})
     closeLater()
@@ -149,18 +206,15 @@ export async function basePdf(setId: string, key: string): Promise<Buffer> {
   }
 }
 
-/** Writes whose copy this is at the foot of every page, between the site's name and the page number. */
+/** Writes whose copy this is at the foot of every page, between the site's address and the page number. */
 export async function stamp(pdf: Buffer, line: string): Promise<Uint8Array> {
-  const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib')
   const doc = await PDFDocument.load(pdf)
   const font = await doc.embedFont(StandardFonts.Helvetica)
-  const size = 7
+  const size = 7.5
   for (const page of doc.getPages()) {
     const { width } = page.getSize()
-    const textWidth = font.widthOfTextAtSize(line, size)
-    page.drawText(line, { x: (width - textWidth) / 2, y: 19, size, font, color: rgb(0.47, 0.44, 0.42) })
+    page.drawText(line, { x: (width - font.widthOfTextAtSize(line, size)) / 2, y: 8 * MM, size, font, color: rgb(GREY.r, GREY.g, GREY.b) })
   }
-  doc.setTitle(doc.getTitle() ?? 'Quiz Space PYQ')
   doc.setAuthor('Quiz Space by Unknown IITians')
   doc.setCreator('quizspacee.com')
   doc.setProducer('Quiz Space')

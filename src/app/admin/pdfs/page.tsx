@@ -29,6 +29,12 @@ function paperName(paper: PaperEntry | undefined): string {
   return `${shortName(paper.subject)} ${paper.examType.name} ${sittingDate(paper.sessionDate)}${paper.setsInSitting > 1 ? ` Set ${paper.setCode}` : ''}`
 }
 
+/** The downloads of the last `days` days. Read at request time; a server page renders once per request. */
+function within(rows: DownloadRow[], days: number): DownloadRow[] {
+  const since = Date.now() - days * 24 * 3600_000
+  return rows.filter((row) => Date.parse(row.created_at) >= since)
+}
+
 /**
  * PYQ PDF downloads (supabase/migrations/0076_pdf_downloads.sql): who downloaded which paper, how many times and when.
  * A leaked PDF names its downloader at the foot of each page (email partly hidden); the full email is here. Admins
@@ -48,9 +54,8 @@ export default async function PdfDownloadsPage({ searchParams }: { searchParams:
   if (error) console.error(`admin pdfs: ${error.message}`)
   const rows = (data ?? []) as DownloadRow[]
 
-  const now = Date.now()
-  const lastDay = rows.filter((row) => now - Date.parse(row.created_at) < 24 * 3600_000)
-  const lastWeek = rows.filter((row) => now - Date.parse(row.created_at) < 7 * 24 * 3600_000)
+  const lastDay = within(rows, 1)
+  const lastWeek = within(rows, 7)
 
   // Per account and per account-and-paper, over the rows shown.
   const perPair = new Map<string, number>()

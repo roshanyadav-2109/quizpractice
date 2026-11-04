@@ -21,3 +21,27 @@ create index if not exists pdf_downloads_set_idx on public.pdf_downloads (set_id
 
 alter table public.pdf_downloads enable row level security;
 revoke all on public.pdf_downloads from anon, authenticated;
+
+-- The channel links printed in the PDFs (Telegram, WhatsApp, Instagram, YouTube), set in Admin > PDF links. A link
+-- can be set for a whole branch, for a branch's level, or for one subject; a paper's PDF uses the most specific one
+-- that matches it, and the site's own links where none is set.
+create table if not exists public.pdf_channel_links (
+  id bigint generated always as identity primary key,
+  network text not null check (network in ('telegram', 'whatsapp', 'instagram', 'youtube')),
+  program_id uuid references public.programs (id) on delete cascade,
+  level_id uuid references public.levels (id) on delete cascade,
+  subject_id uuid references public.subjects (id) on delete cascade,
+  url text not null check (url ~ '^https://'),
+  updated_at timestamptz not null default now()
+);
+
+-- One link per channel and place.
+create unique index if not exists pdf_channel_links_place_idx on public.pdf_channel_links (
+  network,
+  coalesce(program_id, '00000000-0000-0000-0000-000000000000'::uuid),
+  coalesce(level_id, '00000000-0000-0000-0000-000000000000'::uuid),
+  coalesce(subject_id, '00000000-0000-0000-0000-000000000000'::uuid)
+);
+
+alter table public.pdf_channel_links enable row level security;
+revoke all on public.pdf_channel_links from anon, authenticated;

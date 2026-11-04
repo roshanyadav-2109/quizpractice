@@ -5,8 +5,9 @@ import Image from 'next/image'
 import { getSeoCatalogue, type PaperEntry } from '@/lib/seo/catalogue'
 import { getSetContext } from '@/lib/queries'
 import { shortName, sittingDate } from '@/lib/seo/names'
-import { absolute } from '@/lib/seo/site'
-import { PDF_LINKS, isPdfExam } from '@/lib/pdf/brand'
+import { PDF_HEADER_SOCIALS, PDF_LINKS, isPdfExam } from '@/lib/pdf/brand'
+import { linksForPaper, type PaperLinks } from '@/lib/pdf/links'
+import { SocialLogo } from '@/components/site/SocialLogo'
 import { printKey } from '@/lib/pdf/render'
 import { QuestionWithAnswer } from '@/components/question/QuestionWithAnswer'
 import { BrandLogo } from '@/components/site/Brand'
@@ -46,14 +47,17 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 const LINK = 'flex items-center justify-between gap-3 rounded-[6px] border border-rule px-3.5 py-2.5 no-underline'
 
-function Links() {
+function Links({ telegram }: { telegram: string }) {
   return (
-    <div className={`grid gap-2 ${PDF_LINKS.telegram ? 'grid-cols-3' : 'grid-cols-2'}`}>
-      {PDF_LINKS.telegram ? (
-        <a href={PDF_LINKS.telegram} className={LINK}>
-          <span>
-            <span className="block text-[9pt] font-semibold text-ink">Join us on Telegram</span>
-            <span className="block text-[8pt] text-ink-muted">New papers and updates</span>
+    <div className={`grid gap-2 ${telegram ? 'grid-cols-3' : 'grid-cols-2'}`}>
+      {telegram ? (
+        <a href={telegram} className={LINK}>
+          <span className="flex items-center gap-2">
+            <SocialLogo network="telegram" size={22} />
+            <span>
+              <span className="block text-[9pt] font-semibold text-ink">Join us on Telegram</span>
+              <span className="block text-[8pt] text-ink-muted">New papers and updates</span>
+            </span>
           </span>
           <ArrowUpRight size={14} aria-hidden="true" className="shrink-0 text-ink-faint" />
         </a>
@@ -91,6 +95,7 @@ export default async function PdfPrintPage({ params, searchParams }: { params: P
   const context = await getSetContext(setId, { includeAnswers: true })
   if (!context || context.questions.length === 0) notFound()
 
+  const links: PaperLinks = await linksForPaper({ programId: paper.program.id, levelId: paper.level.id, subjectId: paper.subject.id })
   const questions = context.questions
   const marks = paper.totalMarks ?? questions.reduce((sum, question) => sum + Number(question.marks || 0), 0)
   const facts = [
@@ -98,7 +103,7 @@ export default async function PdfPrintPage({ params, searchParams }: { params: P
     marks ? `${marks} marks` : null,
     paper.durationMinutes ? `${paper.durationMinutes} minutes` : null,
   ].filter(Boolean)
-  const solution = (number: number) => absolute(`/practice/${setId}?mode=learning&q=${number}&utm_source=pyq-pdf`)
+  const solution = (number: number) => `${PDF_LINKS.practice}/practice/${setId}?mode=learning&q=${number}&utm_source=pyq-pdf`
 
   return (
     <div id="pdf-root" className="bg-white text-ink">
@@ -109,7 +114,17 @@ export default async function PdfPrintPage({ params, searchParams }: { params: P
         body > *:not(main) { display: none !important; }
         .pdf-question li, .pdf-question h2, .pdf-keep { break-inside: avoid; }
         .pdf-question img { max-height: 110mm; }
+        @media print { .pdf-icons { display: none !important; } }
       `}</style>
+
+      {/* The channel logos, photographed by the renderer for the header of every page after the first. Not printed here. */}
+      <div className="pdf-icons flex gap-2 bg-white p-1">
+        {PDF_HEADER_SOCIALS.map(({ network }) => (
+          <span key={network} id={`pdf-icon-${network}`} data-url={links[network]} className="inline-block bg-white p-[2px]">
+            <SocialLogo network={network} size={24} />
+          </span>
+        ))}
+      </div>
 
       <header className="flex items-center justify-between border-b border-rule pb-3">
         <BrandLogo />
@@ -128,7 +143,7 @@ export default async function PdfPrintPage({ params, searchParams }: { params: P
       </section>
 
       <section className="mt-4">
-        <Links />
+        <Links telegram={links.telegram} />
         <p className="mt-3 rounded-[6px] bg-correct-soft px-3.5 py-2 text-[8.5pt] text-ink">
           The correct options are marked in green. Tap <span className="font-semibold">See the solution</span> under a question to open its
           full worked solution on Quiz Space.
@@ -154,13 +169,13 @@ export default async function PdfPrintPage({ params, searchParams }: { params: P
         <h2 className="text-[12pt] font-semibold text-ink">Sit this paper as a timed mock test</h2>
         <p className="mt-1 text-[9pt] text-ink-muted">
           The real exam screen, the clock and your score, free on{' '}
-          <a href={absolute(`/paper/${setId}`)} className="font-medium text-ink underline">
+          <a href={`${PDF_LINKS.practice}/paper/${setId}?utm_source=pyq-pdf`} className="font-medium text-ink underline">
             quizspacee.com
           </a>
           .
         </p>
         <div className="mt-3">
-          <Links />
+          <Links telegram={links.telegram} />
         </div>
       </section>
     </div>

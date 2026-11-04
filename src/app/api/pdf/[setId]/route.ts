@@ -5,7 +5,8 @@ import { getSeoCatalogue } from '@/lib/seo/catalogue'
 import { getSetContext } from '@/lib/queries'
 import { shortName, sittingDate } from '@/lib/seo/names'
 import { openSet, refusal, requestIp } from '@/lib/access'
-import { PDF_LINKS, isPdfExam, redactEmail } from '@/lib/pdf/brand'
+import { isPdfExam, redactEmail } from '@/lib/pdf/brand'
+import { linksForPaper } from '@/lib/pdf/links'
 import { basePdf, contentKey, stamp } from '@/lib/pdf/render'
 
 /**
@@ -59,7 +60,9 @@ export async function GET(_request: Request, { params }: { params: Params }) {
 
   let pdf: Uint8Array
   try {
-    const key = contentKey(setId, { paper, questions: context.questions, links: PDF_LINKS })
+    // The channel links are part of what is printed: a new link set in admin makes a new PDF.
+    const links = await linksForPaper({ programId: paper.program.id, levelId: paper.level.id, subjectId: paper.subject.id })
+    const key = contentKey(setId, { paper, questions: context.questions, links })
     const base = await basePdf(setId, key)
     const day = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date())
     pdf = await stamp(base, `Downloaded by ${redactEmail(profile.email)} on ${day}`)
