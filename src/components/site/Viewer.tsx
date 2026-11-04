@@ -79,6 +79,36 @@ export function useViewer(): ViewerContext {
   return useContext(Context)
 }
 
+/** The account a session is for, or null when it cannot be told (the answer is then fetched, as for a new sign-in). */
+function accountOf(session: { user?: { id?: unknown } | null }): string | null {
+  try {
+    return typeof session.user?.id === 'string' ? session.user.id : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * What a session event asks of this tab: `load` the account afresh (the first session the tab sees, a new or different
+ * account, a changed profile), `refresh` it only if the tab's numbers are stale, or nothing.
+ *
+ * The auth library says SIGNED_IN not only at a sign-in but each time it confirms the session it already has: as each
+ * page starts (next to INITIAL_SESSION, in either order), each time a tab comes back into view, and in EVERY open tab
+ * whenever any one of them does either. Answering each with /api/me made every signed-in page load ask twice, and a
+ * student opening a dozen papers in tabs about a hundred times in a few seconds (Caddy's logs, 3-4 November 2026). So
+ * the same account again is only a `refresh`.
+ */
+function sessionStep(
+  event: string,
+  account: string | null,
+  known: string | null,
+  signedIn: boolean,
+): 'load' | 'refresh' | null {
+  if (event !== 'INITIAL_SESSION' && event !== 'SIGNED_IN' && event !== 'USER_UPDATED') return null
+  if (event !== 'USER_UPDATED' && signedIn && account !== null && account === known) return 'refresh'
+  return 'load'
+}
+
 function readHeld(): ViewerState | null {
   try {
     const raw = window.sessionStorage.getItem(STORAGE_KEY)
@@ -101,6 +131,10 @@ export function ViewerProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ViewerState>(EMPTY)
   const fetchedAt = useRef(0)
   const signedIn = useRef(false)
+  /** The account this tab has loaded, or is loading. */
+  const account = useRef<string | null>(null)
+  /** Whether this tab has had a session yet: the first paints what the tab held at once. */
+  const started = useRef(false)
   const pathname = usePathname()
 
   const load = useCallback(async () => {
@@ -145,14 +179,25 @@ export function ViewerProvider({ children }: { children: ReactNode }) {
       const { data } = createClient().auth.onAuthStateChange((event, session) => {
         if (!session) {
           signedIn.current = false
+          account.current = null
           hold(null)
           setState(SIGNED_OUT)
           return
         }
-        if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+        const id = accountOf(session)
+        const step = sessionStep(event, id, account.current, signedIn.current)
+        if (step === 'refresh') {
+          // The same session confirmed again (see sessionStep). A tab in view picks up new scores, at most every
+          // STALE_MS; a tab out of view catches up when it is shown, since that says SIGNED_IN in it again.
+          if (document.visibilityState === 'visible' && Date.now() - fetchedAt.current > STALE_MS) void load()
+          return
+        }
+        if (step === 'load') {
+          account.current = id
           signedIn.current = true
           // Paint what this tab already knew at once; the fresh copy follows.
-          const held = event === 'INITIAL_SESSION' ? readHeld() : null
+          const held = started.current ? null : readHeld()
+          started.current = true
           if (held) setState(held)
           void load()
         }
