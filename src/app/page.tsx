@@ -231,7 +231,8 @@ export default async function HomePage() {
       <AnnouncementBar items={announcements} />
 
       {/* ------------------------------------------------------------ Search */}
-      <section className={`${SHELL} pt-12 pb-10 text-center lg:pt-16`}>
+      {/* On a phone the lines stack in a column, so "A product by Unknown IITians" can come first, above the countdown. */}
+      <section className={`${SHELL} pt-12 pb-10 text-center max-sm:flex max-sm:flex-col max-sm:items-center lg:pt-16`}>
         {/* The next exam day only, counting down: one line above the heading. */}
         {next ? (
           <ExamCountdown
@@ -244,17 +245,19 @@ export default async function HomePage() {
             linkLabel={`${next.names[0].replace(/ reattempt$/, '')} PYQs`}
           />
         ) : null}
-        <ProductBy className="mb-4" />
-        <h1 className="mx-auto max-w-3xl text-[2rem] leading-[1.15] font-medium text-balance text-ink sm:text-[2.5rem]">
+        <ProductBy className="mb-4 max-sm:order-first" />
+        {/* On a phone the heading and the two lines under it are out of sight, but still on the page for search engines and screen readers. */}
+        <h1 className="mx-auto max-w-3xl text-[2rem] leading-[1.15] font-medium text-balance text-ink max-sm:sr-only sm:text-[2.5rem]">
           Your practice space for the IIT Madras BS degree
         </h1>
-        <p className="mx-auto mt-3 max-w-2xl text-body text-ink-muted">
+        <p className="mx-auto max-w-2xl text-body text-ink-muted max-sm:sr-only sm:mt-3">
           Solve{' '}
           <RotatingWords words={['previous year questions', 'chapter-wise questions', 'week-wise questions', 'topic-wise questions']} />{' '}
           with answers and explanations.
         </p>
 
-        <form action="/search" method="get" role="search" className="mx-auto mt-7 flex max-w-2xl gap-2 text-left">
+        {/* Not on a phone: the header has its own search there. */}
+        <form action="/search" method="get" role="search" className="mx-auto mt-7 flex max-w-2xl gap-2 text-left max-sm:hidden">
           <label className="relative flex-1">
             <span className="sr-only">Search subjects and questions</span>
             <MagnifyingGlass
@@ -275,7 +278,7 @@ export default async function HomePage() {
         </form>
 
         {/* From Data Science alone to every branch: the branch types in and out, "BS in" stays. */}
-        <p className="mx-auto mt-5 max-w-2xl text-meta text-ink-muted">
+        <p className="mx-auto mt-5 max-w-2xl text-meta text-ink-muted max-sm:sr-only">
           From one branch to all four:{' '}
           <span className="whitespace-nowrap">
             BS in <RotatingWords words={['Data Science', 'Electronic Systems', 'Management', 'Aeronautics']} />
@@ -299,6 +302,25 @@ export default async function HomePage() {
                 <span className="min-w-0 text-card text-ink group-hover:underline group-hover:underline-offset-4">
                   {exam.name} PYQ
                 </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      {/* ------------------------------------------------------------ Branches */}
+      <Section title="Choose your branch">
+        {/* The same cards as the exams above: each branch's own page, with its levels and courses. */}
+        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {branches.map((branch) => (
+            <li key={branch.slug}>
+              <Link
+                href={paths.program(branch.slug)}
+                // On a phone the art sits above the name, so a long one (Management) fits the half-width card.
+                className="group flex h-full items-center gap-4 rounded-card border border-rule bg-surface p-4 transition-colors hover:border-rule-strong max-sm:flex-col max-sm:items-start max-sm:gap-2"
+              >
+                {branch.icon ? <Art src={branch.icon} size={48} alt={`IITM BS ${branch.label}`} /> : null}
+                <span className="min-w-0 text-card text-ink group-hover:underline group-hover:underline-offset-4">{branch.label}</span>
               </Link>
             </li>
           ))}
