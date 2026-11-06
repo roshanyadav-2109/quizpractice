@@ -13,6 +13,9 @@ KEY=/root/.ssh/quizspace_oracle_deploy
 ORACLE=root@10.66.0.2
 SSH_OPTS=(-i "$KEY" -o BatchMode=yes -o ConnectTimeout=5)
 [ -f "$KEY" ] && [ -f /etc/wireguard/wg0.conf ] || { echo "oracle: not set up on this server, skipped"; exit 3; }
+# Retired by the owner on 2026-11-07 (the Oracle machine runs his agent): while this file exists, no release goes there and no copy
+# is started; deploy.sh carries on with Hostinger only, as when no Oracle machine was set up.
+[ -e /srv/quizspace/shared/oracle-retired ] && { echo "oracle: its copies are retired (/srv/quizspace/shared/oracle-retired), skipped"; exit 3; }
 # -n: this script is itself read from standard input (deploy.sh runs it with bash -s), which an ssh left to read it would swallow.
 on_oracle() { ssh -n "${SSH_OPTS[@]}" "$ORACLE" "$@"; }
 
