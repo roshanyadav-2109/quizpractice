@@ -1,7 +1,7 @@
 [Unit]
-Description=Quiz Space's own Supabase on the Oracle machine: every container shares these limits (docs/self-hosted-supabase.md)
+Description=Quiz Space's own Supabase (moved here from Oracle 2026-11-07): every container shares these limits (docs/self-hosted-supabase.md)
 
 [Slice]
 # The database comes first when the machine is busy: the app copies (quizspace.slice) wait for it, never the other way round.
 CPUWeight=400
-MemoryMax=5G
+MemoryMax=6G
