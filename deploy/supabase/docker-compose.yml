@@ -1,6 +1,6 @@
 # Quiz Space's own Supabase (docs/self-hosted-supabase.md): the pieces of Supabase's official self-hosting setup
 # (github.com/supabase/supabase, docker/, as of 2026-10-23) that the site uses, at the versions the cloud project ran.
-# It lives in /srv/supabase on the Oracle machine; secrets come from /srv/supabase/.env (mode 600, never in git; env.example
+# It lives in /srv/supabase on the Hostinger machine (on Oracle until 2026-11-07); secrets come from /srv/supabase/.env (mode 600, never in git; env.example
 # lists the names). Left out on purpose: realtime, storage, imgproxy, edge functions, analytics/vector and the pooler (the site
 # uses none of them) and the gateway's dashboard and meta routes (the dashboard is reached only through SSH, never the internet).
 #
@@ -17,9 +17,8 @@ services:
     cgroup_parent: supabase.slice
     mem_limit: 3500m
     ports:
-      # This machine and the tunnel only (the standby on Hostinger and maintenance); never the internet.
+      # This machine only (backups, maintenance); never the internet. Moved from Oracle to Hostinger on 2026-11-07.
       - 127.0.0.1:5432:5432
-      - 10.66.0.2:5432:5432
     volumes:
       # The role roles.sql expects, as the cloud has it (see the file).
       - ./volumes/db/functions-admin-role.sql:/docker-entrypoint-initdb.d/init-scripts/98-functions-admin-role.sql:Z
@@ -76,6 +75,9 @@ services:
       - archive_command=/bin/sh /usr/local/bin/qs-archive-wal %p %f
       - -c
       - archive_timeout=60
+      # Reads while it is a standby (the image's file says off); no effect once it is the main database.
+      - -c
+      - hot_standby=on
 
   auth:
     container_name: supabase-auth
@@ -237,9 +239,9 @@ services:
       timeout: 5s
       retries: 5
     ports:
-      # The app copies on this machine, and through the tunnel Hostinger's copies and Caddy (api.quizspacee.com).
-      - 127.0.0.1:8000:8000
-      - 10.66.0.2:8000:8000
+      # Hostinger: the app copies and Caddy (api.quizspacee.com) here; Oracle's copies through the tunnel (qs-tunnel@8001).
+      # 8001, not 8000: Jitsi's web container has 127.0.0.1:8000 on this machine.
+      - 127.0.0.1:8001:8000
     volumes:
       - ./volumes/api/kong.yml:/home/kong/temp.yml:ro,z
       - ./volumes/api/kong-entrypoint.sh:/home/kong/kong-entrypoint.sh:ro,z
@@ -259,4 +261,8 @@ services:
     entrypoint: ["/bin/sh", "/home/kong/kong-entrypoint.sh"]
 
 volumes:
+  # The standby's settings volume: copied from Oracle's by seed.sh (pgsodium_root.key, supautils.conf, ...; checked identical
+  # 2026-11-07), so the database that was the standby keeps them.
   db-config:
+    name: supabase-standby_db-config
+    external: true
