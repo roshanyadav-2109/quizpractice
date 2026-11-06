@@ -175,7 +175,7 @@ async function load() {
       <div><div class="note">Memory</div><div class="value">${m.mem}<small>%</small></div><div class="bar"><i style="width:${m.mem}%"></i></div></div>
       <div><div class="note">Disk</div><div class="value">${m.disk}<small>%</small></div><div class="bar"><i style="width:${m.disk}%"></i></div></div>
     </div><div class="note" style="margin-top:8px">load ${(m.load || []).join(' ')}</div></div>` : `<div class="card"><div class="label"><span>${name}</span></div><div class="value bad">Unreachable</div></div>`
-  $('servers-cards').innerHTML = server('VPS (Hostinger): front door, 6 copies, both databases, Jitsi', v) + server('Oracle: Jarvis (Hermes), 2 overflow copies', o)
+  $('servers-cards').innerHTML = server('VPS (Hostinger): front door, 6 copies, both databases, Jitsi', v) + server('Oracle: Jarvis (Hermes)', o)
     + card('Blocked addresses', fmt(d.banned), 'fail2ban, right now') + card('Jitsi', d.jitsi >= 4 ? 'Running' : `${d.jitsi} of 4 parts`, 'meet.unknowniitians.com', d.jitsi >= 4 ? 'ok' : 'bad')
 
   $('qrows').innerHTML = (db.queries || []).map((q) => `<tr><td class="q">${esc(q.query)}</td><td>${fmt(q.calls)}</td><td>${q.mean_ms} ms</td><td>${q.total_s} s</td></tr>`).join('')
