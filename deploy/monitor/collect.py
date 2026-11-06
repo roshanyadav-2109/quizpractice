@@ -81,17 +81,33 @@ out['requests'] = {'per_min': round(n / minutes), 'errors_5xx': errors, 'errors_
                    'p50_ms': round(1000 * durations[len(durations) // 2]) if durations else 0,
                    'p95_ms': round(1000 * durations[int(len(durations) * 0.95)]) if durations else 0}
 
-# The standby here, and the banned addresses.
-lag = sh("docker exec supabase-standby psql -U supabase_admin -d postgres -qAt -c "
-         "\"select pg_is_in_recovery()::text || ' ' || coalesce(extract(epoch from now() - pg_last_xact_replay_timestamp())::int, -1)\"")
-out['standby'] = {'up': lag.startswith('true'), 'since_last_change_s': int(lag.split()[1]) if len(lag.split()) == 2 else None}
+# The standby, and the banned addresses. On 2026-11-07 the standby here was promoted: the database itself moved to this machine,
+# and there is no standby until one is made again (then on Oracle); 'none' says so, instead of reporting one that is down.
+if sh("docker ps -aq --filter name=^supabase-standby$"):
+    lag = sh("docker exec supabase-standby psql -U supabase_admin -d postgres -qAt -c "
+             "\"select pg_is_in_recovery()::text || ' ' || coalesce(extract(epoch from now() - pg_last_xact_replay_timestamp())::int, -1)\"")
+    out['standby'] = {'up': lag.startswith('true'), 'since_last_change_s': int(lag.split()[1]) if len(lag.split()) == 2 else None}
+else:
+    out['standby'] = {'up': False, 'none': True, 'since_last_change_s': None}
 out['banned'] = sum(int(x) for x in sh("for j in quizspace-api quizspace-papers quizspace-trap; do fail2ban-client status $j | "
                                        "awk -F: '/Currently banned/ {print $2}'; done").split() if x.isdigit())
 out['jitsi'] = sh("docker ps --filter name=jitsi --format '{{.Names}}'").count('jitsi')
 
-# Oracle (backups from R2 every 10 minutes only).
+# The database and its backups: on this machine since 2026-11-07 (the same container name and paths as on Oracle before, so the
+# same script, run here; backups from R2 every 10 minutes only). Oracle: its machine figures and its two copies.
 want_backups = now - state.get('backups_at', 0) > 600
-raw = sh(ORACLE, inp=('BACKUPS=1 ' if want_backups else '') + 'bash -s <<"QS"\n' + open(os.path.join(HERE, 'oracle.sh')).read() + '\nQS\n', timeout=30)
+script = open(os.path.join(HERE, 'oracle.sh')).read()
+try:
+    here = json.loads(sh(['bash', '-s'], inp=('BACKUPS=1 ' if want_backups else '') + 'bash -s <<"QS"\n' + script + '\nQS\n', timeout=30))
+except Exception:
+    here = {}
+db = here.get('db') or {}
+xacts = db.get('xacts')
+db['tps'] = round((xacts - state['xacts']) / (minutes * 60), 1) if xacts and state.get('xacts') else None
+state['xacts'] = xacts
+if here.get('backups'):
+    state['backups'], state['backups_at'] = here['backups'], now
+raw = sh(ORACLE, inp='bash -s <<"QS"\n' + script + '\nQS\n', timeout=30)
 try:
     o = json.loads(raw)
 except Exception:
@@ -102,20 +118,13 @@ if o:
     size, used = (int(x) for x in o['disk'].split())
     out['oracle'] = {'up': True, 'cpu': o_cpu, 'cores': 2, 'mem': mem_pct(total_kb, avail_kb), 'mem_gb': round(int(total_kb) / 2**20, 1),
                      'disk': round(100 * used / size, 1), 'load': o['load'].split(), 'containers': o['containers'],
-                     'wal_waiting': o['wal_waiting'], 'wal_push': o['wal_push']}
-    db = o['db'] or {}
-    xacts = db.get('xacts')
-    db['tps'] = round((xacts - state['xacts']) / (minutes * 60), 1) if xacts and state.get('xacts') else None
-    state['xacts'] = xacts
-    out['db'] = db
-    if o['backups']:
-        state['backups'], state['backups_at'] = o['backups'], now
+                     'wal_waiting': here.get('wal_waiting'), 'wal_push': here.get('wal_push')}
     copies_up = {**{f'127.0.0.1:{3100 + i}': a == 'active' for i, a in enumerate(active)},
                  **{f'10.66.0.2:{p}': c == 200 for p, c in o['copies'].items()}}
 else:
-    out['oracle'] = {'up': False}
-    out['db'] = {}
+    out['oracle'] = {'up': False, 'wal_waiting': here.get('wal_waiting'), 'wal_push': here.get('wal_push')}
     copies_up = {f'127.0.0.1:{3100 + i}': a == 'active' for i, a in enumerate(active)}
+out['db'] = db
 out['backups'] = state.get('backups')
 out['copies'] = [{'name': a, 'up': copies_up.get(a, False), 'in_progress': ups.get(a, {}).get('num_requests', 0),
                   'fails': ups.get(a, {}).get('fails', 0)} for a in COPIES]
