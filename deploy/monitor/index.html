@@ -121,7 +121,7 @@ async function load() {
   const problems = []
   if (!o.up) problems.push('Oracle unreachable')
   if (up < d.copies.length) problems.push(`${d.copies.length - up} copy down`)
-  if (!d.standby?.up) problems.push('standby down')
+  if (!d.standby?.up && !d.standby?.none) problems.push('standby down')
   const behind = (db.replication || [])[0]?.behind
   if (behind > 64 * 2 ** 20) problems.push('standby behind')
   if (age > 180) problems.push('data is old')
@@ -137,7 +137,9 @@ async function load() {
     card('Database', bytes(db.size), `${conns} connections · ${db.tps ?? '-'} transactions/s`),
     card('Accounts', fmt(db.users), `${fmt(db.users_today)} new today · ${fmt(db.signins_today)} signed in today`),
     card('Papers submitted today', fmt(db.attempts_today)),
-    card('Standby (Hostinger)', d.standby?.up ? (behind === 0 ? 'In sync' : bytes(behind) + ' behind') : 'Down', `streaming from Oracle`, d.standby?.up ? 'ok' : 'bad'),
+    d.standby?.none
+      ? card('Standby', 'None', 'the database moved to Hostinger 2026-11-07 · R2 backups: any minute of 14 days', 'warn')
+      : card('Standby (Hostinger)', d.standby?.up ? (behind === 0 ? 'In sync' : bytes(behind) + ' behind') : 'Down', `streaming from Oracle`, d.standby?.up ? 'ok' : 'bad'),
   ].join('')
 
   const P = d.history.points
@@ -152,7 +154,7 @@ async function load() {
     card('Size', bytes(db.size)),
     card('Connections', `${conns}<small> / ${db.max_conns ?? '-'}</small>`, Object.entries(db.conns || {}).map(([k, n]) => `${n} ${k}`).join(' · '), '', db.max_conns ? (100 * conns) / db.max_conns : null),
     card('Cache hit rate', `${db.hit ?? '-'}<small>%</small>`, 'reads served from memory'),
-    card('Replication', (db.replication || []).map((x) => esc(x.state)).join(', ') || 'none', (db.replication || []).map((x) => `${esc(x.name)}: ${bytes(x.behind)} behind`).join(' · '), (db.replication || []).length ? 'ok' : 'bad'),
+    card('Replication', (db.replication || []).map((x) => esc(x.state)).join(', ') || 'none', (db.replication || []).map((x) => `${esc(x.name)}: ${bytes(x.behind)} behind`).join(' · '), (db.replication || []).length ? 'ok' : d.standby?.none ? 'warn' : 'bad'),
   ].join('')
   $('authcards').innerHTML = [card('Total users', fmt(db.users)), card('New today', fmt(db.users_today)), card('Signed in today', fmt(db.signins_today))].join('')
 
@@ -173,7 +175,7 @@ async function load() {
       <div><div class="note">Memory</div><div class="value">${m.mem}<small>%</small></div><div class="bar"><i style="width:${m.mem}%"></i></div></div>
       <div><div class="note">Disk</div><div class="value">${m.disk}<small>%</small></div><div class="bar"><i style="width:${m.disk}%"></i></div></div>
     </div><div class="note" style="margin-top:8px">load ${(m.load || []).join(' ')}</div></div>` : `<div class="card"><div class="label"><span>${name}</span></div><div class="value bad">Unreachable</div></div>`
-  $('servers-cards').innerHTML = server('VPS (Hostinger): front door, 6 copies, standby, Jitsi', v) + server('Oracle: database, data & sign-in services, 2 copies', o)
+  $('servers-cards').innerHTML = server('VPS (Hostinger): front door, 6 copies, both databases, Jitsi', v) + server('Oracle: Jarvis (Hermes), 2 overflow copies', o)
     + card('Blocked addresses', fmt(d.banned), 'fail2ban, right now') + card('Jitsi', d.jitsi >= 4 ? 'Running' : `${d.jitsi} of 4 parts`, 'meet.unknowniitians.com', d.jitsi >= 4 ? 'ok' : 'bad')
 
   $('qrows').innerHTML = (db.queries || []).map((q) => `<tr><td class="q">${esc(q.query)}</td><td>${fmt(q.calls)}</td><td>${q.mean_ms} ms</td><td>${q.total_s} s</td></tr>`).join('')
