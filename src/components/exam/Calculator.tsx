@@ -1,5 +1,6 @@
 'use client'
 
+import { buttonClass } from '@/components/ui/primitives'
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { initialState, press, type Key } from '@/lib/calculator/engine'
 import { Calculator as CalculatorIcon, DotsSixVertical, X } from '@/components/ui/icons'
@@ -171,8 +172,12 @@ const subscribeWide = (change: () => void) => {
 export function Calculator({
   phoneButton = 'above-bar',
 }: {
-  /** On a phone, where the round button sits: above the paper's Previous / Next bar, or in the corner when there is none. */
-  phoneButton?: 'above-bar' | 'corner'
+  /**
+   * On a phone, where its button is: a round one above the paper's Previous / Next bar or in the corner when there is none,
+   * none at all (another Calculator sits in the bar), or 'bar': a square button in that bar, beside the flag, shown on a phone
+   * only. With 'bar' this one is the phone's alone: the top bar's button belongs to the other.
+   */
+  phoneButton?: 'above-bar' | 'corner' | 'none' | 'bar'
 }) {
   const [open, setOpen] = useState(false)
   const [small, setSmall] = useState(false)
@@ -238,6 +243,19 @@ export function Calculator({
 
   return (
     <>
+      {phoneButton === 'bar' ? (
+        <button
+          type="button"
+          onClick={toggle}
+          aria-expanded={open}
+          aria-controls={panelId}
+          aria-label={open ? 'Close the calculator' : 'Open the calculator'}
+          title="Calculator"
+          className={buttonClass('outline', 'md', `w-10 !px-0 md:hidden ${open ? '!bg-surface-2' : ''}`)}
+        >
+          <CalculatorIcon size={18} aria-hidden="true" />
+        </button>
+      ) : (
       <button
         type="button"
         onClick={toggle}
@@ -250,9 +268,10 @@ export function Calculator({
         <span className="hidden lg:inline">Calculator</span>
         <span className="sr-only">{open ? 'Close the calculator' : 'Open the calculator'}</span>
       </button>
+      )}
 
       {/* Phone: the round button at the bottom right. Out of sight while the calculator is open (it has its own close). */}
-      {open ? null : (
+      {open || phoneButton === 'none' || phoneButton === 'bar' ? null : (
         <button
           type="button"
           onClick={toggle}

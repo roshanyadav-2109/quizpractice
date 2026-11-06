@@ -797,8 +797,9 @@ export function ExamRunner(props: ExamRunnerProps) {
             onOpen={() => setDiscussionOpen(false)}
           />
 
-          {/* A scientific calculator, in every paper, closed until asked for. On a phone its button is at the bottom right. */}
-          <Calculator phoneButton={oppeList ? 'corner' : 'above-bar'} />
+          {/* A scientific calculator, in every paper, closed until asked for. On a phone its button is in the bottom bar, beside
+              the flag (below), clear of the study buddy and the options; an OPPE paper, with no such bar, keeps the corner one. */}
+          <Calculator phoneButton={oppeList ? 'corner' : 'none'} />
 
           {learning ? (
             <span className={`rounded-control bg-surface-2 px-3 py-2 text-meta text-ink-muted ${attempt ? '' : 'md:hidden'}`}>
@@ -1035,6 +1036,7 @@ export function ExamRunner(props: ExamRunnerProps) {
           <div className="shrink-0 border-t border-rule bg-surface px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:px-5 sm:pb-3">
             <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-2">
               <ReportButton questionId={question.id} isSignedIn={isSignedIn} />
+              <Calculator phoneButton="bar" />
               <RoughWorkButton open={roughOpen} onToggle={() => setRoughOpen((open) => !open)} />
               {!graded && !learning ? (
                 <button
