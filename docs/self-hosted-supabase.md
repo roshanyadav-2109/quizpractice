@@ -10,27 +10,33 @@ after it; every live test passed (a sign-in made on the cloud before the move ac
 cloud project stays read-only and untouched as the undo. A first attempt at 23:01 stopped itself at the freeze and made the cloud
 writable again within seconds (see "Things to know": the pooler).
 
+**Moved to Hostinger on 2026-11-07 at 03:32 IST** (owner: "shift both database to vps then open the room for our agent"): the
+standby on Hostinger was promoted and is the main database; see "The second move" below. Oracle keeps its old copy, stopped.
+
 ## What runs where
 
 ```
 browser ──► Cloudflare ──► Hostinger Caddy ── api.quizspacee.com ──┐ (sign-in, the few calls a browser makes)
                                                                    ▼
-site copies on Oracle ─────────── 127.0.0.1:8000 ──► Kong ──► GoTrue (sign-in) ─┐
-site copies on Hostinger ──tunnel─ 10.66.0.2:8000 ──►      └─► PostgREST (data) ─┴─► PostgreSQL 17.6 (Oracle)
-                                                                                        │ every change, within seconds
-                                                            Hostinger: standby copy ◄───┤ (streaming replication)
+site copies on Hostinger ──────── 127.0.0.1:8001 ──► Kong ──► GoTrue (sign-in) ─┐
+site copies on Oracle ─────tunnel─ 10.66.0.1:8001 ──►      └─► PostgREST (data) ─┴─► PostgreSQL 17.6 (Hostinger)
+                                   (qs-tunnel@8001)                                     │
                                                             Cloudflare R2: backups  ◄───┘ (WAL-G: any minute of 14 days;
                                                                                            a portable dump every night, 30 days)
 ```
+
+Port 8001, not 8000: Jitsi's web container has 127.0.0.1:8000 on Hostinger. There is no standby since the move (the standby became
+the main database); a new one would be made on Oracle, following Hostinger.
 
 - **The same Supabase.** Supabase's own open-source software (the official self-hosting setup), only the pieces the site uses, at
   the versions the cloud project ran: PostgreSQL 17.6.1.166, GoTrue v2.197.0. The site's code does not change how it talks to it.
 - **The same foundation.** A fresh self-hosted database differs from a cloud project in many hidden settings (roles, permissions,
   extensions, internal hooks). `deploy/supabase/skeleton.sql` lists them all; after `parity.sql` it shows **no difference** from the
   cloud project.
-- **Private by design.** The database, gateway and dashboard listen only on Oracle itself and the tunnel. From the internet only
-  `api.quizspacee.com/auth/v1/*` and `/rest/v1/*` exist, through Cloudflare (Caddy's origin lock); the dashboard is reached with
-  `ssh -L 3010:127.0.0.1:3010 ubuntu@130.210.45.46`.
+- **Private by design.** The database, gateway and dashboard listen only on Hostinger's 127.0.0.1 (the gateway also on the tunnel,
+  through qs-tunnel@8001, for Oracle's copies only). From the internet only `api.quizspacee.com/auth/v1/*` and `/rest/v1/*` exist,
+  through Cloudflare (Caddy's origin lock); the dashboard is backend.quizspacee.com (Cloudflare Access, deploy/monitor/README.md) or
+  `ssh -L 3010:127.0.0.1:3010 root@62.72.29.5`; the database itself `ssh -L 5432:127.0.0.1:5432 root@62.72.29.5`.
 - **New keys.** Our backend has its own keys (made on Oracle, never on a laptop). The cloud project's public key is kept for
   checking only, so every session issued before the move stays valid until it renews (an hour at most), and renews on ours
   (see "Signed-in visitors" for the one exception).
@@ -42,13 +48,14 @@ site copies on Hostinger ──tunnel─ 10.66.0.2:8000 ──►      └─►
 
 | What | Where | How often | Kept | Restores to |
 |---|---|---|---|---|
-| Standby copy | Hostinger (Docker, the same image) | every change, within seconds | always current | a machine to switch to in minutes |
+| Standby copy | none since 2026-11-07 (it became the main database on Hostinger) | - | - | - |
 | WAL + full backups (WAL-G, encrypted) | R2 `quizspace-db-backups/wal-g` | WAL within ~1 min; full nightly 03:15 IST | 14 days | any minute of those 14 days |
 | Portable dump (`pg_dump`, encrypted) | R2 `quizspace-db-backups/dumps` | nightly 04:00 IST | 30 days | any machine, any processor |
 | The cloud's final state (encrypted) | R2 `quizspace-db-backups/cloud-final` | once, 2026-10-26 | until deleted by hand | the cloud project as it was at the move |
 
-The two encryption secrets (`WALG_LIBSODIUM_KEY`, `DUMP_PASSPHRASE`) are on Oracle (`/srv/supabase/backup.env`), on Hostinger
-(`/root/quizspace-backup-keys.env`) and in the laptop's `.env.local` (as `DB_BACKUP_WALG_LIBSODIUM_KEY`, `DB_BACKUP_DUMP_PASSPHRASE`):
+The backup jobs (qs-wal-push, qs-db-basebackup.timer, qs-db-dump.timer, `deploy/supabase/backup/`) run on Hostinger since
+2026-11-07. The two encryption secrets (`WALG_LIBSODIUM_KEY`, `DUMP_PASSPHRASE`) are on Hostinger (`/srv/supabase/backup.env` and
+`/root/quizspace-backup-keys.env`), on Oracle (`/srv/supabase/backup.env`) and in the laptop's `.env.local` (as `DB_BACKUP_WALG_LIBSODIUM_KEY`, `DB_BACKUP_DUMP_PASSPHRASE`):
 **without them no backup can be read.** The dumps and the cloud's final state open with
 `openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:DUMP_PASSPHRASE`.
 
@@ -104,6 +111,33 @@ no other project refers to it. Its organisation
 (`UIofficialwebsite's Org`, Pro) also holds the ERP portal's project: deleting Quiz Space's project does not touch it; changing the
 organisation's plan does.
 
+## The second move: Oracle → Hostinger (2026-11-07)
+
+Owner, 2026-11-07: both databases (this one and SSP's) to Hostinger, to give the Oracle machine to the owner's agent (Hermes). Done
+from the laptop at 03:29-03:35 IST with a script kept in that session's scratchpad (`qs-switch.sh`); the steps, for the record:
+
+1. The day before, nothing switched: `/srv/supabase` on Hostinger made from Oracle's files (no data; this `docker-compose.yml` with
+   Kong on 8001, no tunnel ports, the standby's settings volume `supabase-standby_db-config`, whose `pgsodium_root.key` and
+   `supautils.conf` were checked identical to Oracle's), the standby's data folder moved into it (`volumes/db/data`, still a standby,
+   streaming again within seconds), `supabase.slice` (6 GB), the images pulled, qs-tunnel@8001 and its ufw rule on wg0 from 10.66.0.2.
+   A test sign-in made on Oracle's GoTrue (magic link, no email).
+2. Oracle read-only (`alter system set default_transaction_read_only = on`, every connection ended, a write refused), a checkpoint,
+   Hostinger replayed to Oracle's last position (0 bytes behind), and the fingerprint (`copy/fingerprint.sql`) of both: 1,374 lines,
+   every row and object the same; only the counters differ, Hostinger ahead by at most 32 (a standby shows each counter as far as
+   PostgreSQL has reserved it, 32 at a time: new ids skip a few numbers, never repeat one).
+3. Hostinger promoted (`pg_promote`; timeline 2), GoTrue/PostgREST/Kong/meta/Studio started, Caddy's api and backend addresses to
+   127.0.0.1:8001 / 127.0.0.1:3010, `SUPABASE_INTERNAL_URL` in `.env.selfhosted` (Hostinger http://127.0.0.1:8001, Oracle
+   http://10.66.0.1:8001) and every copy restarted one at a time. Oracle was read-only for about 50 seconds.
+4. Tests: the sign-in from step 1 accepted, seen by the site, renewed (a write), the account's own profile through the data API,
+   signed out; pages needing the database from copies on both machines; the minute scan (`risk-scan`) running on Hostinger.
+5. Backups moved: the three jobs installed on Hostinger (the same files), a full backup on the new timeline
+   (base_00000002000000440000008C) and a dump at once; Oracle's jobs disabled. The first attempt (03:30) stopped itself at the
+   fingerprint check (a script error: `diff` exits 1 when files differ) and made Oracle writable again after 18 seconds.
+
+**Undo:** after Hostinger took writes there is no switch back without carrying those writes over. Oracle's old copy (stopped, its data
+folder untouched, read-only by `postgresql.auto.conf`) is the state at 03:32 IST. Before deleting it, decide whether Oracle gets a new
+standby of Hostinger's database (`standby/seed.sh`, pointed the other way).
+
 ## Signed-in visitors
 
 Sessions are copied with everything else, and the cloud's key is kept for checking, so nobody who comes back after the move is
@@ -121,7 +155,7 @@ theirs lost. At 02:30 IST that is about one person.
 - **Email sign-in off** (`GOTRUE_EXTERNAL_EMAIL_ENABLED=false` in `docker-compose.yml`, then `docker compose up -d auth`): Google only.
   The two accounts made with an email address (not Google) can then sign in only with Google, on the same address.
 - **Settings elsewhere:** the laptop's `.env.local` and the other developer's: our address and keys.
-- **Hostinger KVM 2 expires on 2026-11-02:** the standby and half the site's copies are there.
+- ~~**Hostinger KVM 2 expires on 2026-11-02**~~: upgraded to KVM 8 on 2026-10-26; the database itself is there since 2026-11-07.
 
 ## Things to know
 
@@ -129,12 +163,13 @@ theirs lost. At 02:30 IST that is about one person.
   changing a database setting can be answered by a connection opened before the change. `copy/cloud.sh` therefore ends its own
   connection after a change and checks the setting's source on a new one ("on (database)"). The move's first attempt stopped on this.
 - Database changes (migrations) now go to our own database, not the cloud: `npm run db:push` and the Supabase CLI point at the cloud
-  project and would fail on its read-only database. Apply them through the tunnel or Studio (`ssh -L 3010:...`).
+  project and would fail on its read-only database. Apply them on Hostinger (`docker exec -i supabase-db psql ...`), through
+  `ssh -L 5432:127.0.0.1:5432 root@62.72.29.5`, or in Studio (backend.quizspacee.com).
 - Studio (the dashboard) is the self-hosted one: tables, SQL, users, policies; no usage graphs or advisors.
 - Who still calls a cloud project: the Management API's `GET /v1/projects/<ref>/analytics/endpoints/logs` (`sql`,
   `iso_timestamp_start`, `iso_timestamp_end`; ClickHouse SQL on the table `logs`, the source in `source`, e.g. `edge_logs`, and the
   fields in `log_attributes['request.path']`, `['request.headers.user_agent']`, `['request.cf.asOrganization']`...). The old
   `logs.all` endpoint answers only with a "removed" message, which looks like an empty result to a script that expects rows.
-- The other developer's database changes go to our database now (through the tunnel), not the cloud project.
+- The other developer's database changes go to our database now (on Hostinger since 2026-11-07), not the cloud project.
 - Sign-in is Google only (owner, 2026-10-25): no email is ever sent and none is configured. Email sign-in stays on for the move
   itself (as on the cloud; the move's tests sign in with a magic link made and used at once) and is switched off after it.
