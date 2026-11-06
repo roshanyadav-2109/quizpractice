@@ -136,8 +136,8 @@
 	# Eight copies of the app, each using about one core: six here (A on 3100, B on 3101, quizspace@3102-3105, on this machine's
 	# eight cores since 2026-10-26) and two on the Oracle machine (10.66.0.2, through the private tunnel, docs/oracle-expansion.md).
 	# The first copy in the list that is up and not full takes the request, so the copies here take visitors first and Oracle's
-	# take what they cannot: Oracle's two cores also run the database and the data API that every page needs, which come first
-	# there (supabase.slice). A copy with 6 requests in hand is full until one ends, so a rush spreads over the copies early. A copy
+	# take what they cannot (the database and the data API are on this machine since 2026-11-07, first in line here: supabase.slice;
+	# Oracle also runs the owner's agent, below the copies). A copy with 6 requests in hand is full until one ends, so a rush spreads over the copies early. A copy
 	# that cannot be reached (Oracle or the tunnel down, a restart) is skipped at once and the request goes to the next one; after 3
 	# such failures it is left out for 10 s, and every copy is asked for /robots.txt (no database, every release has it) every 2 s:
 	# two misses take it out, two answers bring it back. If the Oracle machine falls silent, a watchdog cuts the connections still
@@ -178,8 +178,8 @@ quizspacee.com {
 }
 
 # Our own Supabase (docs/self-hosted-supabase.md): the sign-in service and the data API that browsers call, answered by Kong on
-# the Oracle machine through the private tunnel. Nothing else of it exists here: Studio, pg-meta and the database are reachable
-# only on Oracle itself. The site's own copies do not come this way (they call Kong directly: SUPABASE_INTERNAL_URL).
+# this machine (127.0.0.1:8001; on Oracle until 2026-11-07). Nothing else of it is reachable from outside: Studio, pg-meta and the
+# database listen on 127.0.0.1 only. The site's own copies do not come this way (they call Kong directly: SUPABASE_INTERNAL_URL).
 api.quizspacee.com {
 	encode zstd gzip
 
@@ -192,7 +192,7 @@ api.quizspacee.com {
 
 	@api path /auth/v1/* /rest/v1/*
 	handle @api {
-		reverse_proxy 10.66.0.2:8000 {
+		reverse_proxy 127.0.0.1:8001 {
 			transport http {
 				dial_timeout 3s
 				response_header_timeout 60s
@@ -214,8 +214,8 @@ api.quizspacee.com {
 	}
 }
 
-# The backend (deploy/monitor/README.md): Supabase Studio, the dashboard of our own Supabase (on Oracle, reached through the
-# private tunnel: qs-studio-tunnel there), and at /monitor the page of figures the collector writes each minute. Only through
+# The backend (deploy/monitor/README.md): Supabase Studio, the dashboard of our own Supabase (on this machine, 127.0.0.1:3010,
+# since 2026-11-07), and at /monitor the page of figures the collector writes each minute. Only through
 # Cloudflare (the same origin lock), and only for a Cloudflare Access sign-in of the one allowed address, which a checker here
 # verifies on every request (access-check.mjs, forward_auth): Studio can read and change everything.
 backend.quizspacee.com {
@@ -240,7 +240,7 @@ backend.quizspacee.com {
 			file_server
 		}
 		handle {
-			reverse_proxy 10.66.0.2:3010 {
+			reverse_proxy 127.0.0.1:3010 {
 				transport http {
 					dial_timeout 3s
 					response_header_timeout 120s
