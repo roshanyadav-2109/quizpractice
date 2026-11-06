@@ -27,7 +27,8 @@ if [ "${BACKUPS:-0}" = 1 ]; then
   backups=$(printf '{"full":"%s","dump":"%s"}' "$full" "$dump")
 fi
 containers=$(docker ps --format '{{.Names}}={{.Status}}' | python3 -c 'import json,sys; print(json.dumps(dict(l.strip().split("=", 1) for l in sys.stdin if "=" in l)))')
-copies=$(for p in 3100 3101; do printf '"%s":%s,' $p "$(curl -s -o /dev/null -m 3 -w '%{http_code}' -H 'Host: quizspacee.com' http://10.66.0.2:$p/robots.txt)"; done)
+# Oracle's two site copies were retired on 2026-11-07: none to ask (a refused one answered 000, which is not valid JSON).
+copies=''
 printf '{"cpu":"%s","mem":"%s","disk":"%s","load":"%s","db":%s,"backups":%s,"containers":%s,"copies":{%s},"wal_waiting":%s,"wal_push":"%s"}\n' \
   "$(head -1 /proc/stat)" "$(grep -E '^(MemTotal|MemAvailable):' /proc/meminfo | awk '{print $2}' | tr '\n' ' ')" \
   "$(df -B1 --output=size,used / | tail -1)" "$(cut -d' ' -f1-3 /proc/loadavg)" "${db:-null}" "$backups" "${containers:-{\}}" "${copies%,}" \
