@@ -35,6 +35,7 @@ import { buttonClass } from '@/components/ui/primitives'
 import { PaletteLegend, QuestionPalette } from './QuestionPalette'
 import { PALETTE_LEGEND, PALETTE_ORDER, legendClasses, paletteStateFor, type PaletteState } from './palette-state'
 import { useQuestionTiming } from './useQuestionTiming'
+import { Calculator } from './Calculator'
 import { SignInLink, useSignIn } from '@/components/site/AuthDialog'
 import { Trail } from '@/components/site/Page'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -795,6 +796,9 @@ export function ExamRunner(props: ExamRunnerProps) {
             otherOpen={showAnswers && discussionOpen}
             onOpen={() => setDiscussionOpen(false)}
           />
+
+          {/* A scientific calculator, in every paper, closed until asked for. On a phone its button is at the bottom right. */}
+          <Calculator phoneButton={oppeList ? 'corner' : 'above-bar'} />
 
           {learning ? (
             <span className={`rounded-control bg-surface-2 px-3 py-2 text-meta text-ink-muted ${attempt ? '' : 'md:hidden'}`}>
