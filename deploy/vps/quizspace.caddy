@@ -133,18 +133,16 @@
 		fail_duration 5s
 		max_fails 2
 	}
-	# Eight copies of the app, each using about one core: six here (A on 3100, B on 3101, quizspace@3102-3105, on this machine's
-	# eight cores since 2026-10-26) and two on the Oracle machine (10.66.0.2, through the private tunnel, docs/oracle-expansion.md).
-	# The first copy in the list that is up and not full takes the request, so the copies here take visitors first and Oracle's
-	# take what they cannot (the database and the data API are on this machine since 2026-11-07, first in line here: supabase.slice;
-	# Oracle also runs the owner's agent, below the copies). A copy with 6 requests in hand is full until one ends, so a rush spreads over the copies early. A copy
-	# that cannot be reached (Oracle or the tunnel down, a restart) is skipped at once and the request goes to the next one; after 3
-	# such failures it is left out for 10 s, and every copy is asked for /robots.txt (no database, every release has it) every 2 s:
-	# two misses take it out, two answers bring it back. If the Oracle machine falls silent, a watchdog cuts the connections still
-	# open to it (deploy/vps/oracle/watch.sh), so a page request already sent there is sent again to a copy here. With every copy
+	# Six copies of the app, each using about one core, all on this machine (A on 3100, B on 3101, quizspace@3102-3105, on its eight
+	# cores since 2026-10-26; the database and the data API are here too since 2026-11-07, first in line: supabase.slice). Oracle's
+	# two overflow copies (10.66.0.2:3100/3101, docs/oracle-expansion.md) were retired on 2026-11-07 at the owner's word: that machine
+	# runs the owner's agent now. The first copy in the list that is up and not full takes the request; a copy with 6 requests in
+	# hand is full until one ends, so a rush spreads over the copies early. A copy that cannot be reached (a restart) is skipped at
+	# once and the request goes to the next one; after 3 such failures it is left out for 10 s, and every copy is asked for
+	# /robots.txt (no database, every release has it) every 2 s: two misses take it out, two answers bring it back. With every copy
 	# full, a request waits here for a free one (up to 45 s) rather than piling up inside the app.
 	reverse_proxy {
-		to 127.0.0.1:3100 127.0.0.1:3101 127.0.0.1:3102 127.0.0.1:3103 127.0.0.1:3104 127.0.0.1:3105 10.66.0.2:3100 10.66.0.2:3101
+		to 127.0.0.1:3100 127.0.0.1:3101 127.0.0.1:3102 127.0.0.1:3103 127.0.0.1:3104 127.0.0.1:3105
 		lb_policy first
 		lb_try_duration 45s
 		lb_try_interval 100ms
