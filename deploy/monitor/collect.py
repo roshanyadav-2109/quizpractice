@@ -9,7 +9,8 @@ STATE = '/srv/qs-monitor/state.json'
 LOG = '/var/lib/caddy/logs/quizspace.access.log'
 ORACLE = ['ssh', '-i', '/root/.ssh/quizspace_oracle_deploy', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', 'root@10.66.0.2', 'bash -s']
 HERE = os.path.dirname(os.path.abspath(__file__))
-COPIES = [f'127.0.0.1:{p}' for p in range(3100, 3106)] + ['10.66.0.2:3100', '10.66.0.2:3101']
+# The six copies here. Oracle's two (10.66.0.2:3100/3101) were retired on 2026-11-07 (deploy/vps/oracle: oracle-retired).
+COPIES = [f'127.0.0.1:{p}' for p in range(3100, 3106)]
 
 
 def sh(cmd, inp=None, timeout=20):
@@ -119,8 +120,7 @@ if o:
     out['oracle'] = {'up': True, 'cpu': o_cpu, 'cores': 2, 'mem': mem_pct(total_kb, avail_kb), 'mem_gb': round(int(total_kb) / 2**20, 1),
                      'disk': round(100 * used / size, 1), 'load': o['load'].split(), 'containers': o['containers'],
                      'wal_waiting': here.get('wal_waiting'), 'wal_push': here.get('wal_push')}
-    copies_up = {**{f'127.0.0.1:{3100 + i}': a == 'active' for i, a in enumerate(active)},
-                 **{f'10.66.0.2:{p}': c == 200 for p, c in o['copies'].items()}}
+    copies_up = {f'127.0.0.1:{3100 + i}': a == 'active' for i, a in enumerate(active)}
 else:
     out['oracle'] = {'up': False, 'wal_waiting': here.get('wal_waiting'), 'wal_push': here.get('wal_push')}
     copies_up = {f'127.0.0.1:{3100 + i}': a == 'active' for i, a in enumerate(active)}
