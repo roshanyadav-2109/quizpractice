@@ -1,6 +1,7 @@
 # Our own Supabase: files and steps
 
-Why and how it fits together: `docs/self-hosted-supabase.md`. On Oracle everything lives in `/srv/supabase`.
+Why and how it fits together: `docs/self-hosted-supabase.md`. Everything lives in `/srv/supabase` on Hostinger (on Oracle until
+2026-11-07, when its standby there was promoted).
 
 | File | What it is |
 |---|---|
@@ -14,7 +15,7 @@ Why and how it fits together: `docs/self-hosted-supabase.md`. On Oracle everythi
 | `reset.sh` | a fresh database (keeps the keys): before a copy |
 | `copy/` | `dump.sh` (from the cloud, one snapshot), `load.sh` (one transaction), `fingerprint.sql` and `verify.sh` (the check: only the lines `expected-differences.txt` names may differ), `cloud.sh` (the cloud read-only and back) |
 | `move.sh`, `move-session.mjs` | the move, run from the laptop: `check`, `rehearse`, `go --yes`, `undo --yes`; a cloud sign-in proven on ours |
-| `standby/` | Hostinger, `/srv/supabase-standby`: the standby copy; `seed.sh` makes it from the main database (after every new one) |
+| `standby/` | how the standby was made (`seed.sh`, from the main database); the one on Hostinger became the main database on 2026-11-07, so none runs now |
 | `backup/` | WAL to R2 (`qs-wal-push`), nightly full backup and portable dump (timers), `backup.env.example` |
 | `supabase.slice` | the database comes first when the machine is busy; 5 GB for all of it |
 
