@@ -4,6 +4,20 @@
 to Hostinger; if anything is wrong with Oracle, Hostinger takes everyone at once. Supabase (the database) and Jitsi stay where they
 are. The machine itself and its setup: deploy/vps/oracle/README.md.
 
+**Retired on 2026-11-07 (owner: "remove these two copies of quizspace we dont want it free the memory from it").** Both databases had
+moved to Hostinger that morning (docs/self-hosted-supabase.md) and the Oracle machine now runs the owner's agent. Done:
+- Caddy (`deploy/vps/quizspace.caddy`) lists Hostinger's six copies only; `APP_PEER_URLS` on Hostinger lists the six (each copy
+  restarted, one at a time).
+- On Oracle `quizspace`, `quizspace-b` and its `java-runner` are stopped and disabled (their files stay: `/srv/quizspace`,
+  `/srv/java-runner`).
+- On Hostinger `qs-tunnel@3100-3105`, `@4100`, `@8001` and `qs-oracle-watch` are stopped and disabled, and their ufw rules on `wg0`
+  removed. The tunnel itself stays (SSP backups and the dashboard reach Oracle through it, by SSH).
+- `/srv/quizspace/shared/oracle-retired` on Hostinger: while it exists, `deploy/vps/oracle/ship.sh` and `switch.sh` skip Oracle
+  (exit 3) and `deploy.sh` goes on with Hostinger only. To bring the copies back: delete it, enable the units above, put the
+  addresses back in Caddy and `APP_PEER_URLS`, and point Oracle's `SUPABASE_INTERNAL_URL` at a reachable gateway.
+
+What follows describes the machine as it ran until then.
+
 ## How a visit travels
 
 ```
