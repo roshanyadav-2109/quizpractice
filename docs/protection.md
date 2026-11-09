@@ -43,3 +43,14 @@ Switchboard: **/admin/protection** (admins only). Migrations 0042 to 0044; code 
 - One paper recorded twice milliseconds apart (an old race) is counted once; open_set now serialises per account.
 - Admins can mark an account Trusted (never auto-banned): account page > Trust this account.
 - Speed: opening a paper costs about 0.6 ms in the database; the minute scan about 0.5 s on 28x today's volume.
+
+## PDF downloads are not scraping (2026-11-10, migration 0078)
+- A PDF download counts as opening the paper, so caps and pace apply to PDFs as before. The ban signals (machine_pace,
+  no_use, subject_spread, no_receipts) and their replay count only papers opened on the site (view
+  `risk_site_opens`: an opening followed within 5 minutes by a PDF download of that paper is left out).
+- Why: a student downloading the papers of their exam (25-30 about 10 s apart, then studying offline) looked exactly
+  like a scraper. From 5 to 9 Nov all 25 flagged accounts were PDF downloaders; bans 35 (6 Nov) and 71 (9 Nov) were
+  students and were undone the same night, with ban 71's 20 addresses.
+- Trade-off the owner accepted: an account taking only PDFs is never banned automatically. Its guards are sign-in,
+  30 PDFs a day (`src/app/api/pdf/[setId]/route.ts`), pace, caps and the "Downloaded by" stamp; Admin > PDF downloads
+  shows who took what, for a manual ban. Undo: 0078's header.
