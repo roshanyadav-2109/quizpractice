@@ -60,7 +60,8 @@ export async function SiteFooter() {
         {/* The brand, what the site is, and where else to find the team. */}
         <div className="max-w-[26rem]">
           <Link href="/" className="text-[1.5rem] leading-none font-semibold tracking-[-0.015em] text-ink">
-            Quiz Space
+            {/* The brand as the owner spells it in the navbar and footer (2026-11-09): QuizSpacee, like the address. */}
+            QuizSpacee
           </Link>
           <p className="mt-1.5 text-meta text-ink-muted">A product by {SITE.publisher}</p>
 
@@ -211,7 +212,7 @@ export async function SiteFooter() {
               </Group>
             ) : null}
 
-            <Group label="About and policies" title={SITE.name}>
+            <Group label="About and policies" title={`QuizSpacee by ${SITE.publisher}`}>
               <li>
                 <Link href="/about" className={link}>
                   About
