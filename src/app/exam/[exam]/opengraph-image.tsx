@@ -2,6 +2,7 @@ import { getSeoCatalogue } from '@/lib/seo/catalogue'
 import { formatCount } from '@/lib/format'
 import { yearSpan } from '@/lib/seo/names'
 import { OG_SIZE, OG_TYPE, ogCard } from '@/lib/seo/og'
+import { artFor } from '@/lib/art'
 
 export const alt = 'IITM BS previous year papers for one exam, every subject'
 export const size = OG_SIZE
@@ -18,7 +19,8 @@ export default async function Image({ params }: { params: Promise<{ exam: string
   return ogCard({
     eyebrow: 'IIT Madras BS degree',
     title: `IITM BS ${exam.name} PYQ`,
-    subtitle: 'Every subject · with answers · timed mock tests',
+    subtitle: 'Every subject, with answers and mock tests',
+    art: artFor('exams', exam.slug),
     chips: [`${formatCount(list.length)} papers`, `${new Set(list.map((paper) => paper.subject.id)).size} subjects`, yearSpan(years)],
   })
 }

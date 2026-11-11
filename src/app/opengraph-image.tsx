@@ -14,7 +14,7 @@ export default async function Image() {
   return ogCard({
     eyebrow: 'IIT Madras BS degree',
     title: 'IITM BS PYQs with answers',
-    subtitle: 'Qualifier · Quiz 1 · Quiz 2 · End Term — timed mock tests, free',
+    subtitle: 'Qualifier, Quiz 1, Quiz 2 and End Term, free',
     chips: [
       `${formatCount(papers.length)} papers`,
       `${subjects.filter((subject) => subject.paperCount > 0).length} subjects`,
