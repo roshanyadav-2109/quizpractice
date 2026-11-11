@@ -227,7 +227,7 @@ services:
     image: kong/kong:3.9.3
     restart: unless-stopped
     cgroup_parent: supabase.slice
-    mem_limit: 512m
+    mem_limit: 1g
     depends_on:
       auth:
         condition: service_healthy
