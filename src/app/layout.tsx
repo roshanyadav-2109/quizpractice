@@ -25,7 +25,7 @@ import { siteGraph } from '@/lib/seo/jsonld'
 const inter = Inter({
   variable: '--font-inter',
   subsets: ['latin'],
-  weight: ['300', '400', '500', '600'],
+  weight: ['300', '400', '500', '600', '700'],
   display: 'swap',
 })
 
