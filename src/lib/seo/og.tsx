@@ -5,7 +5,7 @@ import { ORIGIN, SITE } from './site'
 
 /**
  * The card a shared link unfolds into: in WhatsApp and Telegram groups, on X and LinkedIn, and in an assistant's link
- * preview. One layout for every page, in the site's own look: the QuizSpacee logo as in the navbar (the magnifier as the
+ * preview. One layout for every page, in the site's own look: the QuizSpace logo as in the navbar (the magnifier as the
  * Q), what the page is in a few large words, its numbers, the address, and the page's own art (a subject's, an exam's,
  * the panda on the home page) in a soft circle at the right.
  */
@@ -62,7 +62,7 @@ export async function ogCard({
               <div style={{ display: 'flex', alignItems: 'center' }}>
                 {mark ? <img src={mark} width={60} height={60} style={{ width: 60, height: 60 }} /> : null}
                 <div style={{ display: 'flex', fontSize: 44, fontWeight: 700, color: INK, letterSpacing: -1, marginLeft: mark ? 2 : 0 }}>
-                  {mark ? 'uizSpacee' : 'QuizSpacee'}
+                  {mark ? 'uizSpace' : 'QuizSpace'}
                 </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', marginTop: 10, fontSize: 22, color: MUTED }}>

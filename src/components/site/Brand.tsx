@@ -9,8 +9,8 @@ export function BrandLogo() {
   return (
     <span className="flex items-center">
       {/* The name as text, for search engines and screen readers: drawn, it is a
-          picture of a Q followed by "uizSpacee" (the owner's spelling for the logo, 2026-11-09, like the address quizspacee.com). */}
-      <span className="sr-only">QuizSpacee</span>
+          picture of a Q followed by "uizSpace". */}
+      <span className="sr-only">QuizSpace</span>
       <Image
         src="/brand/quizspace-mark.webp"
         alt=""
@@ -22,10 +22,10 @@ export function BrandLogo() {
         className="h-[2.125rem] w-[2.125rem] shrink-0"
       />
       {/* The u set right against the mark, so the two read as one word. Drawn
-          by CSS, so the page's text says "QuizSpacee" once, not "QuizSpacee uizSpacee". */}
+          by CSS, so the page's text says "QuizSpace" once, not "QuizSpace uizSpace". */}
       <span
         aria-hidden="true"
-        data-text="uizSpacee"
+        data-text="uizSpace"
         className="ml-0 -translate-y-[1px] text-[1.3125rem] leading-none font-semibold tracking-[-0.015em] text-ink before:content-[attr(data-text)]"
       />
     </span>
