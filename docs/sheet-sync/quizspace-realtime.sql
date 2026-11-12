@@ -125,32 +125,3 @@ drop trigger if exists sheet_notify_source on public.signup_sources;
 create trigger sheet_notify_source
   after insert on public.signup_sources
   for each row execute function public.sheet_notify_source();
-
--- Nightly push (added 2026-11-12). The sheet's own nightly pull read Quiz Space from the old cloud project, which no
--- longer exists, so live events that failed were never repaired. Every account is now pushed in 8 parts, one a minute,
--- at 20:50-20:57 UTC (02:20-02:27 IST, before the sheet's ~3 am rebuild of "all unique"). One part per call because the
--- sheet times out on everything at once. Run by hand: select public.sheet_push_snapshot(<0..7>, 8);
-create or replace function public.sheet_push_snapshot(p_part int, p_parts int default 8)
-returns int
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare h record; chunk jsonb;
-begin
-  select url, secret into h from public.sheet_hook where id = 1;
-  if h.url is null or p_part < 0 or p_part >= p_parts then return 0; end if;
-  select jsonb_agg(p) into chunk from (
-    select public.sheet_user_payload(u.id) p from auth.users u
-    where u.email is not null and abs(hashtext(u.id::text)) % p_parts = p_part) s where p is not null;
-  if chunk is null then return 0; end if;
-  perform net.http_post(
-    url := h.url,
-    body := jsonb_build_object('site', 'quizspace', 'bulk', true, 'users', chunk, 'secret', h.secret),
-    headers := jsonb_build_object('Content-Type', 'application/json'),
-    timeout_milliseconds := 180000);
-  return jsonb_array_length(chunk);
-end;
-$$;
-revoke all on function public.sheet_push_snapshot(int, int) from public, anon, authenticated;
--- select cron.schedule('sheet-push-snapshot', '50-57 20 * * *', $c$select public.sheet_push_snapshot(extract(minute from now())::int - 50, 8)$c$);
