@@ -142,9 +142,15 @@ stable
 security definer
 set search_path = ''
 as $$
+declare anchor timestamptz;
 begin
   if not public.sheet_check_token(p_token) then
     raise exception 'not allowed' using errcode = '42501';
+  end if;
+  -- Pages run in sign-up order (oldest first), so the sheet's tab, rewritten from these pages each night, stays in
+  -- sign-up order. The caller still passes the last id it got; that account's sign-up time is where the next page starts.
+  if p_after is not null then
+    select u.created_at into anchor from auth.users u where u.id = p_after;
   end if;
   return query
     with page as (
@@ -154,8 +160,11 @@ begin
              (u.raw_app_meta_data ->> 'provider')::text as pprovider, p.role::text as prole
       from auth.users u
       left join public.profiles p on p.id = u.id
-      where u.email is not null and (p_after is null or u.id > p_after)
-      order by u.id
+      where u.email is not null
+        and (p_after is null
+             or (anchor is not null and (u.created_at, u.id) > (anchor, p_after))
+             or (anchor is null and u.id > p_after))
+      order by u.created_at, u.id
       limit least(greatest(p_limit, 1), 1000)
     )
     select pg.pid, pg.pemail, pg.pname, null::text, pg.pcreated, pg.plast, pg.pprovider, pg.prole,
@@ -163,7 +172,7 @@ begin
            st.preparing_for, st.weakest_subject
     from page pg
     left join public.sheet_quizspace_stats(array(select pg2.pid from page pg2)) st on st.user_id = pg.pid
-    order by pg.pid;
+    order by pg.pcreated, pg.pid;
 end;
 $$;
 revoke all on function public.sheet_export(text, uuid, int) from public;
