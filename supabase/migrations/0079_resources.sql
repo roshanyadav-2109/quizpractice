@@ -12,6 +12,8 @@ create table if not exists public.resources (
   file_name text,
   file_bytes bigint,
   url text check (url is null or url ~ '^https://'),
+  -- What a link is, when its address does not say (a PDF kept on Google Drive): pdf, sheet, colab, drive or file.
+  kind text check (kind is null or kind in ('pdf', 'sheet', 'colab', 'drive', 'file')),
   sort_order int not null default 0,
   created_by uuid references public.profiles (id) on delete set null,
   created_at timestamptz not null default now(),

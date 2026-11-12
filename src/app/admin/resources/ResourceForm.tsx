@@ -124,6 +124,17 @@ export function ResourceForm({ branches, exams }: { branches: Branch[]; exams: {
         or a link
         <input name="url" type="url" placeholder="https://drive.google.com/..." className={FIELD} />
       </label>
+      <label className="flex flex-col gap-1 text-xs text-ink-muted">
+        Link type
+        <select name="kind" className={FIELD} defaultValue="">
+          <option value="">From the address</option>
+          <option value="pdf">PDF (e.g. a PDF on Drive)</option>
+          <option value="sheet">Sheet</option>
+          <option value="colab">Colab</option>
+          <option value="drive">Drive</option>
+          <option value="file">Other file</option>
+        </select>
+      </label>
       <button type="submit" disabled={pending} className="h-9 rounded-[3px] bg-ink px-4 text-xs font-medium text-surface disabled:opacity-60">
         {pending ? 'Uploading…' : 'Add resource'}
       </button>

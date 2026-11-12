@@ -61,7 +61,32 @@ interface Row {
   title: string
   url: string | null
   file_name: string | null
+  kind: ResourceKind | null
   exam_type: { name: string } | null
+}
+
+/** The id of a single file on Google Drive (drive.google.com/file/d/<id>/...), or null. */
+function driveFileId(url: string): string | null {
+  const match = /^https:\/\/drive\.google\.com\/file\/d\/([\w-]+)/.exec(url)
+  return match ? match[1] : null
+}
+
+/** How a row is shown: its kind, where it opens, whether it opens in place, and where a PDF downloads from. */
+function present(row: Row): Pick<ResourceItem, 'kind' | 'href' | 'inline' | 'download'> {
+  if (row.file_name) return { kind: 'pdf', href: `/api/resources/${row.id}`, inline: true, download: `/api/resources/${row.id}?download=1` }
+  const url = row.url as string
+  const kind = row.kind ?? linkKind(url)
+  const drive = driveFileId(url)
+  // A PDF on Google Drive: shown in place through Drive's own preview, and downloaded straight from Drive.
+  if (kind === 'pdf' && drive) {
+    return {
+      kind,
+      href: `https://drive.google.com/file/d/${drive}/preview`,
+      inline: true,
+      download: `https://drive.google.com/uc?export=download&id=${drive}`,
+    }
+  }
+  return { kind, href: url, inline: false, download: kind === 'pdf' ? url : null }
 }
 
 /**
@@ -74,7 +99,7 @@ export async function resourcesForPaper(subjectId: string, examSlug: string, set
     const db = createAdminClient()
     let query = db
       .from('resources')
-      .select('id, title, url, file_name, exam_type:exam_types(name)')
+      .select('id, title, url, file_name, kind, exam_type:exam_types(name)')
       .eq('subject_id', subjectId)
       .order('sort_order')
       .order('created_at')
@@ -87,11 +112,8 @@ export async function resourcesForPaper(subjectId: string, examSlug: string, set
     return ((data ?? []) as unknown as Row[]).map((row) => ({
       id: row.id,
       title: row.title,
-      href: row.file_name ? `/api/resources/${row.id}` : (row.url as string),
-      inline: Boolean(row.file_name),
       exam: row.exam_type?.name ?? null,
-      kind: row.file_name ? 'pdf' : linkKind(row.url as string),
-      download: row.file_name ? `/api/resources/${row.id}?download=1` : linkKind(row.url as string) === 'pdf' ? (row.url as string) : null,
+      ...present(row),
     }))
   } catch {
     return []

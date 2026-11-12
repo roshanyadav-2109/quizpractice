@@ -129,6 +129,9 @@ export function ResourcesRail({ items, subject }: { items: ResourceItem[]; subje
     return () => document.removeEventListener('keydown', onKey)
   }, [open, viewing])
 
+  // A paper with no material has no rail at all.
+  if (!items.length) return null
+
   function openItem(item: ResourceItem) {
     if (!item.inline) {
       window.open(item.href, '_blank', 'noopener,noreferrer')

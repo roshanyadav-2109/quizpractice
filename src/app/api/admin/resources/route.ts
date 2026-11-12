@@ -27,6 +27,8 @@ export async function POST(request: Request) {
   const title = String(form.get('title') ?? '').trim()
   if (!title || title.length > 200) return fail('Give it a title.')
   const url = String(form.get('url') ?? '').trim()
+  const kindRaw = String(form.get('kind') ?? '')
+  const kind = ['pdf', 'sheet', 'colab', 'drive', 'file'].includes(kindRaw) ? kindRaw : null
   const file = form.get('file')
   const hasFile = file instanceof File && file.size > 0
 
@@ -49,6 +51,7 @@ export async function POST(request: Request) {
       exam_type_id: examId,
       title,
       url: bytes ? null : url,
+      kind: bytes ? null : kind,
       file_name: bytes ? (file as File).name.slice(0, 200) : null,
       file_bytes: bytes ? bytes.length : null,
       created_by: profile.id,
