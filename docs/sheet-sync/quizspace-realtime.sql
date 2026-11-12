@@ -26,7 +26,13 @@ as $$
     'created_at', u.created_at, 'last_login', u.last_sign_in_at,
     'provider', u.raw_app_meta_data ->> 'provider', 'role', p.role::text)
     -- Where the account came from and how much it has used the site: the export's own definition (sheet_quizspace_stats).
-    || coalesce((select to_jsonb(st) - 'user_id' from public.sheet_quizspace_stats(array[p_id]) st), '{}'::jsonb)
+    -- A new account's source is written a moment after the account: until it is, Source and Landing are left out, so
+    -- the sheet keeps what it has instead of writing "not recorded" over the real source that arrives next (2026-11-12).
+    || coalesce((select to_jsonb(st) - 'user_id'
+                        - case when not exists (select 1 from public.signup_sources s where s.user_id = p_id)
+                                    and u.created_at > now() - interval '1 day'
+                               then array['source', 'landing'] else array[]::text[] end
+                 from public.sheet_quizspace_stats(array[p_id]) st), '{}'::jsonb)
   from auth.users u
   left join public.profiles p on p.id = u.id
   where u.id = p_id and u.email is not null;
