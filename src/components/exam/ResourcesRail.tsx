@@ -3,21 +3,75 @@
 import { useEffect, useState } from 'react'
 import type { ResourceItem } from '@/lib/resources'
 
-/** An open book: the rail's one icon. */
+/**
+ * The rail's one icon, drawn for Quiz Space: two notes sheets, one behind the other, the front one with ruled lines and
+ * a red bookmark ribbon. Filled, in the current colour, with the ribbon always red.
+ */
 function BookIcon({ className = 'size-5' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
-      <path d="M12 6.5C10.3 5.2 7.9 4.5 4.5 4.5c-.6 0-1 .4-1 1v12c0 .6.4 1 1 1 3.4 0 5.8.7 7.5 2 1.7-1.3 4.1-2 7.5-2 .6 0 1-.4 1-1v-12c0-.6-.4-1-1-1-3.4 0-5.8.7-7.5 2Z" />
-      <path d="M12 6.5v14" />
+    <svg viewBox="0 0 24 24" className={className} aria-hidden>
+      <rect x="7" y="2" width="13" height="16.5" rx="2" fill="currentColor" opacity="0.35" />
+      <rect x="4" y="5" width="13" height="17" rx="2" fill="currentColor" />
+      <path d="M7 11.2h7M7 14.2h7M7 17.2h4.5" stroke="var(--surface, #fff)" strokeWidth="1.4" strokeLinecap="round" />
+      <path d="M11.5 5v4.6l1.6-1.2 1.6 1.2V5Z" fill="#d93025" />
     </svg>
   )
 }
 
-function PdfMark() {
+/** The icon of a resource's kind: a PDF, a Google Sheet, a Colab notebook, something on Drive, or "FILE" for any other link. */
+function KindIcon({ kind }: { kind: ResourceItem['kind'] }) {
+  const box = 'mt-0.5 flex size-6 shrink-0 items-center justify-center'
+  if (kind === 'pdf')
+    return (
+      <span className={box} aria-label="PDF">
+        <svg viewBox="0 0 24 24" className="size-6" aria-hidden>
+          <path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z" fill="#d93025" />
+          <path d="M14 2v5h5" fill="#f28b82" />
+          <text x="12" y="17.5" textAnchor="middle" fontSize="6.2" fontWeight="700" fill="#fff" fontFamily="sans-serif">PDF</text>
+        </svg>
+      </span>
+    )
+  if (kind === 'sheet')
+    return (
+      <span className={box} aria-label="Sheet">
+        <svg viewBox="0 0 24 24" className="size-6" aria-hidden>
+          <path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z" fill="#0f9d58" />
+          <path d="M14 2v5h5" fill="#87ceac" />
+          <path d="M7.5 11h9v7h-9z M7.5 13.3h9 M7.5 15.7h9 M11 11v7" fill="none" stroke="#fff" strokeWidth="1.1" />
+        </svg>
+      </span>
+    )
+  if (kind === 'colab')
+    return (
+      <span className={box} aria-label="Colab">
+        <svg viewBox="0 0 24 24" className="size-6" aria-hidden>
+          <path d="M9.5 7.2a4.8 4.8 0 1 0 0 9.6l1.4-2.3a2.4 2.4 0 1 1 0-5Z" fill="#f9ab00" />
+          <path d="M14.5 7.2a4.8 4.8 0 1 1 0 9.6l-1.4-2.3a2.4 2.4 0 1 0 0-5Z" fill="#e8710a" />
+        </svg>
+      </span>
+    )
+  if (kind === 'drive')
+    return (
+      <span className={box} aria-label="Drive">
+        <svg viewBox="0 0 24 24" className="size-6" aria-hidden>
+          <path d="M8.2 3.5h7.6l6 10.4h-7.6Z" fill="#ffba00" />
+          <path d="M8.2 3.5 2.2 13.9l3.8 6.6 6-10.4Z" fill="#0f9d58" />
+          <path d="M6 20.5h12l3.8-6.6H9.8Z" fill="#4285f4" />
+        </svg>
+      </span>
+    )
   return (
-    <span className="mt-0.5 inline-flex h-5 shrink-0 items-center rounded-[2px] bg-[#d93025] px-1 text-[0.625rem] font-bold tracking-wide text-white">
-      PDF
+    <span className="mt-0.5 inline-flex h-6 shrink-0 items-center rounded-[3px] border border-rule bg-surface-2 px-1.5 text-[0.625rem] font-bold tracking-wide text-ink-muted">
+      FILE
     </span>
+  )
+}
+
+function DownloadIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="size-[1.125rem]" aria-hidden>
+      <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14" />
+    </svg>
   )
 }
 
@@ -26,14 +80,29 @@ function List({ items, onOpen }: { items: ResourceItem[]; onOpen: (item: Resourc
   return (
     <ul className="divide-y divide-rule">
       {items.map((item) => (
-        <li key={item.id}>
-          <button type="button" onClick={() => onOpen(item)} className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-surface-2">
-            {item.inline ? <PdfMark /> : <span className="mt-0.5 text-xs font-medium text-ink-muted">Link</span>}
+        <li key={item.id} className="flex items-stretch hover:bg-surface-2">
+          <button type="button" onClick={() => onOpen(item)} className="flex min-w-0 flex-1 items-start gap-3 py-3 pl-4 text-left">
+            <KindIcon kind={item.kind} />
             <span className="min-w-0 flex-1">
-              <span className="block text-sm text-ink">{item.title}</span>
+              <span className="block text-sm break-words text-ink">{item.title}</span>
               {item.exam ? <span className="block text-xs text-ink-muted">For {item.exam}</span> : null}
             </span>
           </button>
+          {item.download ? (
+            <a
+              href={item.download}
+              download
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Download ${item.title}`}
+              title="Download"
+              className="flex w-11 shrink-0 items-center justify-center text-ink-muted hover:text-ink"
+            >
+              <DownloadIcon />
+            </a>
+          ) : (
+            <span className="w-4 shrink-0" />
+          )}
         </li>
       ))}
     </ul>
@@ -77,7 +146,7 @@ export function ResourcesRail({ items, subject }: { items: ResourceItem[]; subje
         aria-expanded={open}
         aria-label="Resources"
         title="Resources"
-        className={`relative flex size-9 items-center justify-center rounded-[3px] ${open || viewing ? 'bg-accent text-white' : 'text-ink-muted hover:bg-surface-2 hover:text-ink'}`}
+        className={`relative flex size-9 items-center justify-center rounded-[3px] ${open || viewing ? 'bg-accent-soft text-accent' : 'text-ink-muted hover:bg-surface-2 hover:text-ink'}`}
       >
         <BookIcon />
         {items.length ? (

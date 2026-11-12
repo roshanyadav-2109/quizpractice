@@ -16,6 +16,31 @@ export interface ResourceItem {
   inline: boolean
   /** The exam it was attached for, or null for every exam of the subject. */
   exam: string | null
+  /** What it is, for its icon: a PDF, a Google Sheet, a Colab notebook, something on Google Drive, or any other file. */
+  kind: ResourceKind
+  /** Where a PDF downloads from (null for anything else). */
+  download: string | null
+}
+
+export type ResourceKind = 'pdf' | 'sheet' | 'colab' | 'drive' | 'file'
+
+/** The kind of a linked resource, read from its address. */
+export function linkKind(url: string): ResourceKind {
+  let host = ''
+  let path = ''
+  try {
+    const parsed = new URL(url)
+    host = parsed.hostname.toLowerCase()
+    path = parsed.pathname.toLowerCase()
+  } catch {
+    return 'file'
+  }
+  if (host === 'colab.research.google.com' || path.endsWith('.ipynb')) return 'colab'
+  if (host === 'docs.google.com' && path.startsWith('/spreadsheets')) return 'sheet'
+  if (path.endsWith('.pdf')) return 'pdf'
+  if (host === 'drive.google.com' || host === 'docs.google.com') return 'drive'
+  if (/\.(xlsx?|csv)$/.test(path)) return 'sheet'
+  return 'file'
 }
 
 export const MAX_RESOURCE_BYTES = 40 * 1024 * 1024
@@ -65,6 +90,8 @@ export async function resourcesForPaper(subjectId: string, examSlug: string, set
       href: row.file_name ? `/api/resources/${row.id}` : (row.url as string),
       inline: Boolean(row.file_name),
       exam: row.exam_type?.name ?? null,
+      kind: row.file_name ? 'pdf' : linkKind(row.url as string),
+      download: row.file_name ? `/api/resources/${row.id}?download=1` : linkKind(row.url as string) === 'pdf' ? (row.url as string) : null,
     }))
   } catch {
     return []
