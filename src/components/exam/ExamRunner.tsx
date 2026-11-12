@@ -36,6 +36,8 @@ import { PaletteLegend, QuestionPalette } from './QuestionPalette'
 import { PALETTE_LEGEND, PALETTE_ORDER, legendClasses, paletteStateFor, type PaletteState } from './palette-state'
 import { useQuestionTiming } from './useQuestionTiming'
 import { Calculator } from './Calculator'
+import { ResourcesButton, ResourcesRail } from './ResourcesRail'
+import type { ResourceItem } from '@/lib/resources'
 import { SignInLink, useSignIn } from '@/components/site/AuthDialog'
 import { Trail } from '@/components/site/Page'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -75,6 +77,8 @@ export interface ExamRunnerProps {
     totalMarks: number
     durationMinutes: number | null
   }
+  /** Study resources for this paper (Admin > Resources), in the left rail. */
+  resources?: ResourceItem[]
   isSignedIn: boolean
   /**
    * A signed-out preview: only the paper's first questions are here. `total`
@@ -153,7 +157,7 @@ const TYPE_LABEL: Record<QuestionWithOptions['type'], string> = {
  * nobody has to scroll past the question to find it.
  */
 export function ExamRunner(props: ExamRunnerProps) {
-  const { setId, mode, questions, meta, isSignedIn, startAt, review, locked, attempt, saved } = props
+  const { setId, mode, questions, meta, isSignedIn, startAt, review, locked, attempt, saved, resources = [] } = props
   // Picking and typing answers is open to all; seeing an answer and submitting ask for a Google sign-in.
   const { openSignIn } = useSignIn()
   const router = useRouter()
@@ -834,6 +838,7 @@ export function ExamRunner(props: ExamRunnerProps) {
       {learning ? null : <div className="h-12 shrink-0 border-b border-rule bg-surface-2 md:hidden" />}
 
       <div className="flex min-h-0 flex-1">
+        <ResourcesRail items={resources} subject={meta.subjectName} />
         {oppeList ? <aside className="hidden w-[18.75rem] shrink-0 border-r border-rule lg:block">{palettePane}</aside> : null}
 
         {/* The question. */}
@@ -1037,6 +1042,7 @@ export function ExamRunner(props: ExamRunnerProps) {
             <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-2">
               <ReportButton questionId={question.id} isSignedIn={isSignedIn} />
               <Calculator phoneButton="bar" />
+              <ResourcesButton items={resources} subject={meta.subjectName} />
               <RoughWorkButton open={roughOpen} onToggle={() => setRoughOpen((open) => !open)} />
               {!graded && !learning ? (
                 <button

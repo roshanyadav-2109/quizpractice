@@ -14,6 +14,7 @@ import { buttonClass } from '@/components/ui/primitives'
 import { leadIn, openSet, recordSignal, refusal } from '@/lib/access'
 import { watermark } from '@/lib/watermark'
 import { ExamRunner } from '@/components/exam/ExamRunner'
+import { resourcesForPaper } from '@/lib/resources'
 import { getCodeSections, getCodeSpecs, getCodeTitles } from '@/lib/code/queries'
 import { PaperBeacon } from '@/components/exam/PaperBeacon'
 import { blocksToText } from '@/lib/blocks/schema'
@@ -93,10 +94,11 @@ export default async function PracticePage({
   // Signed out, the coding questions past the preview are listed by title, locked; nothing else of them is sent.
   const lockedQuestions = profile ? [] : context.questions.slice(questions.length)
   const lockedCodeIds = lockedQuestions.filter((question) => question.type === 'programming').map((question) => question.id)
-  const [codeSpecs, codeSections, lockedTitles] = await Promise.all([
+  const [codeSpecs, codeSections, lockedTitles, resources] = await Promise.all([
     getCodeSpecs(setId, codeIds),
     codeIds.length ? getCodeSections(setId) : [],
     getCodeTitles(setId, lockedCodeIds),
+    resourcesForPaper(context.subject.id, context.examType.slug, context.set.set_code),
   ])
 
   // A signed-in student's saved place in a learning-mode paper, to continue from.
@@ -139,6 +141,7 @@ export default async function PracticePage({
               }
         }
         isSignedIn={Boolean(profile)}
+        resources={resources}
         startAt={q ? Number(q) : undefined}
         saved={saved}
         meta={{
