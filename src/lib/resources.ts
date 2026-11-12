@@ -92,7 +92,7 @@ function present(row: Row): Pick<ResourceItem, 'kind' | 'href' | 'inline' | 'dow
 /**
  * The resources for a paper. A week-wise paper shows everything attached to its subject. Any other paper shows its
  * subject's resources for its own exam (an important-questions list counts as the exam it prepares for: Quiz 1,
- * Qualifier) and those attached for every exam.
+ * Qualifier; Quiz 1 and Qualifier share their material) and those attached for every exam.
  */
 export async function resourcesForPaper(subjectId: string, examSlug: string, setCode: string): Promise<ResourceItem[]> {
   try {
@@ -105,8 +105,11 @@ export async function resourcesForPaper(subjectId: string, examSlug: string, set
       .order('created_at')
     if (examSlug !== 'weekwise-practice') {
       const slug = examSlug === 'important-questions' ? setCode : examSlug
-      const { data: exam } = await db.from('exam_types').select('id').eq('slug', slug).maybeSingle<{ id: string }>()
-      query = exam ? query.or(`exam_type_id.is.null,exam_type_id.eq.${exam.id}`) : query.is('exam_type_id', null)
+      // Quiz 1 and the Qualifier cover the same weeks, so a subject's material for either shows on both.
+      const slugs = slug === 'quiz-1' || slug === 'qualifier' ? ['quiz-1', 'qualifier'] : [slug]
+      const { data: exams } = await db.from('exam_types').select('id').in('slug', slugs)
+      const ids = ((exams ?? []) as { id: string }[]).map((exam) => exam.id)
+      query = ids.length ? query.or(`exam_type_id.is.null,exam_type_id.in.(${ids.join(',')})`) : query.is('exam_type_id', null)
     }
     const { data } = await query
     return ((data ?? []) as unknown as Row[]).map((row) => ({

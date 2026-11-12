@@ -59,7 +59,7 @@ export default async function ResourcesPage() {
         <p className="text-xs text-ink-muted">
           PDFs students open from the left rail of the practice screen. A paper shows its subject&rsquo;s resources for its own exam
           and those for every exam; a week-wise paper shows all of its subject&rsquo;s. Important questions count as their exam
-          (Quiz 1, Qualifier).
+          (Quiz 1, Qualifier), and Quiz 1 and Qualifier share their material: attach it to either one.
         </p>
       </div>
 
