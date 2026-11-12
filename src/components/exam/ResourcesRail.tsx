@@ -111,33 +111,26 @@ function List({ items, onOpen }: { items: ResourceItem[]; onOpen: (item: Resourc
 
 /**
  * The practice screen's left rail, under its navbar: one icon that opens the paper's study resources (Admin >
- * Resources) in a panel beside it, and a PDF from it in a viewer over the question. Tablets and computers; phones use
- * ResourcesButton in the bottom bar.
+ * Resources) in a panel beside it; each opens in a new tab, so the paper stays where it was. Tablets and computers;
+ * phones use ResourcesButton in the bottom bar.
  */
 export function ResourcesRail({ items, subject }: { items: ResourceItem[]; subject: string }) {
   const [open, setOpen] = useState(false)
-  const [viewing, setViewing] = useState<ResourceItem | null>(null)
 
   useEffect(() => {
-    if (!open && !viewing) return
+    if (!open) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      if (viewing) setViewing(null)
-      else setOpen(false)
+      if (event.key === 'Escape') setOpen(false)
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [open, viewing])
+  }, [open])
 
   // A paper with no material has no rail at all.
   if (!items.length) return null
 
   function openItem(item: ResourceItem) {
-    if (!item.inline) {
-      window.open(item.href, '_blank', 'noopener,noreferrer')
-      return
-    }
-    setViewing(item)
+    window.open(item.href, '_blank', 'noopener,noreferrer')
     setOpen(false)
   }
 
@@ -149,14 +142,12 @@ export function ResourcesRail({ items, subject }: { items: ResourceItem[]; subje
         aria-expanded={open}
         aria-label="Resources"
         title="Resources"
-        className={`relative flex size-9 items-center justify-center rounded-[3px] ${open || viewing ? 'bg-accent-soft text-accent' : 'text-ink-muted hover:bg-surface-2 hover:text-ink'}`}
+        className={`relative flex size-9 items-center justify-center rounded-[3px] ${open ? 'bg-accent-soft text-accent' : 'text-ink-muted hover:bg-surface-2 hover:text-ink'}`}
       >
         <BookIcon />
-        {items.length ? (
-          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#d93025] px-1 text-[0.625rem] font-bold text-white">
-            {items.length}
-          </span>
-        ) : null}
+        <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#d93025] px-1 text-[0.625rem] font-bold text-white">
+          {items.length}
+        </span>
       </button>
 
       {open ? (
@@ -179,23 +170,6 @@ export function ResourcesRail({ items, subject }: { items: ResourceItem[]; subje
         </>
       ) : null}
 
-      {viewing ? (
-        <div className="absolute inset-y-0 left-full z-40 flex w-[min(60rem,calc(100vw-3rem))] flex-col border-r border-rule bg-surface shadow-lg" role="dialog" aria-label={viewing.title}>
-          <div className="flex items-center gap-3 border-b border-rule px-4 py-2">
-            <button type="button" onClick={() => (setViewing(null), setOpen(true))} className="text-sm text-ink-muted hover:text-ink">
-              ← All resources
-            </button>
-            <p className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{viewing.title}</p>
-            <a href={viewing.href} target="_blank" rel="noreferrer" className="text-sm text-accent hover:underline">
-              Open in new tab
-            </a>
-            <button type="button" onClick={() => setViewing(null)} className="text-sm text-ink-muted hover:text-ink" aria-label="Close">
-              ✕
-            </button>
-          </div>
-          <iframe src={viewing.href} title={viewing.title} className="min-h-0 w-full flex-1 bg-surface-2" />
-        </div>
-      ) : null}
     </div>
   )
 }

@@ -77,11 +77,11 @@ function present(row: Row): Pick<ResourceItem, 'kind' | 'href' | 'inline' | 'dow
   const url = row.url as string
   const kind = row.kind ?? linkKind(url)
   const drive = driveFileId(url)
-  // A PDF on Google Drive: shown in place through Drive's own preview, and downloaded straight from Drive.
+  // A PDF on Google Drive: opened in Drive's own viewer, and downloaded straight from Drive.
   if (kind === 'pdf' && drive) {
     return {
       kind,
-      href: `https://drive.google.com/file/d/${drive}/preview`,
+      href: `https://drive.google.com/file/d/${drive}/view`,
       inline: true,
       download: `https://drive.google.com/uc?export=download&id=${drive}`,
     }
