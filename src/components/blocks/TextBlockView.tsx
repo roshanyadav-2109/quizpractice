@@ -95,7 +95,7 @@ export function TextBlockView({
           u: ({ children }) => <u className="underline underline-offset-2">{children}</u>,
           strong: ({ children }) => (
             // Real bold: a question that asks about "the word in bold" must show it plainly, as the paper did.
-            <strong className="font-semibold text-ink">{children}</strong>
+            <strong className="font-bold text-ink">{children}</strong>
           ),
           em: ({ children }) => <em className="italic">{children}</em>,
           code: ({ children }) => (
