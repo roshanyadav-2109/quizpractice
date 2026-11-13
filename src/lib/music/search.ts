@@ -269,7 +269,7 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
    * longest word, not at every song; a query word is inside a field exactly when it is inside one of the field's words,
    * so the answer is the same as looking at every song. Built on the first search (and again after `add`).
    */
-  let wordIndex: { list: string[]; start: Int32Array; songs: Int32Array } | null = null
+  let wordIndex: { list: string[]; start: Int32Array; songs: Int32Array; ids: Map<string, number> } | null = null
   const indexOfWords = () => {
     if (!wordIndex) {
       const ids = new Map<string, number>()
@@ -299,7 +299,7 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
       const fill = start.slice(0, list.length)
       const songs = new Int32Array(seen.length)
       for (let r = 0; r < rows.length; r++) for (let k = rowStart[r]; k < rowStart[r + 1]; k++) songs[fill[seen[k]]++] = r
-      wordIndex = { list, start, songs }
+      wordIndex = { list, start, songs, ids }
     }
     return wordIndex
   }
@@ -371,6 +371,119 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
       return best
     })
     return changed ? fixed.join(' ') : null
+  }
+
+  /** Each song name a title gives (see titleNames), and the songs that carry it. */
+  let namesIndex: Map<string, number[]> | null = null
+  /** Every song's title and channel written without spaces, as spelt and as it sounds: "tumhiho" is in "tum hi ho". */
+  let joined: { title: string; sound: string }[] | null = null
+  const joinedRows = () => {
+    joined ??= rows.map((row) => {
+      const title = `${row.title}${row.channel}`.replace(/ /g, '')
+      return { title, sound: soundKey(title) }
+    })
+    return joined
+  }
+
+  /**
+   * The forgiving search, for when the strict one finds little: each word may be misspelt (one letter wrong in a short word,
+   * two in a long one; or spelt as it sounds), the last may be half typed, a few words may be missing or not in the title at
+   * all ("kesariya tera ishq" for "Kesariya"), and the words may be run together or split ("tumhiho", "kesa riya"). The songs
+   * that match most of the words come first, then the most played.
+   */
+  const forgiving = (query: string, limit: number): Hit[] => {
+    const typed = normalise(query).split(' ').filter(Boolean)
+    if (typed.length === 0 || typed.length > 8) return []
+    const kept = typed.filter((word) => !FILLER.has(word))
+    const wanted = kept.length > 0 ? kept : typed
+    const { list, start, songs, ids } = indexOfWords()
+    const vocab = words()
+    const score = new Float32Array(rows.length)
+    const matched = new Uint8Array(rows.length)
+    const lengthOf = (word: string) => (word.length >= 7 ? 2 : word.length >= 3 ? 1 : 0)
+    wanted.forEach((word, at) => {
+      const allowed = lengthOf(word)
+      const close = new Map<string, number>()
+      close.set(word, 0)
+      if (allowed > 0) {
+        for (let length = word.length - allowed; length <= word.length + allowed; length++)
+          for (const [candidate] of vocab.byLength.get(length) ?? []) {
+            const distance = editDistance(word, candidate, allowed)
+            if (distance <= allowed) close.set(candidate, Math.min(close.get(candidate) ?? 9, distance))
+          }
+      }
+      const sound = soundKey(word)
+      if (sound.length >= 3 && ids.has(sound)) close.set(sound, Math.min(close.get(sound) ?? 9, 0.5))
+      // The last word may be half typed: "kesar" for "kesariya".
+      const last = at === wanted.length - 1 && word.length >= 3
+      if (last) for (let id = 0; id < list.length; id++) if (list[id].length > word.length && list[id].startsWith(word) && !close.has(list[id])) close.set(list[id], 0.7)
+      const seen = new Uint8Array(rows.length)
+      const weight = Math.min(word.length, 8)
+      for (const [candidate, distance] of close) {
+        const id = ids.get(candidate)
+        if (id === undefined) continue
+        for (let k = start[id]; k < start[id + 1]; k++) {
+          const r = songs[k]
+          if (seen[r]) continue
+          seen[r] = 1
+          matched[r]++
+          score[r] += weight - distance * 2
+        }
+      }
+    })
+    // Words run together or split apart: the whole search, without spaces, inside the title without spaces.
+    const together = wanted.join('')
+    const togetherSound = soundKey(together)
+    if (together.length >= 5) {
+      const all = joinedRows()
+      for (let r = 0; r < rows.length; r++) {
+        if (all[r].title.includes(together) || (togetherSound.length >= 5 && all[r].sound.includes(togetherSound))) {
+          score[r] += 6 + together.length
+          matched[r] = Math.max(matched[r], wanted.length)
+        }
+      }
+    }
+    // A song's name inside the search with other words around it ("kesariya tera ishq bulaya", the song's lyric): any run of the
+    // typed words that is a song's name (not a singer's or a film's channel) counts as the whole search.
+    namesIndex ??= (() => {
+      const map = new Map<string, number[]>()
+      rows.forEach((row, r) => {
+        for (const name of row.names) {
+          if (name.length < 4 || isChannel(name)) continue
+          const list = map.get(name)
+          if (list) list.push(r)
+          else map.set(name, [r])
+        }
+      })
+      return map
+    })()
+    for (let from = 0; from < wanted.length; from++)
+      for (let to = wanted.length; to > from; to--) {
+        const run = wanted.slice(from, to).join(' ')
+        if (run.length < 4) continue
+        for (const r of namesIndex.get(run) ?? []) {
+          score[r] += 8 + run.length
+          matched[r] = Math.max(matched[r], wanted.length)
+        }
+      }
+    // Most of the words have to be there: all of one or two, two of three, three of four or five.
+    const needed = wanted.length <= 2 ? wanted.length : Math.ceil(wanted.length * 0.6)
+    const wantsVersion = VERSION.test(normalise(query))
+    const wantsAlternate = ALTERNATE.test(normalise(query))
+    const found: { r: number; value: number }[] = []
+    for (let r = 0; r < rows.length; r++) {
+      if (matched[r] < needed) continue
+      const row = rows[r]
+      const value =
+        score[r] +
+        matched[r] * 3 +
+        row.weight * 1.4 -
+        (row.version && !wantsVersion ? 10 : 0) -
+        (row.alternate && !wantsAlternate ? 6 : 0)
+      found.push({ r, value })
+    }
+    found.sort((a, b) => b.value - a.value)
+    return found.slice(0, limit).map(({ r }) => hit(rows[r].track))
   }
 
   /** `missing`: how many of the words (never the longest) a song may lack, each costing it a little; 0 for every word. */
@@ -483,6 +596,16 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
 
     /** As `search`, but when it finds little, tries the query with its misspelt words put right ("karan ajula" finds Karan Aujla). */
     searchSmart(query: string, limit = 12): { hits: Hit[]; corrected: string | null } {
+      const strict = this.searchStrict(query, limit)
+      if (strict.hits.length >= 5) return strict
+      // Little found: the forgiving search fills the list, after what was found exactly.
+      const seen = new Set(strict.hits.map((h) => h.id))
+      const more = forgiving(query, limit).filter((h) => !seen.has(h.id))
+      return { hits: [...strict.hits, ...more].slice(0, limit), corrected: strict.corrected }
+    },
+
+    /** The exact search with its spelling fix and its one-word-missing step, without the forgiving one. */
+    searchStrict(query: string, limit = 12): { hits: Hit[]; corrected: string | null } {
       const direct = search(query, limit)
       // A word nobody has typed correctly is a misspelling even when its neighbours alone match plenty ("arijt singh").
       const better = correct(query)
@@ -542,6 +665,8 @@ export function makeIndex(initial: readonly Track[], year = new Date().getFullYe
       if (added) {
         vocabulary = null
         wordIndex = null
+        joined = null
+        namesIndex = null
         pools = new WeakMap()
       }
       return added

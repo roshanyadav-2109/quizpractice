@@ -248,3 +248,22 @@ test('a result has every word only when each is a whole word of its title or cha
   assert.equal(hasEveryWord('kesaria song', found('Kesariya - Brahmāstra')), true)
   assert.equal(hasEveryWord('tell me karan aujla', found('Tell Me (Official Video)', 'Karan Aujla')), true)
 })
+
+test('the forgiving search finds a song through typos, joined or split words, and words that are not in its title', () => {
+  const songs = makeIndex(
+    [
+      song('ffffffffff1', '"Tum Hi Ho" Aashiqui 2 Full Song With Lyrics', 'T-Series', '2013-04-04', 500_000_000),
+      song('ffffffffff2', 'Kesariya - Brahmastra | Ranbir Kapoor, Alia Bhatt | Arijit Singh', 'Sony Music India', '2022-07-17', 600_000_000),
+      song('ffffffffff3', 'Raataan Lambiyan - Shershaah | Jubin Nautiyal, Asees Kaur', 'Sony Music India', '2021-07-30', 900_000_000),
+      song('ffffffffff4', 'Winning Speech | Karan Aujla', 'Karan Aujla', '2024-05-16', 300_000_000),
+    ],
+    2026,
+  )
+  const first = (q: string) => songs.searchSmart(q, 5).hits[0]?.id
+  assert.equal(first('tumhiho'), 'ffffffffff1')
+  assert.equal(first('kesa riya'), 'ffffffffff2')
+  assert.equal(first('ratan lambiya'), 'ffffffffff3')
+  assert.equal(first('winnig speach'), 'ffffffffff4')
+  assert.equal(first('kesariya tera ishq bulaya'), 'ffffffffff2')
+  assert.equal(first('raataan lamb'), 'ffffffffff3')
+})
