@@ -25,8 +25,9 @@ const reddit = Reddit_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '
  *    the volume, a focus timer and what plays next; under it the library: Search, Liked, Recent and a YouTube link.
  *  - Liked songs, recently played songs, pasted links, the volume, shuffle and repeat are kept on this device.
  *  - It lives once, at the root of the site (MusicRoot), so a song plays on from one paper to the next and back; a practice
- *    screen only hands it its places (MusicSlot). Closing the panel keeps the music going, in a small card beside the question,
- *    or floating on any other page. Only Stop ends it. A full reload picks the song up again where it was.
+ *    screen only hands it its places (MusicSlot). Closing the panel keeps the music going, in a small card beside the question
+ *    (where there is room for it; never over the screen), or floating on any other page, where it can be dragged anywhere.
+ *    Only Stop ends it. A full reload picks the song up again where it was.
  *  - The phone's lock screen and the keyboard's media keys show the song and work its buttons (Media Session), where the
  *    browser allows it.
  *  - What a signed-in student plays, for how long and how it ends, and what they search for, is recorded for the site's
@@ -37,6 +38,7 @@ const KEY = 'qs-focus-music'
 const LIKED_KEY = 'qs-music-liked'
 const RECENT_KEY = 'qs-music-recent'
 const LINKS_KEY = 'qs-music-links'
+const FLOAT_KEY = 'qs-music-card-at'
 const CUSTOM = 'custom'
 const IFRAME_API = 'https://www.youtube.com/iframe_api'
 
@@ -336,6 +338,20 @@ export function FocusMusic() {
   const [accent, setAccent] = useState('120, 120, 128')
   const [drag, setDrag] = useState<number | null>(null)
   const dragFrom = useRef<number | null>(null)
+  // Where the floating card has been dragged to (kept on this device), and the drag under way.
+  const floatEl = useRef<HTMLDivElement>(null)
+  const [floatAt, setFloatAt] = useState<{ x: number; y: number } | null>(() => {
+    if (typeof window === 'undefined') return null
+    try {
+      const saved = JSON.parse(localStorage.getItem(FLOAT_KEY) ?? 'null') as { x: number; y: number } | null
+      return saved && typeof saved.x === 'number' && typeof saved.y === 'number' ? saved : null
+    } catch {
+      return null
+    }
+  })
+  const floatDrag = useRef<{ dx: number; dy: number; startX: number; startY: number } | null>(null)
+  const floatMoved = useRef(false)
+  const latestFloat = useRef<{ x: number; y: number } | null>(null)
   // Where to start the first song, when it is picked up again after a reload.
   const resumeAt = useRef<number | null>(null)
   // The latest values, for YouTube's callbacks (they were made when the song started).
@@ -974,6 +990,62 @@ export function FocusMusic() {
     setScrub(null)
   }
 
+  /** The card kept inside the window, whatever its size now. */
+  function insideWindow(x: number, y: number) {
+    const card = floatEl.current?.getBoundingClientRect()
+    const width = card?.width ?? 232
+    const height = card?.height ?? 120
+    return {
+      x: Math.round(Math.min(Math.max(8, x), window.innerWidth - width - 8)),
+      y: Math.round(Math.min(Math.max(8, y), window.innerHeight - height - 8)),
+    }
+  }
+  // A drag follows the pointer through the whole window, so it carries on when the card leaves its place for the floating one.
+  function onFloatDown(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return
+    const card = event.currentTarget.getBoundingClientRect()
+    floatDrag.current = { dx: event.clientX - card.left, dy: event.clientY - card.top, startX: event.clientX, startY: event.clientY }
+    floatMoved.current = false
+    const move = (moved: PointerEvent) => {
+      const drag = floatDrag.current
+      if (!drag) return
+      if (!floatMoved.current && Math.hypot(moved.clientX - drag.startX, moved.clientY - drag.startY) < 5) return
+      floatMoved.current = true
+      const at = insideWindow(moved.clientX - drag.dx, moved.clientY - drag.dy)
+      latestFloat.current = at
+      setFloatAt(at)
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+      floatDrag.current = null
+      if (floatMoved.current && latestFloat.current) writeJson(FLOAT_KEY, latestFloat.current)
+      // A click may follow the release; it is swallowed once, then presses work again.
+      window.setTimeout(() => (floatMoved.current = false), 0)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+  }
+  function swallowDragClick(event: React.MouseEvent) {
+    // The end of a drag is not a press of the button it started on.
+    if (floatMoved.current) {
+      event.stopPropagation()
+      event.preventDefault()
+    }
+  }
+
+
+  // A smaller window (or a zoom) keeps the dragged card in sight.
+  useEffect(() => {
+    if (!floatAt) return
+    const keep = () => setFloatAt((at) => (at ? insideWindow(at.x, at.y) : at))
+    window.addEventListener('resize', keep)
+    return () => window.removeEventListener('resize', keep)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [floatAt === null])
+
   // Dragging the artwork sideways skips a song.
   function onArtDown(event: React.PointerEvent) {
     dragFrom.current = event.clientX
@@ -1306,33 +1378,58 @@ export function FocusMusic() {
       />
 
       {/* With the panel closed, the song stays in view in a small card beside the question. */}
-      {slot && !open && live
+      {anchor && slot && !open && live && !floatAt
         ? createPortal(
-            <MiniCard
-              font={reddit.className}
-              accentStyle={accentStyle}
-              layout={slotLayout}
-              now={now}
-              state={state}
-              progress={progress}
-              canNext={canNext}
-              liked={isLiked(now?.videoId)}
-              onLike={toggleLike}
-              onPrev={prevSong}
-              onToggle={toggle}
-              onNext={nextSong}
-              onOpen={show}
-            />,
+            <div
+              ref={floatEl}
+              onPointerDown={onFloatDown}
+              onClickCapture={swallowDragClick}
+              className="cursor-grab touch-none select-none active:cursor-grabbing"
+              title="Drag to move"
+            >
+              <MiniCard
+                font={reddit.className}
+                accentStyle={accentStyle}
+                layout={slotLayout}
+                now={now}
+                state={state}
+                progress={progress}
+                canNext={canNext}
+                liked={isLiked(now?.videoId)}
+                onLike={toggleLike}
+                onPrev={prevSong}
+                onToggle={toggle}
+                onNext={nextSong}
+                onOpen={show}
+              />
+            </div>,
             slot,
           )
         : null}
-      {/* No room beside the question (a phone, a narrow window), or another page altogether: the card floats, above the
-          practice screen's bottom bar or in the corner. */}
-      {!slot && !open && live
+      {/* Away from the practice screen (the paper list, a result, any other page), or dragged out of its place: the card
+          floats where it was put, and a double-click sends it back. On the practice screen it is never put over the screen by
+          itself: with no room beside the question (a phone, a zoomed-in page) it is simply not shown until dragged out. */}
+      {live && (!anchor || (floatAt && !open))
         ? createPortal(
             <div
-              className="fixed right-3 left-3 z-30 sm:left-auto sm:w-[232px]"
-              style={{ bottom: `calc(${anchor ? '5.5rem' : '1rem'} + env(safe-area-inset-bottom, 0px))` }}
+              ref={floatEl}
+              onPointerDown={onFloatDown}
+              onClickCapture={swallowDragClick}
+              onDoubleClick={() => {
+                setFloatAt(null)
+                try {
+                  localStorage.removeItem(FLOAT_KEY)
+                } catch {
+                  // Blocked storage.
+                }
+              }}
+              title="Drag to move; double-click to put it back"
+              className="fixed z-40 w-[min(232px,calc(100vw-1.5rem))] cursor-grab touch-none select-none active:cursor-grabbing"
+              style={
+                floatAt
+                  ? { left: floatAt.x, top: floatAt.y }
+                  : { right: 12, bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }
+              }
             >
               <MiniCard
                 font={reddit.className}
