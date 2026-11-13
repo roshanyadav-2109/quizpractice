@@ -850,7 +850,7 @@ export function ExamRunner(props: ExamRunnerProps) {
           {/* The study music's small card, in the white strip beside the question (the column keeps its place). */}
           {oppeList || !stripRoom ? null : (
             <div className="pointer-events-none absolute top-6 right-5 z-10 flex justify-end" style={{ width: 'calc((100% - 56rem) / 2 - 0.75rem)' }}>
-              <div ref={setStripSlot} className="pointer-events-auto empty:hidden" />
+              <div ref={setStripSlot} className="pointer-events-auto w-full empty:hidden" />
             </div>
           )}
           {codeSpec ? (
