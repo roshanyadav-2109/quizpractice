@@ -11,6 +11,7 @@ import { parseMusicLink, type MusicSource } from '@/lib/music/youtube'
 import { useStage } from '@/lib/music/stage'
 import { RESUME_FOR_MS, RESUME_KEY, type Resume } from '@/lib/music/resume'
 import './music.css'
+import { HELLO_KEY, MusicHello } from './MusicHello'
 
 const reddit = Reddit_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], display: 'swap' })
 
@@ -286,7 +287,17 @@ export function FocusMusic() {
   }
   // No practice screen (the student went back, or on to another page): no button and no panel; the music plays on.
   if (!anchor && open) setOpen(false)
+  // The greeting, the first time the panel opens in this tab (MusicHello).
+  const [hello, setHello] = useState(false)
   function show() {
+    try {
+      if (!sessionStorage.getItem(HELLO_KEY)) {
+        sessionStorage.setItem(HELLO_KEY, '1')
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) setHello(true)
+      }
+    } catch {
+      // Storage off: no greeting rather than one every time.
+    }
     setOpen(true)
     onOpen?.()
   }
@@ -1467,6 +1478,7 @@ export function FocusMusic() {
           open ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
+        {hello && open ? <MusicHello onDone={() => setHello(false)} /> : null}
         <section className="qm-player">
           <div className="qm-amb" aria-hidden="true">
             {now?.videoId ? (

@@ -988,3 +988,112 @@
     transition: none !important;
   }
 }
+
+/* The greeting the first time the panel opens in a tab (MusicHello.tsx): one white line writes "music" on black, the
+   dot of the i pops in, and then the dot becomes a window onto the panel: the camera rushes into it, and the window opens
+   until the panel fills the screen. One zoom drives both the word and the window, so the window is always the dot. */
+@property --qm-zoom {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+@property --qm-open {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+.qm-hello {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #000;
+  cursor: pointer;
+  /* The window: a hole in the black the size of the dot, opened when the rush starts (MusicHello.tsx sets where). */
+  --qm-hole: calc(var(--qm-dot-r, 0px) * var(--qm-zoom) * var(--qm-open));
+  -webkit-mask-image: radial-gradient(
+    circle at var(--qm-dot-x, 50%) var(--qm-dot-y, 50%),
+    transparent var(--qm-hole),
+    #000 calc(var(--qm-hole) + 0.5px)
+  );
+  mask-image: radial-gradient(
+    circle at var(--qm-dot-x, 50%) var(--qm-dot-y, 50%),
+    transparent var(--qm-hole),
+    #000 calc(var(--qm-hole) + 0.5px)
+  );
+  animation:
+    qm-hello-open 0s linear 3.4s forwards,
+    qm-hello-rush 0.9s linear 3.4s forwards;
+}
+.qm-hello-word {
+  width: min(82%, 320px);
+  overflow: visible;
+  /* The centre of the dot of the i (201, 36 in the 280 by 100 view from y 20): the point the camera rushes into. */
+  transform-origin: 71.79% 16%;
+  transform: scale(var(--qm-zoom));
+}
+.qm-hello-line {
+  stroke: #fff;
+  stroke-width: 4.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  /* A round cap draws a dot even where none of the line is shown yet: hidden until its writing starts. */
+  opacity: 0;
+  animation:
+    qm-hello-show 0s linear 0.35s forwards,
+    qm-hello-write 2.3s cubic-bezier(0.55, 0.05, 0.35, 1) 0.35s forwards;
+}
+/* The dot pops in white, and turns to the window (the hole behind it) when the rush starts. */
+.qm-hello-dot {
+  fill: #fff;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0);
+  animation:
+    qm-hello-pop 0.45s cubic-bezier(0.34, 1.7, 0.5, 1) 2.75s forwards,
+    qm-hello-hide 0s linear 3.4s forwards;
+}
+@keyframes qm-hello-show {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes qm-hello-write {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes qm-hello-pop {
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes qm-hello-hide {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes qm-hello-open {
+  to {
+    --qm-open: 1;
+  }
+}
+/* A small breath back, then an ever faster rush in: each step eased on its own, so the move never jerks. */
+@keyframes qm-hello-rush {
+  0% {
+    --qm-zoom: 1;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+  }
+  22% {
+    --qm-zoom: 0.9;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  100% {
+    --qm-zoom: 240;
+    visibility: hidden;
+  }
+}
