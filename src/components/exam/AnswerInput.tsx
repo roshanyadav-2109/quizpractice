@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { BlockRenderer } from '@/components/blocks/BlockRenderer'
 import type { AnswerResponse, QuestionWithOptions } from '@/types/db'
 import type { QuestionResult } from '@/lib/scoring'
@@ -126,6 +127,14 @@ function ChoiceInput({
   const correctIds = new Set(result?.correctOptionIds ?? [])
   const showsResult = result !== null
   const noKeyYet = showsResult && correctIds.size === 0
+  // The answer was just shown for this question (not a question opened with its answer already shown): only then does the
+  // correct option fill green and a wrong pick give a small nudge. Adjusted while rendering, as React advises.
+  const [seen, setSeen] = useState({ id: question.id, shown: showsResult })
+  const [justShown, setJustShown] = useState(false)
+  if (seen.id !== question.id || seen.shown !== showsResult) {
+    setJustShown(seen.id === question.id && !seen.shown && showsResult)
+    setSeen({ id: question.id, shown: showsResult })
+  }
 
   function toggle(optionId: string) {
     if (disabled) return
@@ -165,9 +174,9 @@ function ChoiceInput({
           return (
             <li key={option.id}>
               <label
-                className={`flex items-start gap-3.5 rounded-control border px-4 py-3.5 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${tone} ${
+                className={`qs-option flex items-start gap-3.5 rounded-control border px-4 py-3.5 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${tone} ${
                   disabled ? 'cursor-default' : 'cursor-pointer'
-                }`}
+                } ${justShown && isCorrect ? 'qs-reveal-ok' : justShown && wrongPick ? 'qs-reveal-bad' : ''}`}
               >
                 <input
                   type={multiple ? 'checkbox' : 'radio'}
@@ -175,7 +184,7 @@ function ChoiceInput({
                   checked={isSelected}
                   disabled={disabled}
                   onChange={() => toggle(option.id)}
-                  className="mt-[5px] h-[1.125rem] w-[1.125rem] shrink-0 accent-pal-answered focus-visible:outline-none"
+                  className="qs-tick mt-[5px] h-[1.125rem] w-[1.125rem] shrink-0 accent-pal-answered focus-visible:outline-none"
                 />
                 <span className="mt-px shrink-0 text-ui text-ink-faint">{option.label}.</span>
                 <span className="paper min-w-0 flex-1 text-ink">
@@ -183,11 +192,11 @@ function ChoiceInput({
                 </span>
 
                 {showsResult && isCorrect ? (
-                  <CheckCircle size={20} weight="fill" className="mt-0.5 shrink-0 text-correct">
+                  <CheckCircle size={20} weight="fill" className={`mt-0.5 shrink-0 text-correct ${justShown ? 'qs-pop-in' : ''}`}>
                     <title>Correct answer</title>
                   </CheckCircle>
                 ) : wrongPick ? (
-                  <XCircle size={20} weight="fill" className="mt-0.5 shrink-0 text-incorrect">
+                  <XCircle size={20} weight="fill" className={`mt-0.5 shrink-0 text-incorrect ${justShown ? 'qs-pop-in' : ''}`}>
                     <title>Your answer</title>
                   </XCircle>
                 ) : null}

@@ -19,6 +19,7 @@ import type { CodeSection, CodeSpec } from '@/lib/code/types'
 import { CodeQuestion } from '@/components/code/CodeQuestion'
 import { ExamTimer } from './ExamTimer'
 import { MusicSlot } from '@/components/music/MusicSlot'
+import { useSwipeQuestions } from './useSwipeQuestions'
 import { LazySolutionPanel } from '@/components/question/LazySolutionPanel'
 import { SolutionVideoDock } from '@/components/question/SolutionVideoDock'
 import { StudyBuddy } from '@/components/buddy/StudyBuddy'
@@ -400,6 +401,19 @@ export function ExamRunner(props: ExamRunnerProps) {
     setDrawerOpen(false)
     scroller.current?.scrollTo({ top: 0 })
   }
+
+  // On a touch screen, a sideways swipe on the question moves to the next or the previous one (not on coding questions,
+  // whose editor takes the finger, nor with the rough-work board open).
+  useSwipeQuestions({
+    surface: scroller,
+    content: questionColumn,
+    enabled: question?.type !== 'programming' && !roughOpen,
+    index,
+    canPrev: index > 0,
+    canNext: index < questions.length - 1,
+    onPrev: () => goTo(index - 1),
+    onNext: () => goTo(index + 1),
+  })
 
   const jumpTo = (questionId: string) =>
     questionId.startsWith('locked:')
