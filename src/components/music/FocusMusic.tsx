@@ -25,8 +25,9 @@ const reddit = Reddit_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '
  *    the volume, a focus timer and what plays next; under it the library: Search, Liked, Recent and a YouTube link.
  *  - Liked songs, recently played songs, pasted links, the volume, shuffle and repeat are kept on this device.
  *  - It lives once, at the root of the site (MusicRoot), so a song plays on from one paper to the next and back; a practice
- *    screen only hands it its places (MusicSlot). Closing the panel keeps the music going, in a small card beside the question
- *    (where there is room for it; never over the screen), or floating on any other page, where it can be dragged anywhere.
+ *    screen only hands it its places (MusicSlot). Closing the panel keeps the music going, in a small card: fixed beside the
+ *    question when the screen is at its normal size; over the question numbers when there is no room beside it (zoomed in, a
+ *    narrow window); in the corner on any other page. Floating, it can be dragged anywhere.
  *    Only Stop ends it. A full reload picks the song up again where it was.
  *  - The phone's lock screen and the keyboard's media keys show the song and work its buttons (Media Session), where the
  *    browser allows it.
@@ -1378,15 +1379,10 @@ export function FocusMusic() {
       />
 
       {/* With the panel closed, the song stays in view in a small card beside the question. */}
-      {anchor && slot && !open && live && !floatAt
+      {/* The practice screen at its normal size: the card sits in its place beside the question, and stays there. */}
+      {anchor && slot && !open && live
         ? createPortal(
-            <div
-              ref={floatEl}
-              onPointerDown={onFloatDown}
-              onClickCapture={swallowDragClick}
-              className="cursor-grab touch-none select-none active:cursor-grabbing"
-              title="Drag to move"
-            >
+            <div>
               <MiniCard
                 font={reddit.className}
                 accentStyle={accentStyle}
@@ -1406,10 +1402,10 @@ export function FocusMusic() {
             slot,
           )
         : null}
-      {/* Away from the practice screen (the paper list, a result, any other page), or dragged out of its place: the card
-          floats where it was put, and a double-click sends it back. On the practice screen it is never put over the screen by
-          itself: with no room beside the question (a phone, a zoomed-in page) it is simply not shown until dragged out. */}
-      {live && (!anchor || (floatAt && !open))
+      {/* No room beside the question (a zoomed-in page, a narrow window, a phone): the card moves over the question
+          numbers at the right, and can be dragged from there. Away from the practice screen it floats in the corner. Either way
+          it stays where it is dragged to, and a double-click sends it back. */}
+      {live && !open && (!anchor || !slot)
         ? createPortal(
             <div
               ref={floatEl}
@@ -1428,7 +1424,9 @@ export function FocusMusic() {
               style={
                 floatAt
                   ? { left: floatAt.x, top: floatAt.y }
-                  : { right: 12, bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }
+                  : anchor
+                    ? { right: 12, top: 76 }
+                    : { right: 12, bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }
               }
             >
               <MiniCard
