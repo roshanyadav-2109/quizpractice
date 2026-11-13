@@ -792,16 +792,6 @@
   align-items: center;
   gap: 10px;
 }
-.qm-yt {
-  width: 34px;
-  height: 24px;
-  border-radius: 7px;
-  background: #ff0033;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
 .qm-paste input {
   height: 40px;
   border-radius: 11px;
