@@ -1273,6 +1273,29 @@ export function FocusMusic({
             slot,
           )
         : null}
+      {/* No room beside the question (a phone, a narrow window): the card floats just above the bottom bar. */}
+      {!slot && !open && live
+        ? createPortal(
+            <div className="fixed right-3 left-3 z-30 sm:left-auto sm:w-[232px]" style={{ bottom: 'calc(5.5rem + env(safe-area-inset-bottom, 0px))' }}>
+              <MiniCard
+                font={reddit.className}
+                accentStyle={accentStyle}
+                layout="row"
+                now={now}
+                state={state}
+                progress={progress}
+                canNext={canNext}
+                liked={isLiked(now?.videoId)}
+                onLike={toggleLike}
+                onPrev={prevSong}
+                onToggle={toggle}
+                onNext={nextSong}
+                onOpen={show}
+              />
+            </div>,
+            document.body,
+          )
+        : null}
 
       {open ? (
         <button
