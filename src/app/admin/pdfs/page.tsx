@@ -71,6 +71,18 @@ export default async function PdfDownloadsPage({ searchParams }: { searchParams:
   }
   const top = [...people.values()].sort((a, b) => b.downloads - a.downloads).slice(0, 25)
 
+  // Per paper: how often it was downloaded, by how many accounts, and when first and last.
+  const papers = new Map<string, { id: string; downloads: number; accounts: Set<string>; first: string; last: string }>()
+  for (const row of rows) {
+    const item = papers.get(row.set_id) ?? { id: row.set_id, downloads: 0, accounts: new Set<string>(), first: row.created_at, last: row.created_at }
+    item.downloads += 1
+    item.accounts.add(row.user_id)
+    // Rows come newest first, so the last row seen for a paper is its first download.
+    item.first = row.created_at
+    papers.set(row.set_id, item)
+  }
+  const topPapers = [...papers.values()].sort((a, b) => b.downloads - a.downloads || b.accounts.size - a.accounts.size).slice(0, 50)
+
   const filtered = user || paper
 
   return (
@@ -93,11 +105,14 @@ export default async function PdfDownloadsPage({ searchParams }: { searchParams:
 
       <PdfSwitch initial={downloadsOn} />
 
-      <dl className="mb-6 grid grid-cols-3 divide-x divide-rule rounded-[3px] border border-rule text-center">
+      <dl className="mb-6 grid grid-cols-2 divide-x divide-y divide-rule rounded-[3px] border border-rule text-center sm:grid-cols-3">
         {[
           ['Last 24 hours', lastDay.length],
           ['Last 7 days', lastWeek.length],
           ['Accounts, last 7 days', new Set(lastWeek.map((row) => row.user_id)).size],
+          [filtered ? 'Downloads shown' : 'Downloads, all time', rows.length],
+          [filtered ? 'Accounts shown' : 'Accounts, all time', people.size],
+          [filtered ? 'Papers shown' : 'Papers downloaded, all time', papers.size],
         ].map(([label, value]) => (
           <div key={label} className="px-3 py-3">
             <dt className="text-xs text-ink-muted">{label}</dt>
@@ -140,6 +155,51 @@ export default async function PdfDownloadsPage({ searchParams }: { searchParams:
                   </tbody>
                 </table>
               </div>
+            </>
+          )}
+
+          {paper ? null : (
+            <>
+              <h3 className="mb-2 text-[0.8125rem] font-medium text-ink">Most downloaded papers</h3>
+              <div className="mb-6 overflow-x-auto rounded-[3px] border border-rule">
+                <table className={TABLE}>
+                  <thead className={HEAD}>
+                    <tr>
+                      {['Paper', 'Downloads', 'Accounts', 'First download', 'Last download'].map((head) => (
+                        <th key={head} className={`${CELL} font-medium`}>
+                          {head}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-rule">
+                    {topPapers.map((item) => {
+                      const entry = catalogue.paperBySetId.get(item.id)
+                      return (
+                        <tr key={item.id}>
+                          <td className={CELL}>
+                            <Link href={`/admin/pdfs?paper=${item.id}`} className="text-ink hover:underline">
+                              {paperName(entry)}
+                            </Link>
+                            {entry ? (
+                              <Link href={entry.path} className="ml-2 text-accent hover:underline">
+                                open
+                              </Link>
+                            ) : null}
+                          </td>
+                          <td className={`${CELL} font-mono`}>{item.downloads}</td>
+                          <td className={`${CELL} font-mono`}>{item.accounts.size}</td>
+                          <td className={`${CELL} whitespace-nowrap`}>{when.format(new Date(item.first))}</td>
+                          <td className={`${CELL} whitespace-nowrap`}>{when.format(new Date(item.last))}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {papers.size > topPapers.length ? (
+                <p className="-mt-4 mb-6 text-xs text-ink-muted">The 50 most downloaded of {papers.size} papers shown.</p>
+              ) : null}
             </>
           )}
 
