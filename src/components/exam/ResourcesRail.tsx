@@ -75,13 +75,33 @@ function DownloadIcon() {
   )
 }
 
+/**
+ * Tells the server a resource was opened or downloaded (Admin > Resources counts them). Sent as a beacon, so it goes
+ * even as a new tab takes the focus; a failure is never the student's problem.
+ */
+function noteOpened(item: ResourceItem, action: 'open' | 'download') {
+  try {
+    const body = JSON.stringify({ id: item.id, action, path: window.location.pathname })
+    const sent = navigator.sendBeacon?.('/api/resources/opened', new Blob([body], { type: 'application/json' }))
+    if (!sent) void fetch('/api/resources/opened', { method: 'POST', body, keepalive: true }).catch(() => {})
+  } catch {
+    // Not counted, and nothing else changes.
+  }
+}
+
 function List({ items, onOpen }: { items: ResourceItem[]; onOpen: (item: ResourceItem) => void }) {
   if (!items.length) return <p className="px-4 py-3 text-sm text-ink-muted">No resources for this paper yet.</p>
   return (
     <ul className="divide-y divide-rule">
       {items.map((item) => (
         <li key={item.id} className="flex items-stretch hover:bg-surface-2">
-          <button type="button" onClick={() => onOpen(item)} className="flex min-w-0 flex-1 items-start gap-3 py-3 pl-4 text-left">
+          <button
+            type="button"
+            onClick={() => {
+              noteOpened(item, 'open')
+              onOpen(item)
+            }}
+            className="flex min-w-0 flex-1 items-start gap-3 py-3 pl-4 text-left">
             <KindIcon kind={item.kind} />
             <span className="min-w-0 flex-1">
               <span className="block text-sm break-words text-ink">{item.title}</span>
@@ -94,6 +114,7 @@ function List({ items, onOpen }: { items: ResourceItem[]; onOpen: (item: Resourc
               download
               target="_blank"
               rel="noreferrer"
+              onClick={() => noteOpened(item, 'download')}
               aria-label={`Download ${item.title}`}
               title="Download"
               className="flex w-11 shrink-0 items-center justify-center text-ink-muted hover:text-ink"
