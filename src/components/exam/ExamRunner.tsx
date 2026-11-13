@@ -18,7 +18,7 @@ import { AnswerInput } from './AnswerInput'
 import type { CodeSection, CodeSpec } from '@/lib/code/types'
 import { CodeQuestion } from '@/components/code/CodeQuestion'
 import { ExamTimer } from './ExamTimer'
-import { FocusMusic } from '@/components/music/FocusMusic'
+import { MusicSlot } from '@/components/music/MusicSlot'
 import { LazySolutionPanel } from '@/components/question/LazySolutionPanel'
 import { SolutionVideoDock } from '@/components/question/SolutionVideoDock'
 import { StudyBuddy } from '@/components/buddy/StudyBuddy'
@@ -793,7 +793,7 @@ export function ExamRunner(props: ExamRunnerProps) {
 
           {/* Optional study music: closed and silent until the student opens it. */}
           {/* It and the discussion take the same place at the right: opening one closes the other. */}
-          <FocusMusic
+          <MusicSlot
             hint={learning}
             slot={oppeList ? sideSlot : stripRoom ? stripSlot : null}
             slotLayout={oppeList ? 'row' : 'strip'}

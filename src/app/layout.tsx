@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next'
+import { MusicRoot } from '@/components/music/MusicRoot'
 import { Inter, JetBrains_Mono } from 'next/font/google'
 import './globals.css'
 import { SiteHeader } from '@/components/site/SiteHeader'
@@ -138,6 +139,8 @@ export default function RootLayout({
         <OfflineBanner />
         {/* A one-time announcement of the study music, on public pages only. */}
         <MusicPromo />
+        {/* The study music, once for the whole site: a song plays on from one paper to the next. */}
+        <MusicRoot />
       </body>
     </html>
   )

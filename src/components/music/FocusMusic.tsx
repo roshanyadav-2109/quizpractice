@@ -8,6 +8,8 @@ import { SETTLED_MS, SHOW_PLAYER } from '@/lib/music/config'
 import { HIDDEN_GAP_MS, Listening, REPORT_EVERY_MS, type PlayEnding, type PlaySource } from '@/lib/music/listening'
 import type { Hit } from '@/lib/music/search'
 import { parseMusicLink, type MusicSource } from '@/lib/music/youtube'
+import { useStage } from '@/lib/music/stage'
+import { RESUME_FOR_MS, RESUME_KEY, type Resume } from '@/lib/music/resume'
 import './music.css'
 
 const reddit = Reddit_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], display: 'swap' })
@@ -22,7 +24,9 @@ const reddit = Reddit_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '
  *  - The panel: the song (its artwork's colours behind it), its wave, the buttons (shuffle, previous, play, next, repeat),
  *    the volume, a focus timer and what plays next; under it the library: Search, Liked, Recent and a YouTube link.
  *  - Liked songs, recently played songs, pasted links, the volume, shuffle and repeat are kept on this device.
- *  - Closing the panel keeps the music going, in a small card beside the question. Stop, or leaving the screen, ends it.
+ *  - It lives once, at the root of the site (MusicRoot), so a song plays on from one paper to the next and back; a practice
+ *    screen only hands it its places (MusicSlot). Closing the panel keeps the music going, in a small card beside the question,
+ *    or floating on any other page. Only Stop ends it. A full reload picks the song up again where it was.
  *  - The phone's lock screen and the keyboard's media keys show the song and work its buttons (Media Session), where the
  *    browser allows it.
  *  - What a signed-in student plays, for how long and how it ends, and what they search for, is recorded for the site's
@@ -263,19 +267,8 @@ type PlayerState = 'idle' | 'loading' | 'playing' | 'paused' | 'tap' | 'blocked'
  * `otherOpen` and `onOpen`: another panel that takes the same place on the screen (the discussion). Only one is open at a
  * time: when the other opens, this panel closes (the music plays on); when this one opens, `onOpen` closes the other.
  */
-export function FocusMusic({
-  hint = false,
-  slot = null,
-  slotLayout = 'strip',
-  otherOpen = false,
-  onOpen,
-}: {
-  hint?: boolean
-  slot?: HTMLElement | null
-  slotLayout?: 'strip' | 'row'
-  otherOpen?: boolean
-  onOpen?: () => void
-}) {
+export function FocusMusic() {
+  const { anchor, hint, slot, slotLayout, otherOpen, onOpen } = useStage()
   const panelId = useId()
   const host = useRef<HTMLDivElement>(null)
   const player = useRef<YTPlayer | null>(null)
@@ -288,6 +281,8 @@ export function FocusMusic({
     setOtherWasOpen(otherOpen)
     if (otherOpen) setOpen(false)
   }
+  // No practice screen (the student went back, or on to another page): no button and no panel; the music plays on.
+  if (!anchor && open) setOpen(false)
   function show() {
     setOpen(true)
     onOpen?.()
@@ -341,6 +336,8 @@ export function FocusMusic({
   const [accent, setAccent] = useState('120, 120, 128')
   const [drag, setDrag] = useState<number | null>(null)
   const dragFrom = useRef<number | null>(null)
+  // Where to start the first song, when it is picked up again after a reload.
+  const resumeAt = useRef<number | null>(null)
   // The latest values, for YouTube's callbacks (they were made when the song started).
   const repeatRef = useRef(prefs.repeat)
   const timerRef = useRef<Timer>(null)
@@ -492,6 +489,7 @@ export function FocusMusic({
     const onLeave = () => {
       listening.current?.close('left')
       listening.current?.report(true)
+      saveRef.current()
     }
     document.addEventListener('visibilitychange', onHidden)
     window.addEventListener('pagehide', onLeave)
@@ -502,7 +500,25 @@ export function FocusMusic({
     }
   }, [])
 
-  // Leaving the screen ends the music.
+  // A song that was playing when the last page went away (a reload, a full page load) starts again where it was.
+  useEffect(() => {
+    let saved: Resume | null = null
+    try {
+      saved = JSON.parse(sessionStorage.getItem(RESUME_KEY) ?? 'null') as Resume | null
+      sessionStorage.removeItem(RESUME_KEY)
+    } catch {
+      saved = null
+    }
+    if (!saved || Date.now() - saved.saved > RESUME_FOR_MS || !saved.id) return
+    learn(saved.songs)
+    resumeAt.current = saved.at
+    const first = songOf(saved.id, { title: saved.title, author: saved.author })
+    void begin(`song:${saved.id}`, { kind: 'video', id: saved.id }, saved.queue, first, saved.order)
+    // Mounted once for the whole site: this runs on its first load only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // The player is never taken away while the site is open; this only tidies up if it is.
   useEffect(
     () => () => {
       listening.current?.close('left')
@@ -563,6 +579,34 @@ export function FocusMusic({
     const timer = window.setTimeout(() => (listening.current ??= new Listening()).searched(query), 1500)
     return () => window.clearTimeout(timer)
   }, [open, query])
+
+  function saveResume() {
+    const id = nowId.current
+    const current = player.current
+    if (!id || !current || isList || current.getPlayerState() !== PLAYING) return
+    const ids = [id, ...queue.current, ...order.current]
+    const resume: Resume = {
+      id,
+      title: now?.title ?? '',
+      author: now?.author ?? '',
+      at: current.getCurrentTime() || 0,
+      queue: queue.current.slice(0, 100),
+      order: order.current.slice(0, 100),
+      songs: [...new Set(ids)].map((entry) => known.current.get(entry)).filter((song): song is Song => Boolean(song)).slice(0, 200),
+      saved: Date.now(),
+    }
+    try {
+      sessionStorage.setItem(RESUME_KEY, JSON.stringify(resume))
+    } catch {
+      // Blocked storage: the song is not picked up again.
+    }
+  }
+
+  // The page-hide handler was made once; it saves through this, which always holds the latest.
+  const saveRef = useRef(saveResume)
+  useEffect(() => {
+    saveRef.current = saveResume
+  })
 
   function say(text: string) {
     setToast({ text, key: Date.now() })
@@ -631,7 +675,7 @@ export function FocusMusic({
     setQueueLeft(0)
   }
 
-  async function begin(id: string, source: MusicSource, following: string[] = [], first?: Song) {
+  async function begin(id: string, source: MusicSource, following: string[] = [], first?: Song, wholeOrder?: string[]) {
     stop('skipped')
     const searchedFor = query.trim()
     origin.current =
@@ -639,7 +683,7 @@ export function FocusMusic({
         ? { source: 'link', station: null, query: null, first: true }
         : { source: searchedFor ? 'search' : 'popular', station: null, query: searchedFor || null, first: true }
     queue.current = following
-    order.current = first ? [first.id, ...following] : following
+    order.current = wholeOrder ?? (first ? [first.id, ...following] : following)
     setQueueLeft(following.length)
     if (first) {
       setNow({ title: first.title, author: first.author, videoId: first.id })
@@ -731,6 +775,11 @@ export function FocusMusic({
           if (event.data === ENDED) heard.close('finished')
           if (event.data === PLAYING) {
             window.clearTimeout(startTimer.current)
+            if (resumeAt.current !== null) {
+              const from = resumeAt.current
+              resumeAt.current = null
+              if (from > 3) event.target.seekTo(from, true)
+            }
             setState('playing')
           } else if (event.data === PAUSED) {
             setState('paused')
@@ -1211,8 +1260,7 @@ export function FocusMusic({
   const tabIndex = TABS.indexOf(tab)
   const accentStyle = { ['--qm-acc' as string]: accent } as React.CSSProperties
 
-  return (
-    <>
+  const musicButton = (
       <div className="relative shrink-0">
         <button
           ref={button}
@@ -1240,6 +1288,11 @@ export function FocusMusic({
           </div>
         ) : null}
       </div>
+  )
+
+  return (
+    <>
+      {anchor ? createPortal(musicButton, anchor) : null}
 
       {/* YouTube's player. Out of sight unless SHOW_PLAYER is on (src/lib/music/config.ts). */}
       <div
@@ -1273,10 +1326,14 @@ export function FocusMusic({
             slot,
           )
         : null}
-      {/* No room beside the question (a phone, a narrow window): the card floats just above the bottom bar. */}
+      {/* No room beside the question (a phone, a narrow window), or another page altogether: the card floats, above the
+          practice screen's bottom bar or in the corner. */}
       {!slot && !open && live
         ? createPortal(
-            <div className="fixed right-3 left-3 z-30 sm:left-auto sm:w-[232px]" style={{ bottom: 'calc(5.5rem + env(safe-area-inset-bottom, 0px))' }}>
+            <div
+              className="fixed right-3 left-3 z-30 sm:left-auto sm:w-[232px]"
+              style={{ bottom: `calc(${anchor ? '5.5rem' : '1rem'} + env(safe-area-inset-bottom, 0px))` }}
+            >
               <MiniCard
                 font={reddit.className}
                 accentStyle={accentStyle}
@@ -1290,7 +1347,8 @@ export function FocusMusic({
                 onPrev={prevSong}
                 onToggle={toggle}
                 onNext={nextSong}
-                onOpen={show}
+                onOpen={anchor ? show : () => stop()}
+                floating={!anchor}
               />
             </div>,
             document.body,
@@ -1592,6 +1650,7 @@ function MiniCard({
   onToggle,
   onNext,
   onOpen,
+  floating = false,
 }: {
   font: string
   accentStyle: React.CSSProperties
@@ -1606,13 +1665,15 @@ function MiniCard({
   onToggle: () => void
   onNext: () => void
   onOpen: () => void
+  /** On a page with no practice screen, the card's last button stops the music instead of opening the panel. */
+  floating?: boolean
 }) {
   const playing = state === 'playing'
   return (
     <div className={`qm-mini-wrap ${font} ${playing ? '' : 'qm-still'}`} style={accentStyle}>
       <div role="group" aria-label="Now playing" className="qm-mini" style={layout === 'row' ? { maxWidth: 'none' } : undefined}>
         <span className="qm-mini-bg" aria-hidden="true" style={now?.videoId ? { backgroundImage: `url(${cover(now.videoId)})` } : undefined} />
-        <button type="button" onClick={onOpen} className="qm-mini-top" aria-label="Open the music panel">
+        <button type="button" onClick={floating ? undefined : onOpen} className="qm-mini-top" aria-label={floating ? 'Now playing' : 'Open the music panel'}>
           <span className="qm-mini-art">
             {now?.videoId ? (
               // eslint-disable-next-line @next/next/no-img-element -- YouTube's own thumbnail; nothing to optimise
@@ -1645,8 +1706,8 @@ function MiniCard({
           <button type="button" onClick={onNext} disabled={!canNext} aria-label="Next song">
             <NextIcon size={24} />
           </button>
-          <button type="button" onClick={onOpen} aria-label="Open the music panel" className="qm-mini-extra">
-            <UpIcon size={18} />
+          <button type="button" onClick={onOpen} aria-label={floating ? 'Stop the music' : 'Open the music panel'} title={floating ? 'Stop' : 'Open'} className="qm-mini-extra">
+            {floating ? <CloseIcon size={16} /> : <UpIcon size={18} />}
           </button>
         </div>
       </div>
