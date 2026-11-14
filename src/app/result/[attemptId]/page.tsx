@@ -59,10 +59,7 @@ export default async function ResultPage({ params }: { params: Params }) {
   if (!isSupabaseConfigured) return <SetupNotice />
 
   const { attemptId } = await params
-  // LOCAL PREVIEW ONLY (not committed): read any attempt without signing in.
-  const supabase = (process.env.NODE_ENV === 'development' && process.env.LOCAL_RESULT_PREVIEW === '1'
-    ? (await import('@/lib/supabase/content')).contentClient()
-    : await createClient()) as Awaited<ReturnType<typeof createClient>>
+  const supabase = await createClient()
 
   // The attempt and its answers need only the attempt id, so they come
   // together; the paper and the peer figures follow once the set is known.

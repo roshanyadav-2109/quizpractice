@@ -47,10 +47,6 @@ export async function createClient() {
  * so it can only ever be served back to the same person.
  */
 export const getCurrentProfile = cache(async () => {
-  // LOCAL PREVIEW ONLY (not committed): signed-in student with no real session.
-  if (process.env.NODE_ENV === 'development' && process.env.LOCAL_SIGNED_IN_PREVIEW === '1') {
-    return { id: '00000000-0000-4000-8000-000000000001', displayName: 'Preview student', avatarUrl: null, role: 'student' as UserRole, email: null }
-  }
   const supabase = await createClient()
   const { data: auth } = await supabase.auth.getClaims()
   const claims = auth?.claims
