@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
-import { createClient, requireStaff, type CurrentProfile } from '@/lib/supabase/server'
+import { createClient, requireAdmin, requireStaff, type CurrentProfile } from '@/lib/supabase/server'
 import { TAG, refresh } from '@/lib/cache'
 import { blocksSchema } from '@/lib/blocks/schema'
 import type { ContentStatus, ModerationStatus } from '@/types/db'
@@ -925,6 +925,40 @@ export async function setBannerActive(id: string, isActive: boolean): Promise<Ac
   if (error) return fail(error.message)
   refresh(TAG.spotlight)
   revalidatePath('/admin/spotlight')
+  return { ok: true }
+}
+
+const welcomeAudioInput = z
+  .object({
+    enabled: z.string().optional(),
+    starts_at: z.string().trim().optional(),
+    ends_at: z.string().trim().optional(),
+  })
+  .transform((value) => ({
+    enabled: value.enabled === 'true',
+    starts_at: value.starts_at ? new Date(`${value.starts_at}:00+05:30`) : null,
+    ends_at: value.ends_at ? new Date(`${value.ends_at}:00+05:30`) : null,
+  }))
+  .refine((value) => !value.starts_at || !Number.isNaN(value.starts_at.getTime()), 'Pick a valid start time.')
+  .refine((value) => !value.ends_at || !Number.isNaN(value.ends_at.getTime()), 'Pick a valid end time.')
+  .refine((value) => !value.starts_at || !value.ends_at || value.ends_at > value.starts_at, 'End time must be after start time.')
+
+export async function updateWelcomeAudio(_previous: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    await requireAdmin()
+  } catch {
+    return fail('You need an admin account.')
+  }
+  const parsed = welcomeAudioInput.safeParse(Object.fromEntries(formData))
+  if (!parsed.success) return fail(parsed.error.issues[0].message)
+
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from('site_audio_settings')
+    .update({ ...parsed.data, updated_at: new Date().toISOString() })
+    .eq('id', 1)
+  if (error) return fail(error.message)
+  revalidatePath('/admin/welcome-audio')
   return { ok: true }
 }
 
