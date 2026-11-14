@@ -42,7 +42,7 @@ export function Trail({ parts }: { parts: ReactNode[] }) {
  */
 
 /** The content measure: 1360px, with gutters that step up with the screen. */
-export const SHELL = 'mx-auto w-full max-w-[85rem] px-4 sm:px-6 lg:px-8'
+export const SHELL = 'mx-auto w-full max-w-[100rem] px-4 sm:px-6 lg:px-8'
 
 export function Page({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <div className={`${SHELL} py-6 sm:py-8 ${className}`}>{children}</div>

@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic'
 export async function GET() {
   if (process.env.NODE_ENV === 'development' && process.env.LOCAL_WELCOME_AUDIO_PREVIEW === '1') {
     return NextResponse.json(
-      { enabled: true, videoId: 'qWH6AYyzQJE', duration: 24, startsAt: null, endsAt: null },
+      { enabled: true, videoId: 'qWH6AYyzQJE', duration: 10, startsAt: null, endsAt: null },
       { headers: { 'Cache-Control': 'no-store' } },
     )
   }

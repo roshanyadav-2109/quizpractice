@@ -1,4 +1,10 @@
 import Link from 'next/link'
+import { QuickSearch } from '@/components/site/QuickSearch'
+import { getTrending } from '@/lib/trending'
+import { nextExam, soonestFirst } from '@/lib/exam-calendar'
+import { ExamCountdown } from '@/components/site/ExamCountdown'
+import { AnnouncementBar } from '@/components/home/AnnouncementBar'
+import { getAnnouncements } from '@/lib/announcements'
 import type { Metadata } from 'next'
 import { titles } from '@/lib/seo/titles'
 import type { ReactNode } from 'react'
@@ -17,29 +23,27 @@ import { SHELL, Trail } from '@/components/site/Page'
 import { BrandInline, ProductBy } from '@/components/site/Brand'
 import { PreparingFor, type Branch } from '@/components/home/PreparingFor'
 import { MistakesCta } from '@/components/home/MistakesCta'
-import { AnnouncementBar } from '@/components/home/AnnouncementBar'
 import { FreeBanner } from '@/components/home/FreeBanner'
-import { getAnnouncements } from '@/lib/announcements'
 import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
 import { QUALIFIER_WEEKS } from '@/lib/subject-finder'
 import { WeekwiseShowcase } from '@/components/home/WeekwiseShowcase'
 import { WhyPractise } from '@/components/home/WhyPractise'
 import { ProductShowcase } from '@/components/home/ProductShowcase'
 import { RotatingWords } from '@/components/home/RotatingWords'
-import { nextExam, soonestFirst } from '@/lib/exam-calendar'
-import { ExamCountdown } from '@/components/site/ExamCountdown'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { Faq, type FaqItem } from '@/components/seo/Faq'
 import { BestScore } from '@/components/seo/BestScore'
 import { ProgressBar } from '@/components/seo/ProgressBar'
 import { Art } from '@/components/ui/Art'
 import { buttonClass } from '@/components/ui/primitives'
-import { ArrowRight, MagnifyingGlass } from '@/components/ui/icons'
+import { ArrowRight } from '@/components/ui/icons'
 
 /** The same page for everyone, from the CDN, refreshed within the hour. */
 export const revalidate = 3600
 
 const LATEST = 8
+/** Papers in the trending row: shown only when at least this many qualify. */
+const TRENDING = 4
 
 export async function generateMetadata(): Promise<Metadata> {
   if (!isSupabaseConfigured) return {}
@@ -51,9 +55,9 @@ export async function generateMetadata(): Promise<Metadata> {
       description: `Free IITM BS PYQs with solutions and answer keys: ${formatCount(papers.length)} papers for ${withPapers} subjects, for quiz practice and mock tests.`,
       path: '/',
     }),
-    // The home page's title carries the site name Google shows above a result
-    // (QuizSpace), the same as the WebSite structured data and og:site_name.
-    title: { absolute: `${titles.home()} | ${SITE.siteName} by ${SITE.publisher}` },
+    // The home page carries the site's full name: with the WebSite structured
+    // data and og:site_name, it is what Google shows as the site name.
+    title: { absolute: `${titles.home()} | ${SITE.name}` },
   }
 }
 
@@ -72,15 +76,13 @@ export default async function HomePage() {
   const allYears = [...new Set(papers.flatMap((paper) => (paper.term ? [paper.term.year] : [])))]
   const questions = papers.reduce((sum, paper) => sum + paper.questionCount, 0)
 
-  // The exams coming up first, soonest first (IITM's calendar); the rest in their usual order.
+  // The exams coming up first (IITM's calendar); the rest in the usual order.
   const exams = soonestFirst(
     examTypes
       .map((exam) => ({ exam, papers: papers.filter((paper) => paper.examType.id === exam.id) }))
       .filter((entry) => entry.papers.length > 0),
-    ({ exam }) => exam.slug,
+    (entry) => entry.exam.slug,
   )
-  // The next exam day only, for the countdown.
-  const next = nextExam(new Date(), undefined, exams.map(({ exam }) => exam.slug))
 
   // The ways of practising a subject, for the panel that opens on a tap (a subject with Week-wise questions offers both).
   const weekwise = await getWeekwise()
@@ -138,7 +140,12 @@ export default async function HomePage() {
     .filter((branch) => branch.stages.length > 0)
 
   const latest = papers.filter((paper) => paper.questionCount > 0).slice(0, LATEST)
+  // The papers most students opened this week; the row stays away until enough did.
+  const week = await getTrending().catch(() => null)
+  const trending = week?.papers.filter(({ paper }) => paper.questionCount > 0).slice(0, TRENDING) ?? []
   const announcements = await getAnnouncements(papers)
+  // The next exam day only, for the countdown: exams with papers on the site.
+  const next = nextExam(new Date(), undefined, exams.map(({ exam }) => exam.slug))
 
   const faq: FaqItem[] = [
     {
@@ -231,8 +238,10 @@ export default async function HomePage() {
       <AnnouncementBar items={announcements} />
 
       {/* ------------------------------------------------------------ Search */}
-      {/* On a phone the lines stack in a column, so "A product by Unknown IITians" can come first, above the countdown. */}
-      <section className={`${SHELL} pt-12 pb-10 text-center max-sm:flex max-sm:flex-col max-sm:items-center lg:pt-16`}>
+      {/* Side by side on a computer: what this is and the search on the left, the next exam on the right. Stacked and centred on a phone. */}
+      <section
+        className={`${SHELL} pt-12 pb-16 text-center lg:pt-16 lg:pb-20`}
+      >
         {/* The next exam day only, counting down: one line above the heading. */}
         {next ? (
           <ExamCountdown
@@ -245,40 +254,23 @@ export default async function HomePage() {
             linkLabel={`${next.names[0].replace(/ reattempt$/, '')} PYQs`}
           />
         ) : null}
-        <ProductBy className="mb-4 max-sm:order-first" />
-        {/* On a phone the heading and the two lines under it are out of sight, but still on the page for search engines and screen readers. */}
-        <h1 className="mx-auto max-w-3xl text-[2rem] leading-[1.15] font-medium text-balance text-ink max-sm:sr-only sm:text-[2.5rem]">
+        <ProductBy className="mb-4" />
+        <h1 className="mx-auto max-w-3xl text-[2rem] leading-[1.15] font-medium text-balance text-ink sm:text-[2.5rem] lg:text-[3.25rem]">
           Your practice space for the IIT Madras BS degree
         </h1>
-        <p className="mx-auto max-w-2xl text-body text-ink-muted max-sm:sr-only sm:mt-3">
+        <p className="mx-auto mt-3 max-w-2xl text-body text-ink-muted">
           Solve{' '}
           <RotatingWords words={['previous year questions', 'chapter-wise questions', 'week-wise questions', 'topic-wise questions']} />{' '}
           with answers and explanations.
         </p>
 
-        {/* Not on a phone: the header has its own search there. */}
-        <form action="/search" method="get" role="search" className="mx-auto mt-7 flex max-w-2xl gap-2 text-left max-sm:hidden">
-          <label className="relative flex-1">
-            <span className="sr-only">Search subjects and questions</span>
-            <MagnifyingGlass
-              size={20}
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-ink-faint"
-            />
-            <input
-              name="q"
-              type="search"
-              placeholder="Search a topic, a subject or a question…"
-              className="h-13 w-full rounded-control border border-rule bg-surface-2 pr-4 pl-12 text-body text-ink transition-colors placeholder:text-ink-faint hover:border-rule-strong focus:border-ink focus:bg-surface focus:outline-none"
-            />
-          </label>
-          <button type="submit" className={buttonClass('primary', 'lg', '!h-13')}>
-            Search
-          </button>
-        </form>
+        {/* Knows the pages: "maths 1 quiz 1" offers Maths 1 Quiz 1 PYQs as it is typed; trending before anything is. */}
+        <div className="mx-auto mt-7 flex max-w-2xl">
+          <QuickSearch placeholder="Search a topic, a subject or a question…" />
+        </div>
 
         {/* From Data Science alone to every branch: the branch types in and out, "BS in" stays. */}
-        <p className="mx-auto mt-5 max-w-2xl text-meta text-ink-muted max-sm:sr-only">
+        <p className="mx-auto mt-5 max-w-2xl text-meta text-ink-muted">
           From one branch to all four:{' '}
           <span className="whitespace-nowrap">
             BS in <RotatingWords words={['Data Science', 'Electronic Systems', 'Management', 'Aeronautics']} />
@@ -308,29 +300,21 @@ export default async function HomePage() {
         </ul>
       </Section>
 
-      {/* ------------------------------------------------------------ Branches */}
-      <Section title="Choose your branch">
-        {/* The same cards as the exams above: each branch's own page, with its levels and courses. */}
-        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {branches.map((branch) => (
-            <li key={branch.slug}>
-              <Link
-                href={paths.program(branch.slug)}
-                // On a phone the art sits above the name, so a long one (Management) fits the half-width card.
-                className="group flex h-full items-center gap-4 rounded-card border border-rule bg-surface p-4 transition-colors hover:border-rule-strong max-sm:flex-col max-sm:items-start max-sm:gap-2"
-              >
-                {branch.icon ? <Art src={branch.icon} size={48} alt={`IITM BS ${branch.label}`} /> : null}
-                <span className="min-w-0 text-card text-ink group-hover:underline group-hover:underline-offset-4">{branch.label}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </Section>
-
       {/* ------------------------------------------- Week-wise important questions */}
       {weekwise.length > 0 ? (
         <Section title="Week-wise important questions" link={{ href: '/weekwise', label: 'All courses' }}>
           <WeekwiseShowcase subjects={weekwise} />
+        </Section>
+      ) : null}
+
+      {/* ---------------------------------------------------- Trending this week */}
+      {trending.length === TRENDING ? (
+        <Section title="Trending this week" link={{ href: '/papers', label: 'All papers' }}>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {trending.map(({ paper, students }) => (
+              <LatestCard key={paper.setId} paper={paper} note={`${students} students this week`} />
+            ))}
+          </ul>
         </Section>
       ) : null}
 
@@ -353,7 +337,7 @@ export default async function HomePage() {
 
       {/* ---------------------------------------------------------- Why here */}
       {/* --------------------------------------------------- The product tour */}
-      <section className={`${SHELL} pb-14`}>
+      <section className={`${SHELL} pb-16 lg:pb-24`}>
         <ProductShowcase />
       </section>
 
@@ -367,14 +351,14 @@ export default async function HomePage() {
         <WhyPractise subjects={subjects.length} since={Math.min(...allYears)} />
       </Section>
 
-      <div className={`${SHELL} pb-14`}>
+      <div className={`${SHELL} pb-16 lg:pb-24`}>
         <Faq items={faq} variant="accordion" />
       </div>
     </>
   )
 }
 
-function LatestCard({ paper }: { paper: PaperEntry }) {
+function LatestCard({ paper, note }: { paper: PaperEntry; note?: string }) {
   // One link for the whole card, named for the paper — not a title and an
   // "Open" button to the same place, eight "Open"s on the page.
   return (
@@ -392,6 +376,7 @@ function LatestCard({ paper }: { paper: PaperEntry }) {
             <p className="mt-0.5 text-meta text-ink-faint tabular-nums">
               <Trail parts={[sittingDate(paper.sessionDate), termName(paper.term)]} />
             </p>
+            {note ? <p className="mt-0.5 text-meta text-ink-muted">{note}</p> : null}
           </div>
         </div>
         <div className="mt-auto flex items-center justify-between gap-3 pt-4">
@@ -423,9 +408,9 @@ function Section({
   children: ReactNode
 }) {
   return (
-    <section className={`${SHELL} pb-14`}>
-      <div className="mb-4 flex items-baseline justify-between gap-4">
-        <h2 className="text-section font-medium text-ink">{title}</h2>
+    <section className={`${SHELL} pb-16 lg:pb-24`}>
+      <div className="mb-6 flex items-baseline justify-between gap-4 lg:mb-8">
+        <h2 className="text-section font-medium text-ink sm:text-[1.75rem] sm:leading-tight lg:text-[2rem]">{title}</h2>
         {link ? (
           <Link
             href={link.href}

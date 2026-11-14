@@ -12,7 +12,7 @@ const POINTS = ['Answer key for every PYQ', 'OPPE PYQs for practice', 'Video sol
  */
 export function FreeBanner() {
   return (
-    <section className={`${SHELL} pt-0 pb-14 sm:pt-20`}>
+    <section className={`${SHELL} pt-0 pb-16 sm:pt-12 lg:pb-24`}>
       <div
         className="relative rounded-[28px] text-(--promo-ink) shadow-[0_18px_40px_-24px_rgba(20,60,10,0.45)]"
         style={{ backgroundImage: 'linear-gradient(100deg, var(--promo-from) 0%, var(--promo-to) 100%)' }}

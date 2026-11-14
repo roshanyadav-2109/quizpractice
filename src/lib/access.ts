@@ -73,6 +73,10 @@ export async function isIpBlocked(ip?: string | null): Promise<boolean> {
  * is not opened.
  */
 export async function openSet(setId: string, userId?: string): Promise<OpenResult> {
+  // LOCAL PREVIEW ONLY (not committed): see getCurrentProfile.
+  if (process.env.NODE_ENV === 'development' && process.env.LOCAL_SIGNED_IN_PREVIEW === '1') {
+    return { allowed: true, openedLastHour: 0, openedToday: 0, reason: null, retryAfter: 0 }
+  }
   if (await isIpBlocked()) {
     return { allowed: false, openedLastHour: 0, openedToday: 0, reason: 'blocked', retryAfter: 3600 }
   }
@@ -176,6 +180,8 @@ export function refusal(result: Pick<OpenResult, 'reason' | 'retryAfter'>): { ti
 
 /** May the signed-in student see this question's explanation? (0034) */
 export async function mayReadQuestion(questionId: string): Promise<boolean> {
+  // LOCAL PREVIEW ONLY (not committed): see getCurrentProfile.
+  if (process.env.NODE_ENV === 'development' && process.env.LOCAL_SIGNED_IN_PREVIEW === '1') return true
   const supabase = await createClient()
   const { data, error } = await supabase.rpc('may_read_question', { p_question: questionId })
   if (error) {

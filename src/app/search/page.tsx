@@ -21,12 +21,15 @@ import { MATCH_LABEL, locateMatch, type MatchIn } from '@/lib/search-snippets'
 import { SHELL, TitleCard } from '@/components/site/Page'
 import { FilterRow, FilterSelect } from '@/components/site/FilterSelect'
 import { Badge, buttonClass } from '@/components/ui/primitives'
-import { ArrowRight, MagnifyingGlass } from '@/components/ui/icons'
+import { ArrowRight } from '@/components/ui/icons'
 import { formatSession } from '@/lib/format'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { SignInButton } from '@/components/site/AuthDialog'
 import { getCurrentProfile } from '@/lib/supabase/server'
 import { noteSearch } from '@/lib/access'
+import { getQuickIndex } from '@/lib/quick-search'
+import { QuickSearch } from '@/components/site/QuickSearch'
+import { quickSearch, type QuickResult } from '@/lib/quick-search/match'
 
 export const dynamic = 'force-dynamic'
 
@@ -62,7 +65,20 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   // Results quote the questions, so searching inside them is for signed-in
   // students, like the papers themselves.
   const profile = term ? await getCurrentProfile() : null
-  if (term && !profile) return <SignInToSearch term={term} />
+  // The pages the words name ("maths 1 quiz 1"), for everyone, signed in or not, above any question results.
+  const pages = term ? quickSearch(await getQuickIndex(), term, 6) : []
+  if (term && !profile)
+    return (
+      <div className={`${SHELL} py-6`}>
+        <TitleCard title="Search questions">
+          <div className="mt-4 flex">
+            <QuickSearch defaultValue={term} placeholder="A subject, an exam, a topic, a value from a table…" />
+          </div>
+        </TitleCard>
+        <PagesFound pages={pages} className="mt-6" />
+        <SignInToSearch term={term} />
+      </div>
+    )
   // Searching counts towards a limit too: results quote the questions.
   if (term && profile && !(await noteSearch(term))) {
     return (
@@ -108,28 +124,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   return (
     <div className={`${SHELL} py-6`}>
       <TitleCard title="Search questions">
-        <form method="get" role="search" className="relative mt-4 flex gap-2">
-          <div className="relative flex-1">
-            <MagnifyingGlass
-              size={20}
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-ink-faint"
-            />
-            <input
-              name="q"
-              type="search"
-              defaultValue={term}
-              autoFocus={!term}
-              aria-label="Search the questions"
-              placeholder="A topic, a keyword, a value from a table…"
-              spellCheck={false}
-              className="h-13 w-full rounded-control border border-rule bg-surface-2 pr-4 pl-12 text-body text-ink transition-colors placeholder:text-ink-faint hover:border-rule-strong focus:border-ink focus:bg-surface focus:outline-none"
-            />
-          </div>
-          <button type="submit" className={buttonClass('primary', 'lg', '!h-13')}>
-            Search
-          </button>
-        </form>
+        <div className="mt-4 flex">
+          <QuickSearch defaultValue={term} autoFocus={!term} placeholder="A subject, an exam, a topic, a value from a table…" />
+        </div>
       </TitleCard>
 
       {!term ? (
@@ -166,6 +163,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
             />
           </FilterRow>
           {hits.length > 0 ? <RememberSearch term={term} /> : null}
+          <PagesFound pages={pages} className="mt-5" />
           <div className="mt-5">
             {hits.length > 0 ? (
               <h2 className="mb-3 text-[1.25rem] leading-tight font-medium text-ink">Results for “{term}”</h2>
@@ -270,12 +268,38 @@ async function BrowseSubjects() {
   )
 }
 
+/** The pages a search names, as plain links, best first. Nothing when none match. */
+function PagesFound({ pages, className = '' }: { pages: QuickResult[]; className?: string }) {
+  if (pages.length === 0) return null
+  return (
+    <section className={className}>
+      <h2 className="mb-3 text-meta text-ink-muted">Pages</h2>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {pages.map((page) => (
+          <li key={page.href}>
+            <Link
+              href={page.href}
+              className="flex h-full items-center justify-between gap-3 rounded-control border border-rule bg-surface px-4 py-3 transition-colors hover:border-rule-strong"
+            >
+              <span className="min-w-0">
+                <span className="block text-ui text-ink">{page.title}</span>
+                <span className="block text-meta text-ink-faint">{page.entry.detail}</span>
+              </span>
+              <ArrowRight size={16} aria-hidden="true" className="shrink-0 text-ink-faint" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function SignInToSearch({ term }: { term: string }) {
   return (
-    <div className={`${SHELL} py-12`}>
+    <div className="py-10">
       <EmptyState
         art="sign-in-required"
-        size="lg"
+        size="md"
         title={`Sign in to search for “${term}”`}
         actions={
           <SignInButton next={`/search?q=${encodeURIComponent(term)}`} className={buttonClass('primary', 'md')}>

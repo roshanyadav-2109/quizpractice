@@ -441,10 +441,6 @@ export class BoardPainter {
   private outputLayers = new Map<string, PageLayer>()
   private listeners = new Set<() => void>()
   private frame = 0
-  /** A notification of the board's followers waiting for the next frame (flush). */
-  private notifyFrame = 0
-  /** When the screen was last drawn (performance.now()). */
-  private lastPaint = -Infinity
 
   constructor(private readonly currentPage: () => BoardPage) {
     // A figure finishing loading changes the picture.
@@ -492,24 +488,8 @@ export class BoardPainter {
    * pen, which shows on an iPad.
    */
   flush = (): void => {
-    const now = performance.now()
-    // At most once a screen refresh: an Apple Pencil can send moves several times a frame, and drawing the whole page for each
-    // one hung an iPad. A move within 8 ms of the last drawing waits for the next frame instead.
-    if (now - this.lastPaint < 8) {
-      this.invalidate()
-      return
-    }
     if (this.frame) cancelAnimationFrame(this.frame)
-    this.frame = 0
-    this.tick(now, false)
-    // Whoever follows the board (the Studio's recording, which repaints a whole video frame) hears of it once a frame, not
-    // once per pen move.
-    if (!this.notifyFrame && typeof requestAnimationFrame !== 'undefined') {
-      this.notifyFrame = requestAnimationFrame(() => {
-        this.notifyFrame = 0
-        for (const listener of this.listeners) listener()
-      })
-    }
+    this.tick(performance.now())
   }
 
   /**
@@ -572,9 +552,8 @@ export class BoardPainter {
     if (laser.length || laserHead) drawLaser(ctx, laser, now, laserHead)
   }
 
-  private tick = (now: number, notify = true): void => {
+  private tick = (now: number): void => {
     this.frame = 0
-    this.lastPaint = now
     const fading = pruneLaser(this.feedback.laser, now)
 
     const screen = this.screen
@@ -587,7 +566,7 @@ export class BoardPainter {
       this.drawFeedback(ctx, now, true)
     }
 
-    if (notify) for (const listener of this.listeners) listener()
+    for (const listener of this.listeners) listener()
     // Keep going while the laser trail is still fading out.
     if (fading) this.invalidate()
   }

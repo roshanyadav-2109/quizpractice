@@ -3,7 +3,7 @@
 create table if not exists public.site_audio_settings (
   id         integer primary key default 1 check (id = 1),
   video_id   text not null default 'qWH6AYyzQJE' check (video_id ~ '^[A-Za-z0-9_-]{11}$'),
-  duration   integer not null default 24 check (duration between 1 and 600),
+  duration   integer not null default 10 check (duration between 1 and 600),
   enabled    boolean not null default false,
   starts_at  timestamptz,
   ends_at    timestamptz,
@@ -14,6 +14,8 @@ create table if not exists public.site_audio_settings (
 insert into public.site_audio_settings (id)
 values (1)
 on conflict (id) do nothing;
+
+update public.site_audio_settings set duration = 10 where id = 1;
 
 alter table public.site_audio_settings enable row level security;
 

@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from 'next'
-import { MusicRoot } from '@/components/music/MusicRoot'
 import { Inter, JetBrains_Mono } from 'next/font/google'
 import './globals.css'
 import { SiteHeader } from '@/components/site/SiteHeader'
@@ -19,14 +18,14 @@ import { ORIGIN, SITE } from '@/lib/seo/site'
 import { siteGraph } from '@/lib/seo/jsonld'
 
 /**
- * Everything that is words or numbers, in Inter (as on unknowniitians.com):
- * regular for text, medium for headings, light for large display lines and
- * quiet secondary copy, semibold for the result page's headline figures.
+ * Everything that is words or numbers: regular for text, medium for headings,
+ * light for large display lines and quiet secondary copy. Nothing heavier is
+ * ever used, so nothing heavier is loaded.
  */
 const inter = Inter({
   variable: '--font-inter',
   subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700'],
+  weight: ['300', '400', '500', '600'],
   display: 'swap',
 })
 
@@ -50,7 +49,7 @@ export const metadata: Metadata = {
     template: `%s | ${SITE.name}`,
   },
   description: SITE.description,
-  applicationName: SITE.siteName,
+  applicationName: SITE.name,
   authors: [{ name: SITE.publisher, url: SITE.publisherUrl }],
   creator: SITE.publisher,
   publisher: SITE.publisher,
@@ -59,7 +58,7 @@ export const metadata: Metadata = {
   // own and point them all at the home page. Each page sets its own.
   openGraph: {
     type: 'website',
-    siteName: SITE.siteName,
+    siteName: SITE.name,
     locale: SITE.locale,
     title: 'IITM BS PYQ — Previous Year Question Papers with Answers',
     description: SITE.description,
@@ -139,8 +138,6 @@ export default function RootLayout({
         <OfflineBanner />
         {/* A one-time announcement of the study music, on public pages only. */}
         <MusicPromo />
-        {/* The study music, once for the whole site: a song plays on from one paper to the next. */}
-        <MusicRoot />
       </body>
     </html>
   )

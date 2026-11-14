@@ -557,7 +557,8 @@ async function readSetRows(db: Pick<typeof publicClient, 'from'>, setId: string,
       .from('questions')
       .select(`*, options:question_options(${optionColumns})`)
       .eq('set_id', setId)
-      .eq('status', 'published')
+      // LOCAL PREVIEW ONLY (not committed): draft important questions in learning mode.
+      .in('status', process.env.NODE_ENV === 'development' && process.env.IMPORTANT_PREVIEW_DRAFTS === '1' ? ['published', 'draft'] : ['published'])
       .order('number'),
   ])
   return row?.paper ? { row, questions: (questions ?? []) as unknown[] } : null
@@ -573,7 +574,9 @@ function readPublishedSet(setId: string, includeAnswers: boolean) {
     async (id: string, answers: boolean) => {
       // Questions are not readable with the anon key (0035): the server reads them with its own.
       const rows = await readSetRows(contentClient(), id, answers)
-      return rows && rows.row.paper?.status === 'published' ? rows : null
+      // LOCAL PREVIEW ONLY (not committed): draft important questions in learning mode.
+      const localDraft = process.env.NODE_ENV === 'development' && process.env.IMPORTANT_PREVIEW_DRAFTS === '1'
+      return rows && (rows.row.paper?.status === 'published' || localDraft) ? rows : null
     },
     ['qp-shared', 'set'],
     { tags: [TAG.catalogue, TAG.set(setId)], revalidate: 24 * 60 * 60 },

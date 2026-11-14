@@ -123,7 +123,7 @@ export function WelcomeAudio() {
         }
         if (!alive || !value.enabled || !value.videoId || !isWithinSchedule(value.startsAt ?? null, value.endsAt ?? null)) return
         sessionStorage.setItem(TAB_KEY, '1')
-        config.current = { videoId: value.videoId, duration: Math.min(Math.max(value.duration ?? 24, 1), 600) }
+        config.current = { videoId: value.videoId, duration: Math.min(Math.max(value.duration ?? 10, 1), 600) }
         window.addEventListener('pointerdown', onFirstGesture, { once: true, passive: true })
         window.addEventListener('keydown', onFirstGesture, { once: true, passive: true })
         void play()

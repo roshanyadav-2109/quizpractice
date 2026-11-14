@@ -166,7 +166,7 @@ export function MegaNav({ items }: { items: MenuItem[] }) {
             if ((event.target as HTMLElement).closest('a')) close()
           }}
         >
-          <div className="mx-auto grid max-h-[80vh] w-full max-w-[85rem] grid-cols-[17.5rem_minmax(0,1fr)] gap-6 overflow-y-auto px-8 py-6">
+          <div className="mx-auto grid max-h-[80vh] w-full max-w-[100rem] grid-cols-[17.5rem_minmax(0,1fr)] gap-6 overflow-y-auto px-8 py-6">
             <ul className="flex flex-col gap-1 border-r border-rule pr-6">
               {item.columns.map((entry) => {
                 const active = entry.key === current?.key
