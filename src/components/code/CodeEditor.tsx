@@ -242,6 +242,7 @@ export function CodeEditor({
   fill = false,
   language = 'python',
   fontSize = 14,
+  readOnly = false,
 }: {
   value: string
   onChange: (v: string) => void
@@ -255,11 +256,15 @@ export function CodeEditor({
   language?: EditorLanguage
   /** Text size in pixels. */
   fontSize?: number
+  /** The code can be read and selected but not changed (a submitted or revealed answer). */
+  readOnly?: boolean
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
   const preRef = useRef<HTMLPreElement>(null)
   // Selection to apply after a programmatic value change (controlled textarea).
   const pendingSelection = useRef<[number, number] | null>(null)
+  // Escape was pressed: the next Tab leaves the box instead of indenting.
+  const leaving = useRef(false)
 
   const html = useMemo(() => highlight(value, language), [value, language])
 
@@ -287,6 +292,10 @@ export function CodeEditor({
   function apply(next: string, selStart: number, selEnd = selStart) {
     pendingSelection.current = [selStart, selEnd]
     onChange(next)
+    // If the change was not taken (nothing was drawn again), the selection is not kept for some later, unrelated draw.
+    window.setTimeout(() => {
+      pendingSelection.current = null
+    }, 0)
   }
 
   /**
@@ -319,6 +328,17 @@ export function CodeEditor({
     // A word still being composed (a phone keyboard's suggestion, an input method): the keyboard owns the text until it
     // is done; changing it here doubled letters and threw the caret about.
     if (e.nativeEvent.isComposing || e.keyCode === 229) return
+    if (readOnly) return
+    // Tab indents, so the keyboard could never leave the box: Escape, then Tab (or Shift+Tab), moves on.
+    if (e.key === 'Escape') {
+      leaving.current = true
+      return
+    }
+    if (e.key === 'Tab' && leaving.current) {
+      leaving.current = false
+      return
+    }
+    if (e.key !== 'Shift') leaving.current = false
     const el = e.currentTarget
     const start = el.selectionStart
     const end = el.selectionEnd
@@ -519,6 +539,7 @@ export function CodeEditor({
       <textarea
         ref={ref}
         value={value}
+        readOnly={readOnly}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}
         onScroll={syncScroll}

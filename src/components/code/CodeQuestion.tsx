@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { CodeEditor } from '@/components/code/CodeEditor'
 import { SchemaDiagram } from '@/components/code/SchemaDiagram'
 import { CaretDown, Play } from '@/components/ui/icons'
@@ -68,7 +68,16 @@ export function CodeQuestion({
   const [tab, setTab] = useState<'question' | 'tests' | 'solution'>('question')
   const [busy, setBusy] = useState<'run' | 'submit' | null>(null)
   const [result, setResult] = useState<{ scope: 'visible' | 'all'; check: CheckResult } | null>(null)
-  const [fontSize, setFontSize] = useState(14)
+  // On a touch screen the text is at least 16 px: below that, iPhone Safari zooms the whole page in when the box is tapped,
+  // and the caret and the keyboard end up off the screen.
+  // Known only in the browser (the server's page says false, and the browser corrects it after its first draw).
+  const touch = useSyncExternalStore(
+    () => () => undefined,
+    () => window.matchMedia('(pointer: coarse)').matches,
+    () => false,
+  )
+  const [chosenSize, setFontSize] = useState(14)
+  const fontSize = touch ? Math.max(16, chosenSize) : chosenSize
   // On phones the editor is a sheet pulled up from the bottom, as on the OPPE site, so the
   // question keeps the whole screen; closed until tapped.
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -161,11 +170,11 @@ export function CodeQuestion({
           <span className="text-meta font-medium text-ink">{LANGUAGE_LABEL[spec.language]}</span>
           <div className="ml-auto flex items-center gap-3">
             <div className="flex items-center rounded-control border border-rule" aria-label="Editor text size">
-              <button type="button" onClick={() => setFontSize((s) => Math.max(11, s - 1))} className="h-8 w-8 text-ink-muted hover:text-ink" aria-label="Smaller text">
+              <button type="button" onClick={() => setFontSize((s) => Math.max(touch ? 16 : 11, Math.max(touch ? 16 : 11, s) - 1))} className="h-8 w-8 text-ink-muted hover:text-ink" aria-label="Smaller text">
                 −
               </button>
               <span className="w-6 text-center text-micro tabular-nums text-ink">{fontSize}</span>
-              <button type="button" onClick={() => setFontSize((s) => Math.min(22, s + 1))} className="h-8 w-8 text-ink-muted hover:text-ink" aria-label="Larger text">
+              <button type="button" onClick={() => setFontSize((s) => Math.min(22, Math.max(touch ? 16 : 11, s) + 1))} className="h-8 w-8 text-ink-muted hover:text-ink" aria-label="Larger text">
                 +
               </button>
             </div>
@@ -185,6 +194,7 @@ export function CodeQuestion({
           <CodeEditor
             value={value}
             onChange={(next) => !disabled && onChange(next)}
+            readOnly={disabled}
             language={editorLanguage(spec.language)}
             ariaLabel={sqlLike ? 'Your query' : 'Your code'}
             fill
