@@ -226,6 +226,10 @@ const boxClass = 'px-4 py-3 font-mono leading-relaxed [tab-size:4]'
  *    line ending in `:` `(` `[` `{` (so Python blocks indent automatically).
  *  - Tab / Shift+Tab indent / dedent the cursor line or the whole selection.
  *  - Backspace inside leading whitespace deletes a full indent level.
+ *  - Brackets and quotes close themselves, are typed over, and wrap a selection; Enter between brackets opens a block.
+ *  - Ctrl+/ comments, Ctrl+] and Ctrl+[ indent, Alt+Up/Down move lines, Alt+Shift+Up/Down duplicate them,
+ *    Ctrl+Shift+K deletes them, Home goes to the first letter; Ctrl+Z, Ctrl+Y and Ctrl+A are the browser's own.
+ *  - Copy, cut, paste and drag-and-drop are off: the code is typed here.
  * A highlighted layer sits behind a transparent textarea for syntax colour.
  */
 export function CodeEditor({
@@ -319,6 +323,128 @@ export function CodeEditor({
     const start = el.selectionStart
     const end = el.selectionEnd
 
+    const mod = e.ctrlKey || e.metaKey
+    const lineEndOf = (pos: number) => {
+      const at = value.indexOf('\n', pos)
+      return at < 0 ? value.length : at
+    }
+    // The whole lines the selection touches.
+    const blockFrom = lineStartOf(value, start)
+    const blockTo = lineEndOf(end > start && value[end - 1] === '\n' ? end - 1 : end)
+
+    // Ctrl+/ — comment or uncomment the line or the selected lines
+    if (mod && !e.shiftKey && !e.altKey && e.key === '/') {
+      e.preventDefault()
+      const mark = language === 'sql' ? '--' : language === 'c-like' ? '//' : '#'
+      const lines = value.slice(blockFrom, blockTo).split('\n')
+      const filled = lines.filter((line) => line.trim() !== '')
+      const all = filled.length > 0 && filled.every((line) => line.trimStart().startsWith(mark))
+      const depth = Math.min(...(filled.length ? filled : ['']).map((line) => line.length - line.trimStart().length))
+      const out = lines
+        .map((line) => {
+          if (line.trim() === '') return line
+          if (all) return line.replace(new RegExp(`^(\\s*)${mark.replace(/[/]/g, '\\/')} ?`), '$1')
+          return line.slice(0, depth) + mark + ' ' + line.slice(depth)
+        })
+        .join('\n')
+      // A caret stays where it was in its line; a selection covers the lines.
+      const grew = out.length - (blockTo - blockFrom)
+      if (start === end) edit(el, blockFrom, blockTo, out, Math.max(blockFrom, start + grew))
+      else edit(el, blockFrom, blockTo, out, blockFrom, blockFrom + out.length)
+      return
+    }
+
+    // Ctrl+] / Ctrl+[ — indent / dedent the lines
+    if (mod && !e.altKey && (e.key === ']' || e.key === '[')) {
+      e.preventDefault()
+      const lines = value.slice(blockFrom, blockTo).split('\n')
+      const out = lines.map((line) => (e.key === ']' ? INDENT + line : line.replace(/^( {1,4}|\t)/, ''))).join('\n')
+      if (start === end) edit(el, blockFrom, blockTo, out, Math.max(blockFrom, start + out.length - (blockTo - blockFrom)))
+      else edit(el, blockFrom, blockTo, out, blockFrom, blockFrom + out.length)
+      return
+    }
+
+    // Alt+Shift+Down / Alt+Shift+Up — duplicate the lines below / above
+    if (e.altKey && e.shiftKey && !mod && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault()
+      const block = value.slice(blockFrom, blockTo)
+      if (e.key === 'ArrowDown') edit(el, blockTo, blockTo, '\n' + block, start + block.length + 1, end + block.length + 1)
+      else edit(el, blockFrom, blockFrom, block + '\n', start, end)
+      return
+    }
+
+    // Alt+Down / Alt+Up — move the lines down / up
+    if (e.altKey && !e.shiftKey && !mod && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault()
+      const block = value.slice(blockFrom, blockTo)
+      if (e.key === 'ArrowUp') {
+        if (blockFrom === 0) return
+        const prevFrom = lineStartOf(value, blockFrom - 1)
+        const prev = value.slice(prevFrom, blockFrom - 1)
+        edit(el, prevFrom, blockTo, block + '\n' + prev, start - prev.length - 1, end - prev.length - 1)
+      } else {
+        if (blockTo >= value.length) return
+        const nextTo = lineEndOf(blockTo + 1)
+        const next = value.slice(blockTo + 1, nextTo)
+        edit(el, blockFrom, nextTo, next + '\n' + block, start + next.length + 1, end + next.length + 1)
+      }
+      return
+    }
+
+    // Ctrl+Shift+K — delete the lines
+    if (mod && e.shiftKey && (e.key === 'K' || e.key === 'k')) {
+      e.preventDefault()
+      const to = blockTo < value.length ? blockTo + 1 : blockTo
+      const from = blockTo < value.length ? blockFrom : Math.max(0, blockFrom - 1)
+      edit(el, from, to, '', Math.min(from, value.length - (to - from)))
+      return
+    }
+
+    // Home — the first letter of the line, then its very start
+    if (e.key === 'Home' && !mod && !e.altKey) {
+      const lead = (value.slice(blockFrom).match(/^[ \t]*/) || [''])[0].length
+      const target = start === blockFrom + lead ? blockFrom : blockFrom + lead
+      e.preventDefault()
+      if (e.shiftKey) el.setSelectionRange(Math.min(target, end), Math.max(target, end), target < end ? 'backward' : 'forward')
+      else el.setSelectionRange(target, target)
+      return
+    }
+
+    // Brackets and quotes — the closing one is added, typed over, and a selection is wrapped
+    const PAIRS: Record<string, string> = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'" }
+    if (!mod && !e.altKey && e.key.length === 1) {
+      const after = value[start] ?? ''
+      // Typing the closing one that is already there steps over it.
+      if (start === end && (e.key === ')' || e.key === ']' || e.key === '}' || e.key === '"' || e.key === "'") && after === e.key) {
+        e.preventDefault()
+        el.setSelectionRange(start + 1, start + 1)
+        return
+      }
+      const close = PAIRS[e.key]
+      if (close) {
+        if (start !== end) {
+          e.preventDefault()
+          edit(el, start, end, e.key + value.slice(start, end) + close, start + 1, end + 1)
+          return
+        }
+        const quote = e.key === '"' || e.key === "'"
+        const before = value[start - 1] ?? ''
+        // Not inside a word (it's, don't), and only before a gap or a closing bracket.
+        if ((!quote || !/\w/.test(before)) && (after === '' || /[\s)\]}:,;]/.test(after))) {
+          e.preventDefault()
+          edit(el, start, end, e.key + close, start + 1)
+          return
+        }
+      }
+    }
+
+    // Backspace between an empty pair removes both
+    if (e.key === 'Backspace' && start === end && start > 0 && PAIRS[value[start - 1]] === value[start] && value[start] !== undefined) {
+      e.preventDefault()
+      edit(el, start - 1, start + 1, '', start - 1)
+      return
+    }
+
     // Enter — auto-indent
     if (e.key === 'Enter') {
       e.preventDefault()
@@ -328,6 +454,11 @@ export function CodeEditor({
       const trimmedRight = lineToCursor.replace(/[ \t]+$/, '')
       const extra = /[:([{]$/.test(trimmedRight) ? INDENT : ''
       const insert = '\n' + indent + extra
+      const closing = value[end] ?? ''
+      if (extra && start === end && ((trimmedRight.endsWith('(') && closing === ')') || (trimmedRight.endsWith('[') && closing === ']') || (trimmedRight.endsWith('{') && closing === '}'))) {
+        edit(el, start, end, insert + '\n' + indent, start + insert.length)
+        return
+      }
       edit(el, start, end, insert, start + insert.length)
       return
     }
@@ -391,6 +522,11 @@ export function CodeEditor({
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}
         onScroll={syncScroll}
+        onCopy={(e) => e.preventDefault()}
+        onCut={(e) => e.preventDefault()}
+        onPaste={(e) => e.preventDefault()}
+        onDrop={(e) => e.preventDefault()}
+        onDragStart={(e) => e.preventDefault()}
         placeholder={placeholder}
         aria-label={ariaLabel}
         spellCheck={false}
