@@ -266,6 +266,11 @@ export function CodeEditor({
       ref.current.selectionEnd = e
       pendingSelection.current = null
     }
+    // The coloured layer follows the box after every change (an undo or a paste can move it without a scroll event).
+    if (ref.current && preRef.current) {
+      preRef.current.scrollTop = ref.current.scrollTop
+      preRef.current.scrollLeft = ref.current.scrollLeft
+    }
   })
 
   function syncScroll() {
@@ -280,9 +285,36 @@ export function CodeEditor({
     onChange(next)
   }
 
+  /**
+   * Replaces `from..to` with `text` the way typing would, then puts the selection at `selStart..selEnd`. Done through the
+   * browser's own edit command, so the caret is scrolled into view (a caret set from code is not: after Enter on the
+   * last visible line it used to sit out of sight below the box), Ctrl+Z undoes it step by step, and the caret never
+   * jumps to the end. Where the browser refuses the command, the value is set from code as before.
+   */
+  function edit(el: HTMLTextAreaElement, from: number, to: number, text: string, selStart: number, selEnd = selStart) {
+    const wanted = value.slice(0, from) + text + value.slice(to)
+    el.focus()
+    el.setSelectionRange(from, to)
+    let done = false
+    try {
+      done = text === '' ? from === to || document.execCommand('delete') : document.execCommand('insertText', false, text)
+    } catch {
+      done = false
+    }
+    if (done && el.value === wanted) {
+      el.setSelectionRange(selStart, selEnd)
+      syncScroll()
+      return
+    }
+    apply(wanted, selStart, selEnd)
+  }
+
   const lineStartOf = (text: string, pos: number) => text.lastIndexOf('\n', pos - 1) + 1
 
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    // A word still being composed (a phone keyboard's suggestion, an input method): the keyboard owns the text until it
+    // is done; changing it here doubled letters and threw the caret about.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
     const el = e.currentTarget
     const start = el.selectionStart
     const end = el.selectionEnd
@@ -296,8 +328,7 @@ export function CodeEditor({
       const trimmedRight = lineToCursor.replace(/[ \t]+$/, '')
       const extra = /[:([{]$/.test(trimmedRight) ? INDENT : ''
       const insert = '\n' + indent + extra
-      const next = value.slice(0, start) + insert + value.slice(end)
-      apply(next, start + insert.length)
+      edit(el, start, end, insert, start + insert.length)
       return
     }
 
@@ -314,25 +345,19 @@ export function CodeEditor({
           const outLines = lines.map((l) => l.replace(/^( {1,4}|\t)/, ''))
           const removedFirst = lines[0].length - outLines[0].length
           const out = outLines.join('\n')
-          const next = value.slice(0, blockStart) + out + value.slice(end)
-          apply(next, Math.max(blockStart, start - removedFirst), blockStart + out.length)
+          edit(el, blockStart, end, out, Math.max(blockStart, start - removedFirst), blockStart + out.length)
         } else {
           const out = lines.map((l) => INDENT + l).join('\n')
-          const next = value.slice(0, blockStart) + out + value.slice(end)
-          apply(next, start + INDENT.length, blockStart + out.length)
+          edit(el, blockStart, end, out, start + INDENT.length, blockStart + out.length)
         }
         return
       }
 
       if (e.shiftKey) {
         const lead = (value.slice(blockStart).match(/^( {1,4}|\t)/) || [''])[0]
-        if (lead) {
-          const next = value.slice(0, blockStart) + value.slice(blockStart + lead.length)
-          apply(next, Math.max(blockStart, start - lead.length))
-        }
+        if (lead) edit(el, blockStart, blockStart + lead.length, '', Math.max(blockStart, start - lead.length))
       } else {
-        const next = value.slice(0, start) + INDENT + value.slice(end)
-        apply(next, start + INDENT.length)
+        edit(el, start, end, INDENT, start + INDENT.length)
       }
       return
     }
@@ -343,9 +368,8 @@ export function CodeEditor({
       const before = value.slice(ls, start)
       if (before.length > 0 && /^ +$/.test(before)) {
         const removeLen = ((before.length - 1) % INDENT.length) + 1
-        const next = value.slice(0, start - removeLen) + value.slice(end)
-        apply(next, start - removeLen)
         e.preventDefault()
+        edit(el, start - removeLen, end, '', start - removeLen)
       }
     }
   }
@@ -372,6 +396,8 @@ export function CodeEditor({
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"
+        autoComplete="off"
+        data-gramm="false"
         rows={fill ? undefined : minRows}
         wrap="off"
         className={`relative block w-full bg-transparent text-transparent caret-ink placeholder:text-ink-faint focus:outline-none ${boxClass} ${fill ? 'h-full resize-none' : 'resize-y'}`}
