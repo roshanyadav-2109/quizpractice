@@ -234,7 +234,13 @@ def send(text: str) -> int:
         f.write(text.strip() + '\n')
     hermes = os.environ.get('JARVIS_HERMES') or shutil.which('hermes') or os.path.expanduser('~/.local/bin/hermes')
     try:
-        ok = subprocess.run([hermes, 'send', '--to', os.environ.get('JARVIS_SEND_TO', 'whatsapp'), '--quiet', '--file', path],
+        # His own chat, as the messaging program lists it (a bare "whatsapp" needs a home channel, and none is set).
+        target = os.environ.get('JARVIS_SEND_TO')
+        if not target:
+            listed = subprocess.run([hermes, 'send', '--list', 'whatsapp'], timeout=60, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            found = re.findall(r'^\s*(whatsapp:[^\[\n]+?)\s*\[[^\]]+\]\s*$', listed.stdout.decode('utf-8', 'replace'), re.M)
+            target = found[0].strip() if len(found) == 1 else 'whatsapp'
+        ok = subprocess.run([hermes, 'send', '--to', target, '--quiet', '--file', path],
                             timeout=120, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE).returncode == 0
     except (OSError, subprocess.SubprocessError):
         ok = False
