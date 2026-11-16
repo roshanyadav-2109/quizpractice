@@ -1,0 +1,30 @@
+# Passes what arrives on the local socket to the database's port on this machine, and nothing else (deploy/numbers/README.md).
+# The database still asks for the counts-only role's password.
+[Unit]
+Description=Quiz Space numbers: local socket to the database
+Requires=qs-numbers-db.socket
+After=qs-numbers-db.socket
+
+[Service]
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=120 127.0.0.1:5432
+DynamicUser=yes
+IPAddressDeny=any
+IPAddressAllow=127.0.0.1
+RestrictAddressFamilies=AF_INET AF_UNIX
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+MemoryMax=64M
+TasksMax=16
