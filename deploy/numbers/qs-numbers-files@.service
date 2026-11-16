@@ -1,0 +1,40 @@
+# One run per request: reads the access logs and answers with counts (deploy/numbers/README.md). No network, read-only disk.
+# It runs as root only because the logs are closed to everyone else; the one capability it keeps is the one to read files.
+[Unit]
+Description=Quiz Space numbers: one day's log summary
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/usr/bin/python3 -I /srv/qs-numbers/qs-numbers-files.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+RuntimeMaxSec=180
+Nice=15
+CPUQuota=100%
+MemoryMax=768M
+TasksMax=8
+PrivateNetwork=yes
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+InaccessiblePaths=-/etc/wireguard -/etc/caddy -/etc/fail2ban -/etc/ssh -/etc/quizspace-cf.env -/etc/qs-numbers -/etc/shadow -/etc/gshadow -/var/lib/docker -/run/docker.sock -/run/containerd -/srv/quizspace -/srv/supabase -/srv/supabase-standby -/srv/ssp-supabase -/srv/ssp-backups -/srv/ssp-dashboard -/srv/java-runner -/srv/jitsi -/srv/tid -/srv/tid-db -/srv/iitmbs -/srv/quizspace-static-pool
