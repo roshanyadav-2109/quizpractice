@@ -1,0 +1,39 @@
+# On the Oracle machine: one run per request. It holds the key, so the assistant never does, and it may talk to one address only:
+# the counts address on the Quiz Space machine's private link (deploy/numbers/README.md).
+[Unit]
+Description=Quiz Space numbers: one request to the counts address
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/local/lib/qs-numbers/qs-numbers-relay.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+DynamicUser=yes
+LoadCredential=key:/etc/qs-numbers/key
+RuntimeMaxSec=200
+IPAddressDeny=any
+IPAddressAllow=10.66.0.1
+RestrictAddressFamilies=AF_INET AF_UNIX AF_NETLINK
+MemoryMax=128M
+TasksMax=8
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+TemporaryFileSystem=/srv:ro
+InaccessiblePaths=-/etc/wireguard -/etc/qs-numbers -/etc/ssh
