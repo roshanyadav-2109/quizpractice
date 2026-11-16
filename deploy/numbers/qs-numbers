@@ -1,0 +1,301 @@
+#!/usr/bin/env python3
+"""qs-numbers: Quiz Space numbers for the owner, at the moment he asks (deploy/numbers/README.md).
+
+Runs on the Oracle machine. It asks the local relay, which asks the counts address on the Quiz Space machine, and prints the
+figures as a report in plain lines. Nothing here works anything out beyond adding up the days of a week: every figure is one the
+Quiz Space machine counted. Nothing runs it on a schedule.
+
+    qs-numbers today                 today so far
+    qs-numbers yesterday
+    qs-numbers 2026-11-14            that day
+    qs-numbers week                  the last 7 days, one line a day
+    qs-numbers days 14               the last 14 days (at most 31)
+    qs-numbers check                 is the counts address reachable
+
+    --send     send the report to him on WhatsApp word for word, and say so
+    --json     the figures as they arrived
+"""
+
+import datetime
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+
+IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
+SOCKET = os.environ.get('QS_NUMBERS_SOCKET', '/run/qs-numbers/relay.sock')
+OUTBOX = os.environ.get('QS_NUMBERS_OUTBOX', os.path.expanduser('~/work/.numbers'))
+STUDY = (('practice_answers_saved', 'practice answers saved'), ('exam_saves', 'exam saves'), ('solutions_opened', 'solutions opened'),
+         ('video_solutions_played', 'video solutions played'), ('mistakes_reviewed', 'mistakes reviewed'), ('code_runs', 'code runs'),
+         ('music_searches', 'music searches'), ('music_reports', 'songs played'))
+
+
+def ask(line: str) -> dict:
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(200)
+            s.connect(SOCKET)
+            s.sendall(line.encode() + b'\n')
+            s.shutdown(socket.SHUT_WR)
+            parts = []
+            while True:
+                chunk = s.recv(65536)
+                if not chunk:
+                    break
+                parts.append(chunk)
+    except OSError as e:
+        return {'error': 'the relay on this machine did not answer (%s)' % e.__class__.__name__}
+    try:
+        value = json.loads(b''.join(parts))
+    except ValueError:
+        return {'error': 'the relay on this machine sent no answer'}
+    return value if isinstance(value, dict) else {'error': 'the relay on this machine sent no answer'}
+
+
+def n(value) -> str:
+    return f'{value:,}' if isinstance(value, (int, float)) and not isinstance(value, bool) else '?'
+
+
+def people(count, word: str = 'student') -> str:
+    return '%s %s%s' % (n(count), word, '' if count == 1 else 's')
+
+
+def source_name(text: str) -> str:
+    """A sign-up's source as the site recorded it: 'auto: google' is what it worked out by itself, 'ref: sun' is a tag on a link."""
+    if text.startswith('auto: '):
+        return text[6:]
+    if text.startswith('ref: '):
+        return 'link tag ' + text[5:]
+    return text
+
+
+def pretty(day: datetime.date) -> str:
+    return '%s %d %s %d' % (day.strftime('%a'), day.day, day.strftime('%b'), day.year)
+
+
+def pairs(items, most: int) -> str:
+    """'name 12, other 3', the biggest first, and how many were left out."""
+    items = list(items)
+    shown = ', '.join('%s %s' % (k, n(v)) for k, v in items[:most])
+    return shown + (', and %d more' % (len(items) - most) if len(items) > most else '')
+
+
+def hours(by_hour: dict) -> str:
+    return ', '.join('%sh %s' % (h, n(v)) for h, v in sorted(by_hour.items()) if v) or 'none'
+
+
+def numbered(rows, most: int) -> list[str]:
+    return ['%d. %s: %s' % (i + 1, name, n(count)) for i, (name, count) in enumerate(list(rows)[:most])]
+
+
+def day_report(d: dict) -> str:
+    day = datetime.date.fromisoformat(d['day'])
+    site, db = d.get('site') or {}, d.get('database') or {}
+    counted = d.get('counted_at', '')[11:]
+    out = ['Quiz Space, %s (%s), counted at %s' % ('today so far' if d.get('is_today') else 'the whole day', pretty(day), counted), '']
+
+    out.append('VISITORS (from the server logs)')
+    if 'error' in site:
+        out.append('Not available: %s.' % site['error'])
+    else:
+        cover = site.get('coverage') or {}
+        if d.get('is_today'):
+            out.append('The logs cover %s to %s.' % (cover.get('first') or '?', cover.get('last') or '?'))
+        elif not cover.get('complete'):
+            out.append('The logs for this day are not complete: they cover %s to %s.' % (cover.get('first') or '?', cover.get('last') or '?'))
+        out.append('Real visitors: %s (India %s, on phones %s)' % (n(site.get('real_visitors')), n(site.get('real_visitors_india')),
+                                                                 n(site.get('real_visitors_on_phones'))))
+        out.append('Visitors who studied: %s' % n(site.get('visitors_who_studied')))
+        out.append('Page views: %s' % n(site.get('page_views')))
+        if site.get('sources'):
+            out.append('Came from: ' + pairs(site['sources'].items(), 12))
+        if len(site.get('countries') or {}) > 1:
+            out.append('Countries: ' + pairs(site['countries'].items(), 6))
+        out.append('Visitors by hour: ' + hours(site.get('real_visitors_by_hour') or {}))
+        out.append('Studying by hour: ' + hours(site.get('studying_by_hour') or {}))
+        study = site.get('study') or {}
+        done = [(label, study[key]) for key, label in STUDY if study.get(key)]
+        done += [(key.replace('_', ' '), v) for key, v in study.items() if v and key not in dict(STUDY)]
+        if done:
+            out.append('What they did: ' + ', '.join('%s %s' % (label, n(v)) for label, v in done))
+        if site.get('top_pages'):
+            out += ['', 'TOP PAGES (views)'] + numbered(site['top_pages'].items(), 10)
+        if site.get('landing_pages'):
+            out += ['', 'FIRST PAGE THEY LANDED ON'] + numbered(site['landing_pages'].items(), 8)
+
+    out += ['', 'STUDENTS (from the database, exact)']
+    if 'error' in db:
+        out.append('Not available: %s.' % db['error'])
+    else:
+        out.append('New sign-ups: %s (all accounts: %s)' % (n(db.get('signups')), n(db.get('accounts_total'))))
+        if db.get('signups'):
+            out.append('Sign-ups by hour: ' + hours(db.get('signups_by_hour') or {}))
+            sources = [(source_name(str(x[0])), x[1]) for x in db.get('signup_sources') or []]
+            missing = db.get('signups', 0) - db.get('signups_with_a_source_row', 0)
+            if missing > 0:
+                sources.append(('no source row', missing))
+            if sources:
+                out.append('Sign-ups came from: ' + pairs(sources, 12))
+        out.append('Students active: %s' % n(db.get('students_active')))
+        out.append('Papers opened: %s, by %s' % (n(db.get('papers_opened')), people(db.get('students_who_opened_a_paper'))))
+        if db.get('papers_opened'):
+            out.append('Papers opened by hour: ' + hours(db.get('papers_opened_by_hour') or {}))
+        out.append('Exams submitted: %s, by %s' % (n(db.get('exams_submitted')), people(db.get('students_who_submitted_an_exam'))))
+        out.append('Practice sets saved: %s, by %s' % (n(db.get('practice_sets_saved')), people(db.get('students_who_practised'))))
+        out.append('Video solutions played: %s' % n(db.get('video_solutions_played')))
+        out.append('PDF downloads: %s' % n(db.get('pdf_downloads')))
+        shares = db.get('share_links') or {}
+        if shares:
+            out.append('Share links: %s opened, %s on the site, %s' % (n(shares.get('view', 0)), people(shares.get('arrive', 0), 'arrival'),
+                                                                       people(shares.get('signin', 0), 'sign-in')))
+        for title, key in (('TOP SUBJECTS (papers opened)', 'top_subjects'), ('TOP EXAMS (papers opened)', 'top_exam_types'),
+                           ('TOP LEVELS (papers opened)', 'top_levels')):
+            if db.get(key):
+                out += ['', title] + numbered([tuple(x) for x in db[key]], 10)
+
+    if 'error' not in site:
+        out += ['', 'SERVER']
+        out.append('Requests answered: %s, of which bots and scripts %s' % (n(site.get('requests')), n(site.get('bot_requests'))))
+        if site.get('bots'):
+            out.append('Bots: ' + pairs(site['bots'].items(), 6))
+        out.append('Page fetches by programs that never ran the site: %s' % n(site.get('page_fetches_that_never_ran_the_site')))
+        status = site.get('status') or {}
+        out.append('Answers by kind: ' + ', '.join('%s %s' % (k, n(v)) for k, v in sorted(status.items())))
+        errors = site.get('server_errors_by_path') or {}
+        out.append('Server errors: %s%s' % (n(status.get('5xx', 0)), ' (' + pairs(errors.items(), 5) + ')' if errors else ''))
+        speed = site.get('speed')
+        if speed:
+            out.append('Speed, measured %s to %s: in a typical minute 95 of 100 requests were answered within %s ms. The slowest minute was '
+                       '%s ms at %s, a minute with %s (one long download can do that in a quiet minute). Busiest minute: %s requests '
+                       'at %s.' % (speed['from'], speed['to'], n(speed['p95_ms_typical_minute']), n(speed['p95_ms_slowest_minute']),
+                                   speed['slowest_minute_at'], people(speed.get('requests_in_slowest_minute'), 'request'),
+                                   n(speed['requests_in_busiest_minute']), speed['busiest_minute_at']))
+        else:
+            out.append('Speed: not kept for this day (the speed record holds the last 24 hours).')
+
+    out += ['', 'Visitor figures come from the logs and are close, not exact. The database figures are exact.']
+    return '\n'.join(out)
+
+
+def days_report(days: list[dict]) -> str:
+    counted = (days[-1].get('counted_at') or '')[11:] if days else ''
+    out = ['Quiz Space, the last %d days, counted at %s' % (len(days), counted), '']
+    totals = {'visitors': 0, 'studied': 0, 'signups': 0, 'opened': 0, 'exams': 0, 'answers': 0, 'errors': 0}
+    full = 0
+    for d in days:
+        day = datetime.date.fromisoformat(d['day'])
+        site, db = d.get('site') or {}, d.get('database') or {}
+        parts = []
+        if 'error' in site:
+            parts.append('visitors not available (%s)' % site['error'])
+        else:
+            parts.append('visitors %s (studied %s)' % (n(site.get('real_visitors')), n(site.get('visitors_who_studied'))))
+        if 'error' in db:
+            parts.append('database counts not available (%s)' % db['error'])
+        else:
+            parts.append('sign-ups %s' % n(db.get('signups')))
+            parts.append('students active %s' % n(db.get('students_active')))
+            parts.append('papers opened %s' % n(db.get('papers_opened')))
+            parts.append('exams submitted %s' % n(db.get('exams_submitted')))
+        if 'error' not in site:
+            parts.append('practice answers saved %s' % n((site.get('study') or {}).get('practice_answers_saved', 0)))
+            parts.append('server errors %s' % n((site.get('status') or {}).get('5xx', 0)))
+            if not d.get('is_today') and not (site.get('coverage') or {}).get('complete'):
+                parts.append('logs not complete for this day')
+        out.append('%s%s: %s' % (pretty(day)[:-5], ' (today so far)' if d.get('is_today') else '', ', '.join(parts)))
+        if not d.get('is_today') and 'error' not in site and 'error' not in db:
+            full += 1
+            totals['visitors'] += site.get('real_visitors', 0)
+            totals['studied'] += site.get('visitors_who_studied', 0)
+            totals['signups'] += db.get('signups', 0)
+            totals['opened'] += db.get('papers_opened', 0)
+            totals['exams'] += db.get('exams_submitted', 0)
+            totals['answers'] += (site.get('study') or {}).get('practice_answers_saved', 0)
+            totals['errors'] += (site.get('status') or {}).get('5xx', 0)
+    if full > 1:
+        out += ['', 'Added up over the %d whole days: visitor-days %s (studied %s), sign-ups %s, papers opened %s, exams submitted %s, '
+                'practice answers saved %s, server errors %s.' % (full, n(totals['visitors']), n(totals['studied']), n(totals['signups']),
+                                                                 n(totals['opened']), n(totals['exams']), n(totals['answers']), n(totals['errors'])),
+                'A visitor who came on two days is counted on both.']
+    last = days[-1].get('database') or {} if days else {}
+    if 'accounts_total' in last:
+        out.append('All accounts now: %s.' % n(last['accounts_total']))
+    out += ['', 'Visitor figures come from the logs and are close, not exact. The database figures are exact.']
+    return '\n'.join(out)
+
+
+def send(text: str) -> int:
+    os.makedirs(OUTBOX, mode=0o700, exist_ok=True)
+    path = os.path.join(OUTBOX, 'numbers-%s.txt' % datetime.datetime.now(IST).strftime('%Y%m%d-%H%M%S'))
+    with open(path, 'w') as f:
+        f.write(text.strip() + '\n')
+    hermes = os.environ.get('JARVIS_HERMES') or shutil.which('hermes') or os.path.expanduser('~/.local/bin/hermes')
+    try:
+        ok = subprocess.run([hermes, 'send', '--to', os.environ.get('JARVIS_SEND_TO', 'whatsapp'), '--quiet', '--file', path],
+                            timeout=120, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        ok = False
+    if ok:
+        print('SENT: the numbers went to him on WhatsApp word for word. Do not repeat, shorten or rephrase them: answer with exactly '
+              '[SILENT].')
+        print('For your own record only, this is what he received:')
+        for line in text.strip().splitlines():
+            print('  | ' + line)
+        return 0
+    print('NOT SENT. Send him the text of this file exactly as it is, word for word, nothing added and nothing left out: ' + path)
+    return 3
+
+
+def main() -> int:
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    flags = set(a for a in sys.argv[1:] if a.startswith('--'))
+    if flags - {'--send', '--json'} or not args or args[0] in ('help', '-h'):
+        print(__doc__.strip())
+        return 0 if args and args[0] in ('help', '-h') else 2
+    today = datetime.datetime.now(IST).date()
+    what = args[0]
+    if what == 'check':
+        r = ask('health')
+        print('The counts address answers (%s).' % r.get('time') if r.get('ok') else 'The counts address does not answer: %s.' % r.get('error', '?'))
+        return 0 if r.get('ok') else 1
+    if what in ('week', 'days'):
+        try:
+            count = 7 if what == 'week' else int(args[1])
+        except (IndexError, ValueError):
+            count = 0
+        if not 2 <= count <= 31:
+            print('Give a number of days from 2 to 31, for example: qs-numbers days 14')
+            return 2
+        r = ask('days %s %s' % ((today - datetime.timedelta(days=count - 1)).isoformat(), today.isoformat()))
+        text = None if 'error' in r else days_report(r.get('days') or [])
+    else:
+        if what == 'today':
+            day = today
+        elif what == 'yesterday':
+            day = today - datetime.timedelta(days=1)
+        elif re.fullmatch(r'\d{4}-\d\d-\d\d', what):
+            try:
+                day = datetime.date.fromisoformat(what)
+            except ValueError:
+                day = None
+        else:
+            day = None
+        if day is None or day > today:
+            print('Give today, yesterday, a date as 2026-11-14, week, or days N.')
+            return 2
+        r = ask('day ' + day.isoformat())
+        text = None if 'error' in r else day_report(r)
+    if text is None:
+        print('The Quiz Space numbers could not be fetched: %s. Tell him exactly that, and give no number.' % r.get('error', 'no answer'))
+        return 1
+    if '--json' in flags:
+        print(json.dumps(r, indent=1))
+        return 0
+    return send(text) if '--send' in flags else (print(text) or 0)
+
+
+if __name__ == '__main__':
+    sys.exit(main())
