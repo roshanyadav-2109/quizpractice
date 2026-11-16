@@ -1,0 +1,13 @@
+# The local socket qs-numbers reaches the database on (deploy/numbers/README.md). The file name is the one the database's own
+# client looks for in a folder.
+[Unit]
+Description=Quiz Space numbers: the database socket
+
+[Socket]
+ListenStream=/run/qs-numbers/.s.PGSQL.5432
+SocketUser=root
+SocketGroup=qsnumbers
+SocketMode=0660
+
+[Install]
+WantedBy=sockets.target
