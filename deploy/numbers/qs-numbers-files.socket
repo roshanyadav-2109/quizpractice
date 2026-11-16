@@ -1,0 +1,14 @@
+# The local socket qs-numbers asks for a day's log summary on (deploy/numbers/README.md).
+[Unit]
+Description=Quiz Space numbers: the log reader's socket
+
+[Socket]
+ListenStream=/run/qs-numbers/files.sock
+SocketUser=root
+SocketGroup=qsnumbers
+SocketMode=0660
+Accept=yes
+MaxConnections=2
+
+[Install]
+WantedBy=sockets.target
