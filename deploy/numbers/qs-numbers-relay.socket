@@ -1,0 +1,14 @@
+# On the Oracle machine: the local socket the owner's assistant asks for numbers on (deploy/numbers/README.md).
+[Unit]
+Description=Quiz Space numbers: the relay's socket
+
+[Socket]
+ListenStream=/run/qs-numbers/relay.sock
+SocketUser=root
+SocketGroup=hermes
+SocketMode=0660
+Accept=yes
+MaxConnections=4
+
+[Install]
+WantedBy=sockets.target
