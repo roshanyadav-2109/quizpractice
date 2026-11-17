@@ -7,9 +7,9 @@ import { ArrowUpRight } from '@/components/ui/icons'
 import { ImpTag } from './ImpTag'
 
 const COURSES = [
-  { slug: 'maths-1', label: 'Maths 1' },
-  { slug: 'statistics-1', label: 'Stats 1' },
-  { slug: 'computational-thinking', label: 'CT' },
+  { slug: 'python', label: 'Python' },
+  { slug: 'system-commands', label: 'System Commands' },
+  { slug: 'java', label: 'Java' },
 ]
 
 /**
@@ -74,22 +74,22 @@ export function QualifierBar() {
       <div
         ref={bar}
         role="region"
-        aria-label="Qualifier important questions"
+        aria-label="OPPE 1 practice"
         style={{ bottom: lift, paddingBottom: lift ? undefined : 'env(safe-area-inset-bottom, 0px)' }}
         className={`qs-imp-bar fixed inset-x-0 z-40 ${hidden ? 'hidden' : 'flex'} flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-[0.8125rem] lg:h-14 lg:flex-nowrap lg:px-6 lg:py-0 lg:text-[0.9375rem]`}
       >
         <span className="inline-flex items-center gap-2">
           <ImpTag />
           <span className="font-medium">
-            <span className="lg:hidden">Top 100 Qualifier important questions:</span>
-            <span className="hidden lg:inline">Access the top 100 important questions for the Qualifier now:</span>
+            <span className="lg:hidden">Practise OPPE 1 PYQs:</span>
+            <span className="hidden lg:inline">Practise OPPE 1 PYQs now:</span>
           </span>
         </span>
         <span className="inline-flex items-center gap-x-3">
           {COURSES.map((course) => (
             <Link
               key={course.slug}
-              href={`/important-questions/${course.slug}/qualifier`}
+              href={`/pyq/${course.slug}/oppe-1`}
               className="inline-flex items-center gap-1 font-semibold underline decoration-current/50 underline-offset-4 hover:decoration-current"
             >
               {course.label}
