@@ -14,6 +14,7 @@ import { isSupabaseConfigured } from '@/lib/env'
 import { artFor } from '@/lib/art'
 import { termsOf } from '@/lib/terms'
 import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
+import { getOppeExtra, oppeExtraPaths } from '@/lib/oppe-extra'
 import { getImportant, importantPaths, type ImportantEntry } from '@/lib/important'
 import { QUALIFIER_WEEKS } from '@/lib/subject-finder'
 import { courseHref, inBranch, sharedCourseSlugs } from '@/lib/branches'
@@ -58,6 +59,13 @@ export async function SiteHeader() {
     exams.length
       ? [{ heading: 'Important questions', href: through(importantPaths.hub(slug), slug, branch), links: exams.map((entry) => ({ href: through(importantPaths.exam(slug, entry.exam), slug, branch), title: entry.examName, icon: artFor('exams', entry.exam) })) }]
       : []
+  const extra = new Map((isSupabaseConfigured ? await getOppeExtra() : []).map((entry) => [entry.subject.slug, entry.topics]))
+  const extraDetail = (slug: string, branch: string): MenuDetail[] => {
+    const topics = extra.get(slug) ?? []
+    return topics.length
+      ? [{ heading: 'OPPE extra questions', href: through(oppeExtraPaths.hub(slug), slug, branch), links: topics.map((topic) => ({ href: paths.practice(topic.setId, 'learning'), title: topic.topic })) }]
+      : []
+  }
   const examsOf = new Map<string, Set<string>>()
   for (const row of index) examsOf.set(row.subject_id, (examsOf.get(row.subject_id) ?? new Set()).add(row.exam_type_id))
   const detailOf = (subject: { id: string; slug: string }, branch: string, levelSlug: string): MenuDetail[] => {
@@ -72,6 +80,7 @@ export async function SiteHeader() {
         ? [{ heading: 'Week-wise questions', href: through(weekwisePaths.hub(subject.slug), subject.slug, branch), links: weeks.map((week) => ({ href: through(weekwisePaths.week(subject.slug, week.weekNo), subject.slug, branch), title: `Week ${week.weekNo}`, icon: `/weekwise/week-${week.weekNo}.png` })) }]
         : []),
       ...importantDetail(subject.slug, branch, (important.get(subject.slug) ?? []).filter((entry) => entry.exam !== 'qualifier')),
+      ...extraDetail(subject.slug, branch),
     ]
   }
 
