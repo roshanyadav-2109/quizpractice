@@ -21,6 +21,7 @@ import { AnnouncementBar } from '@/components/home/AnnouncementBar'
 import { FreeBanner } from '@/components/home/FreeBanner'
 import { getAnnouncements } from '@/lib/announcements'
 import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
+import { getOppeExtra, oppeExtraPaths } from '@/lib/oppe-extra'
 import { QUALIFIER_WEEKS } from '@/lib/subject-finder'
 import { WeekwiseShowcase } from '@/components/home/WeekwiseShowcase'
 import { WhyPractise } from '@/components/home/WhyPractise'
@@ -84,6 +85,7 @@ export default async function HomePage() {
 
   // The ways of practising a subject, for the panel that opens on a tap (a subject with Week-wise questions offers both).
   const weekwise = await getWeekwise()
+  const oppeExtra = await getOppeExtra()
   const weeksOf = new Map(weekwise.map((entry) => [entry.subject.slug, entry.weeks]))
   const modesOf = (slug: string, qualifier = false) => {
     const weeks = weeksOf.get(slug) ?? []
@@ -331,6 +333,25 @@ export default async function HomePage() {
       {weekwise.length > 0 ? (
         <Section title="Week-wise important questions" link={{ href: '/weekwise', label: 'All courses' }}>
           <WeekwiseShowcase subjects={weekwise} />
+        </Section>
+      ) : null}
+
+      {/* ------------------------------------------------ OPPE extra questions */}
+      {oppeExtra.length > 0 ? (
+        <Section title="OPPE extra questions" link={{ href: oppeExtraPaths.index, label: 'All courses' }}>
+          <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {oppeExtra.map(({ subject }) => (
+              <li key={subject.id}>
+                <Link
+                  href={oppeExtraPaths.hub(subject.slug)}
+                  className="group flex h-full items-center gap-2.5 rounded-card border border-rule bg-surface p-3 transition-colors hover:border-rule-strong sm:gap-4 sm:p-4"
+                >
+                  <Art src={artFor('subjects', subject.slug)} size={48} alt={subject.name} />
+                  <span className="min-w-0 text-ui leading-snug text-ink group-hover:underline group-hover:underline-offset-4 sm:text-card">{subject.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </Section>
       ) : null}
 

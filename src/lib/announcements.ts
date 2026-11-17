@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { sittingDate } from '@/lib/seo/names'
 import { paths } from '@/lib/seo/paths'
 import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
+import { getOppeExtra, oppeExtraPaths } from '@/lib/oppe-extra'
 import type { PaperEntry } from '@/lib/seo/catalogue'
 
 /** How far back the home page's announcement bar looks. */
@@ -40,7 +41,7 @@ export async function getAnnouncements(papers: PaperEntry[]): Promise<Announceme
       .limit(500),
     admin
       .from('question_papers')
-      .select('id, created_at, title')
+      .select('id, created_at')
       .gte('created_at', since)
       .order('created_at', { ascending: false })
       .limit(500),
@@ -49,22 +50,6 @@ export async function getAnnouncements(papers: PaperEntry[]): Promise<Announceme
   if (added.error) console.error(`announcements: new papers failed — ${added.error.message}`)
 
   const items: Announcement[] = []
-
-  // New OPPE practice sets (the topic sets written for the course, not past papers): one line naming the subjects they are for.
-  const practiceIds = new Set(
-    ((added.data ?? []) as { id: string; title: string | null }[]).filter((row) => /^OPPE \d, Practice:/i.test(row.title ?? '')).map((row) => row.id),
-  )
-  const practice = papers.filter((paper) => practiceIds.has(paper.paperId) && paper.questionCount > 0)
-  if (practice.length) {
-    const subjects = [...new Map(practice.map((paper) => [paper.subject.id, paper.subject])).values()]
-    const exam = practice[0].examType
-    const names = subjects.length === 1 ? subjects[0].name : `${subjects.slice(0, -1).map((subject) => subject.name).join(', ')} and ${subjects.at(-1)!.name}`
-    items.push({
-      key: 'oppe-practice',
-      text: `New ${exam.name} practice questions, basic to advanced: ${names}`,
-      href: subjects.length === 1 ? paths.subjectExam(subjects[0].slug, exam.slug) : '/oppe',
-    })
-  }
 
   // One line per paper that has video solutions, newest video first.
   const seenSets = new Set<string>()
@@ -83,7 +68,7 @@ export async function getAnnouncements(papers: PaperEntry[]): Promise<Announceme
   const newPaperIds = new Set((added.data ?? []).map((row) => row.id))
   const groups = new Map<string, PaperEntry[]>()
   for (const paper of papers) {
-    if (!newPaperIds.has(paper.paperId) || practiceIds.has(paper.paperId) || paper.questionCount === 0) continue
+    if (!newPaperIds.has(paper.paperId) || paper.questionCount === 0) continue
     const key = `${paper.subject.id}:${paper.examType.id}`
     groups.set(key, [...(groups.get(key) ?? []), paper])
   }
@@ -103,9 +88,26 @@ export async function getAnnouncements(papers: PaperEntry[]): Promise<Announceme
 
   // The Week-wise important questions, always, once any course has them.
   const weekwise = await getWeekwise()
-  const standing: Announcement[] = weekwise.length
-    ? [{ key: 'weekwise', text: 'Week-wise important questions are now available for the Foundation subjects', href: weekwisePaths.index }]
-    : []
+  const oppeExtra = await getOppeExtra()
+  const standing: Announcement[] = [
+    // New OPPE extra practice questions, naming the courses that have them (a course appears here once it has a published topic).
+    ...(oppeExtra.length
+      ? [
+          {
+            key: 'oppe-extra',
+            text: `New OPPE extra questions, basic to advanced: ${
+              oppeExtra.length === 1
+                ? oppeExtra[0].subject.name
+                : `${oppeExtra.slice(0, -1).map((entry) => entry.subject.name).join(', ')} and ${oppeExtra.at(-1)!.subject.name}`
+            }`,
+            href: oppeExtra.length === 1 ? oppeExtraPaths.hub(oppeExtra[0].subject.slug) : oppeExtraPaths.index,
+          },
+        ]
+      : []),
+    ...(weekwise.length
+      ? [{ key: 'weekwise', text: 'Week-wise important questions are now available for the Foundation subjects', href: weekwisePaths.index }]
+      : []),
+  ]
 
   return [...items.slice(0, MAX_ITEMS - standing.length), ...standing]
 }
