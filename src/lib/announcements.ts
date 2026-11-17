@@ -40,7 +40,7 @@ export async function getAnnouncements(papers: PaperEntry[]): Promise<Announceme
       .limit(500),
     admin
       .from('question_papers')
-      .select('id, created_at')
+      .select('id, created_at, title')
       .gte('created_at', since)
       .order('created_at', { ascending: false })
       .limit(500),
@@ -49,6 +49,22 @@ export async function getAnnouncements(papers: PaperEntry[]): Promise<Announceme
   if (added.error) console.error(`announcements: new papers failed — ${added.error.message}`)
 
   const items: Announcement[] = []
+
+  // New OPPE practice sets (the topic sets written for the course, not past papers): one line naming the subjects they are for.
+  const practiceIds = new Set(
+    ((added.data ?? []) as { id: string; title: string | null }[]).filter((row) => /^OPPE \d, Practice:/i.test(row.title ?? '')).map((row) => row.id),
+  )
+  const practice = papers.filter((paper) => practiceIds.has(paper.paperId) && paper.questionCount > 0)
+  if (practice.length) {
+    const subjects = [...new Map(practice.map((paper) => [paper.subject.id, paper.subject])).values()]
+    const exam = practice[0].examType
+    const names = subjects.length === 1 ? subjects[0].name : `${subjects.slice(0, -1).map((subject) => subject.name).join(', ')} and ${subjects.at(-1)!.name}`
+    items.push({
+      key: 'oppe-practice',
+      text: `New ${exam.name} practice questions, basic to advanced: ${names}`,
+      href: subjects.length === 1 ? paths.subjectExam(subjects[0].slug, exam.slug) : '/oppe',
+    })
+  }
 
   // One line per paper that has video solutions, newest video first.
   const seenSets = new Set<string>()
@@ -67,7 +83,7 @@ export async function getAnnouncements(papers: PaperEntry[]): Promise<Announceme
   const newPaperIds = new Set((added.data ?? []).map((row) => row.id))
   const groups = new Map<string, PaperEntry[]>()
   for (const paper of papers) {
-    if (!newPaperIds.has(paper.paperId) || paper.questionCount === 0) continue
+    if (!newPaperIds.has(paper.paperId) || practiceIds.has(paper.paperId) || paper.questionCount === 0) continue
     const key = `${paper.subject.id}:${paper.examType.id}`
     groups.set(key, [...(groups.get(key) ?? []), paper])
   }
