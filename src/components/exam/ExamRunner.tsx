@@ -132,9 +132,6 @@ interface GradeResponse {
   results: QuestionResult[]
 }
 
-/** On the OPPE exam, Final Submit opens after 1 hr 30 min. */
-const OPPE_SUBMIT_AFTER_SECONDS = 90 * 60
-
 const TYPE_LABEL: Record<QuestionWithOptions['type'], string> = {
   mcq: 'Single correct',
   msq: 'Multiple correct',
@@ -231,17 +228,8 @@ export function ExamRunner(props: ExamRunnerProps) {
     () => resumable && Boolean(saved && (Object.keys(saved.responses).length > 0 || saved.checked.length > 0 || (saved.position ?? 1) > 1)),
   )
   const elapsedRef = useRef(0)
-  // An OPPE paper in an exam, as on the OPPE exam: it can be submitted once 1 hr 30 min have gone
-  // (or its time is up), not before. Checked every few seconds against the clock, and the screen
-  // only redraws when the minutes left change.
-  const oppeExam = !learning && questions.length > 0 && questions.every((q) => q.type === 'programming' && props.codeSpecs?.[q.id])
-  const unlockAfter = Math.min(OPPE_SUBMIT_AFTER_SECONDS, meta.durationMinutes ? meta.durationMinutes * 60 : Infinity)
-  const [submitWait, setSubmitWait] = useState(oppeExam ? Math.ceil(unlockAfter / 60) : 0)
-  useEffect(() => {
-    if (!oppeExam) return
-    const timer = window.setInterval(() => setSubmitWait(Math.max(0, Math.ceil((unlockAfter - elapsedRef.current) / 60))), 5000)
-    return () => window.clearInterval(timer)
-  }, [oppeExam, unlockAfter])
+  // An OPPE paper can be submitted at any time: there is no waiting period.
+  const submitWait = 0
   const scroller = useRef<HTMLDivElement>(null)
   const questionPane = useRef<HTMLDivElement>(null)
   const questionColumn = useRef<HTMLDivElement>(null)
