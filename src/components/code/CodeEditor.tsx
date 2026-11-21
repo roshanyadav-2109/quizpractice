@@ -243,6 +243,7 @@ export function CodeEditor({
   language = 'python',
   fontSize = 14,
   readOnly = false,
+  lineNumbers = false,
 }: {
   value: string
   onChange: (v: string) => void
@@ -258,8 +259,11 @@ export function CodeEditor({
   fontSize?: number
   /** The code can be read and selected but not changed (a submitted or revealed answer). */
   readOnly?: boolean
+  /** A column of line numbers on the left. */
+  lineNumbers?: boolean
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
+  const numbersRef = useRef<HTMLDivElement>(null)
   const preRef = useRef<HTMLPreElement>(null)
   // Selection to apply after a programmatic value change (controlled textarea).
   const pendingSelection = useRef<[number, number] | null>(null)
@@ -279,13 +283,19 @@ export function CodeEditor({
     if (ref.current && preRef.current) {
       preRef.current.scrollTop = ref.current.scrollTop
       preRef.current.scrollLeft = ref.current.scrollLeft
+      if (numbersRef.current) numbersRef.current.style.transform = `translateY(${-ref.current.scrollTop}px)`
     }
   })
+
+  const lineCount = value.split('\n').length
+  // Width of the number column, in characters: the digits, and room around them.
+  const gutter = String(lineCount).length + 3.5
 
   function syncScroll() {
     if (ref.current && preRef.current) {
       preRef.current.scrollTop = ref.current.scrollTop
       preRef.current.scrollLeft = ref.current.scrollLeft
+      if (numbersRef.current) numbersRef.current.style.transform = `translateY(${-ref.current.scrollTop}px)`
     }
   }
 
@@ -530,9 +540,17 @@ export function CodeEditor({
       className={`relative overflow-hidden rounded-control bg-surface-2 ${fill ? 'h-full' : ''} ${className ?? ''}`}
       style={{ fontSize: `${fontSize}px` }}
     >
+      {lineNumbers ? (
+        <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 overflow-hidden border-r border-rule text-right text-ink-faint select-none" style={{ width: `${gutter - 0.75}ch` }}>
+          <div ref={numbersRef} className="font-mono leading-relaxed whitespace-pre py-3 pr-2">
+            {Array.from({ length: lineCount }, (_, i) => i + 1).join('\n')}
+          </div>
+        </div>
+      ) : null}
       <pre
         ref={preRef}
         aria-hidden
+        style={lineNumbers ? { paddingLeft: `${gutter}ch` } : undefined}
         className={`pointer-events-none absolute inset-0 m-0 overflow-hidden whitespace-pre text-ink ${boxClass}`}
         dangerouslySetInnerHTML={{ __html: html }}
       />
@@ -556,6 +574,7 @@ export function CodeEditor({
         autoComplete="off"
         data-gramm="false"
         rows={fill ? undefined : minRows}
+        style={lineNumbers ? { paddingLeft: `${gutter}ch` } : undefined}
         wrap="off"
         className={`relative block w-full bg-transparent text-transparent caret-ink placeholder:text-ink-faint focus:outline-none ${boxClass} ${fill ? 'h-full resize-none' : 'resize-y'}`}
       />

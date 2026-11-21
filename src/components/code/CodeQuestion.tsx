@@ -198,6 +198,7 @@ export function CodeQuestion({
             language={editorLanguage(spec.language)}
             ariaLabel={sqlLike ? 'Your query' : 'Your code'}
             fill
+            lineNumbers
             fontSize={fontSize}
             className="h-full !rounded-none"
           />
