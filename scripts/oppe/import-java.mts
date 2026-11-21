@@ -33,11 +33,11 @@ const COMMIT = flags.includes('--commit')
 const only = flags.find((f) => f.startsWith('--only='))?.slice('--only='.length)
 
 interface Test { hidden: boolean; stdin: string; expect: string | null }
-interface Question { title: string; marks: number; body: string; starter: string; solution: string; tests: Test[] }
+interface Question { title: string; marks: number; body: string; starter: string; solution: string; tests: Test[]; section?: string | null; explanation?: string | null }
 interface Paper { key: string; exam: string; date: string | null; term: string | null; title: string; questions: Question[] }
 
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const EXAM_NAME: Record<string, string> = { 'oppe-1': 'OPPE 1', 'oppe-2': 'OPPE 2' }
+const EXAM_NAME: Record<string, string> = { 'oppe-1': 'OPPE 1', 'oppe-2': 'OPPE 2', 'oppe-extra': 'OPPE extra' }
 
 function parse(text: string, file: string): Paper {
   const blocks = text.replace(/\r\n/g, '\n').split(/^@@/m).slice(1)
@@ -58,12 +58,14 @@ function parse(text: string, file: string): Paper {
         : term
           ? `${term.slice(5, 6).toUpperCase()}${term.slice(6)} ${term.slice(0, 4)}`
           : 'Additional'
-      paper = { key: kv.key, exam: kv.exam ?? 'oppe-1', date, term, title: `${EXAM_NAME[kv.exam ?? 'oppe-1']}, ${when}`, questions: [] }
+      paper = { key: kv.key, exam: kv.exam ?? 'oppe-1', date, term, title: kv.title ? kv.title.replace(/_/g, ' ') : `${EXAM_NAME[kv.exam ?? 'oppe-1']}, ${when}`, questions: [] }
     } else if (tag === 'question') {
       const [title, marks] = arg.split('|').map((s) => s.trim())
       q = { title, marks: Number(marks ?? 10), body: '', starter: '', solution: '', tests: [] }
       paper!.questions.push(q)
     } else if (tag === 'body') q!.body = content.trim()
+    else if (tag === 'section') q!.section = arg
+    else if (tag === 'explanation') q!.explanation = content.trim()
     else if (tag === 'starter') q!.starter = content.replace(/^\n+/, '')
     else if (tag === 'solution') q!.solution = content.replace(/^\n+/, '')
     else if (tag === 'test') q!.tests.push({ hidden: arg === 'hidden', stdin: content ? `${content}\n` : '', expect: null })
@@ -150,7 +152,7 @@ async function rest(path: string, init: RequestInit = {}) {
 }
 const insert = (table: string, rows: unknown) => rest(table, { method: 'POST', body: JSON.stringify(rows) })
 
-const examTypes: { id: string; slug: string }[] = await rest('exam_types?select=id,slug&slug=in.(oppe-1,oppe-2)')
+const examTypes: { id: string; slug: string }[] = await rest('exam_types?select=id,slug&slug=in.(oppe-1,oppe-2,oppe-extra)')
 const [java]: { id: string }[] = await rest('subjects?select=id&slug=eq.java')
 for (const { paper, tests } of built) {
   const existing = await rest(`question_papers?select=id&notes=eq.${encodeURIComponent(`oppe-import:${paper.key}`)}`)
@@ -161,17 +163,19 @@ for (const { paper, tests } of built) {
     total_marks: paper.questions.reduce((a, q) => a + q.marks, 0), status: 'draft', notes: `oppe-import:${paper.key}`,
   })
   const [set] = await insert('question_sets', { paper_id: qp.id, set_code: 'A', sort_order: 0 })
+  const names = [...new Set(paper.questions.map((q) => q.section).filter(Boolean))] as string[]
+  if (names.length) await insert('code_sections', names.map((name, i) => ({ set_id: set.id, name, position: i, best_of: null, note: null })))
   for (const [i, q] of paper.questions.entries()) {
     const [row] = await insert('questions', {
       set_id: set.id, number: i + 1, type: 'programming', body: [{ type: 'text', md: q.body }],
-      marks: q.marks, negative_marks: 0, topics: [], difficulty: null, status: 'published',
+      marks: q.marks, negative_marks: 0, topics: q.section ? [q.section] : [], difficulty: null, status: 'published',
     })
     await insert('code_specs', {
       question_id: row.id, title: q.title, language: 'java', starter_code: q.starter, harness: null,
-      database_key: null, setup_sql: null, ordered: false, input_labels: null, section: null,
+      database_key: null, setup_sql: null, ordered: false, input_labels: null, section: q.section ?? null,
     })
     await insert('code_tests', tests[i].map((t) => ({ question_id: row.id, ...t })))
-    await insert('solutions', { question_id: row.id, kind: 'official', body: [{ type: 'text', md: `\`\`\`java\n${q.solution}\n\`\`\`` }], status: 'approved' })
+    await insert('solutions', { question_id: row.id, kind: 'official', body: [{ type: 'text', md: `\`\`\`java\n${q.solution}\n\`\`\`${q.explanation ? `\n\n${q.explanation}` : ''}` }], status: 'approved' })
   }
   console.log(`wrote ${paper.title} (draft)`)
 }

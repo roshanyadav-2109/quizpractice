@@ -44,7 +44,7 @@ interface Question { title: string; marks: number; kind: Kind; body: string; sta
 interface Paper { key: string; exam: string; date: string | null; term: string | null; title: string; questions: Question[]; setCode?: string | null; sections?: { name: string; best_of: number | null; note: string | null }[] }
 
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const EXAM_NAME: Record<string, string> = { 'oppe-1': 'OPPE 1', 'oppe-2': 'OPPE 2' }
+const EXAM_NAME: Record<string, string> = { 'oppe-1': 'OPPE 1', 'oppe-2': 'OPPE 2', 'oppe-extra': 'OPPE extra' }
 const SEASON: Record<string, string> = { jan: 'Jan', may: 'May', sep: 'Sep' }
 
 /** How each kind of answer is run: the student's code is a file, which the exam runs with the same command. */
@@ -81,12 +81,14 @@ function parse(text: string, file: string): Paper {
     const arg = rest.join(' ')
     if (tag === 'paper') {
       const kv = Object.fromEntries([...arg.matchAll(/(\w+)=(\S+)/g)].map((m) => [m[1], m[2]]))
-      paper = { key: kv.key, exam: kv.exam ?? 'oppe-1', date: kv.date ?? null, term: kv.date ? null : (kv.term ?? null), title: '', questions: [] }
+      paper = { key: kv.key, exam: kv.exam ?? 'oppe-1', date: kv.date ?? null, term: kv.date ? null : (kv.term ?? null), title: kv.title ? kv.title.replace(/_/g, ' ') : '', questions: [] }
     } else if (tag === 'question') {
       const [title, marks, kind] = arg.split('|').map((s) => s.trim())
       q = { title, marks: Number(marks ?? 10), kind: (kind as Kind) || 'bash', body: '', starter: null, harness: null, solution: '', tests: [] }
       paper!.questions.push(q)
     } else if (tag === 'body') q!.body = content.trim()
+    else if (tag === 'section') q!.section = arg
+    else if (tag === 'explanation') q!.explanation = content.trim()
     else if (tag === 'starter') q!.starter = content.replace(/^\n+/, '') + '\n'
     else if (tag === 'harness') q!.harness = content.replace(/^\n+/, '') + '\n'
     else if (tag === 'solution') q!.solution = content.replace(/^\n+/, '') + '\n'
@@ -148,6 +150,8 @@ const papers: Paper[] = files.map((f) => {
   return f.endsWith('.json') ? (JSON.parse(text) as Paper) : parse(text, f)
 })
 for (const p of papers) if (!p.title) p.title = titleOf(p)
+// A paper file that names its questions' sections (practice sets) gets them as the paper's sections, in order of first use.
+for (const p of papers) if (!p.sections?.length) p.sections = [...new Set(p.questions.map((q) => q.section).filter(Boolean))].map((name) => ({ name: name as string, best_of: null, note: null }))
 
 const problems: string[] = []
 const notes: string[] = []
@@ -224,7 +228,7 @@ async function rest(path: string, init: RequestInit = {}) {
 }
 const insert = (table: string, rows: unknown) => rest(table, { method: 'POST', body: JSON.stringify(rows) })
 
-const examTypes: { id: string; slug: string }[] = await rest('exam_types?select=id,slug&slug=in.(oppe-1,oppe-2)')
+const examTypes: { id: string; slug: string }[] = await rest('exam_types?select=id,slug&slug=in.(oppe-1,oppe-2,oppe-extra)')
 const [subject]: { id: string }[] = await rest('subjects?select=id&slug=eq.system-commands')
 for (const { paper, tests } of built) {
   const existing = await rest(`question_papers?select=id&notes=eq.${encodeURIComponent(`oppe-import:${paper.key}`)}`)
