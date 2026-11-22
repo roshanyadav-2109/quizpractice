@@ -25,7 +25,7 @@ import { PDF_HEADER_SOCIALS, PDF_LINKS } from './brand'
  */
 
 /** Bumped when the PDF's design changes, so copies drawn to the old design are not served. */
-const DESIGN_VERSION = 2
+const DESIGN_VERSION = 3
 const IDLE_CLOSE_MS = 5 * 60_000
 const RENDER_TIMEOUT_MS = 90_000
 

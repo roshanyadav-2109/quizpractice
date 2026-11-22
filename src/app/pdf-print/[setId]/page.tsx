@@ -45,6 +45,14 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   }
 }
 
+/**
+ * A faint diagonal "quizspacee.com" tiled over every page (a fixed element repeats on each printed page), so a screenshot
+ * of any part of a page, not only the header, still says where the question came from.
+ */
+const TILE = encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="340" height="230"><text x="170" y="115" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#0f172a" fill-opacity="0.075" transform="rotate(-28 170 115)">quizspacee.com</text></svg>`,
+)
+
 const LINK = 'flex items-center justify-between gap-3 rounded-[6px] border border-rule px-3.5 py-2.5 no-underline'
 
 function Links({ telegram }: { telegram: string }) {
@@ -115,7 +123,9 @@ export default async function PdfPrintPage({ params, searchParams }: { params: P
         .pdf-question li, .pdf-question h2, .pdf-keep { break-inside: avoid; }
         .pdf-question img { max-height: 110mm; }
         @media print { .pdf-icons { display: none !important; } }
+        .pdf-mark { position: fixed; inset: 0; z-index: 50; pointer-events: none; background-image: url("data:image/svg+xml,${TILE}"); background-repeat: repeat; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       `}</style>
+      <div className="pdf-mark" aria-hidden="true" />
 
       {/* The channel logos, photographed by the renderer for the header of every page after the first. Not printed here. */}
       <div className="pdf-icons flex gap-2 bg-white p-1">
@@ -153,6 +163,10 @@ export default async function PdfPrintPage({ params, searchParams }: { params: P
       <div className="mt-5 flex flex-col gap-5">
         {questions.map((question) => (
           <section key={question.id} className="pdf-question rounded-[6px] border border-rule px-4 py-3.5">
+            <p className="mb-2 flex items-center justify-end gap-1.5 text-[8pt] font-medium text-ink-faint">
+              <Image src="/brand/quizspace-mark.webp" alt="" width={14} height={14} unoptimized className="h-[14px] w-[14px]" />
+              Quiz Space, quizspacee.com
+            </p>
             <QuestionWithAnswer question={question} />
             <a
               href={solution(question.number)}
