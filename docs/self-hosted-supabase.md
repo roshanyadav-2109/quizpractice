@@ -21,8 +21,8 @@ browser ──► Cloudflare ──► Hostinger Caddy ── api.quizspacee.com
 site copies on Hostinger ──────── 127.0.0.1:8001 ──► Kong ──► GoTrue (sign-in) ─┐
 site copies on Oracle ─────tunnel─ 10.66.0.1:8001 ──►      └─► PostgREST (data) ─┴─► PostgreSQL 17.6 (Hostinger)
                                    (qs-tunnel@8001)                                     │
-                                                            Cloudflare R2: backups  ◄───┘ (WAL-G: any minute of 14 days;
-                                                                                           a portable dump every night, 30 days)
+                                                            Cloudflare R2: backups  ◄───┘ (WAL-G: any minute of 3 nights;
+                                                                                           a portable dump every night, newest 3)
 ```
 
 Port 8001, not 8000: Jitsi's web container has 127.0.0.1:8000 on Hostinger. There is no standby since the move (the standby became
@@ -49,8 +49,8 @@ the main database); a new one would be made on Oracle, following Hostinger.
 | What | Where | How often | Kept | Restores to |
 |---|---|---|---|---|
 | Standby copy | none since 2026-11-07 (it became the main database on Hostinger) | - | - | - |
-| WAL + full backups (WAL-G, encrypted) | R2 `quizspace-db-backups/wal-g` | WAL within ~1 min; full nightly 03:15 IST | 14 days | any minute of those 14 days |
-| Portable dump (`pg_dump`, encrypted) | R2 `quizspace-db-backups/dumps` | nightly 04:00 IST | 30 days | any machine, any processor |
+| WAL + full backups (WAL-G, encrypted) | R2 `quizspace-db-backups/wal-g` | WAL within ~1 min; full nightly 03:15 IST | newest 3 nights (14 until 2026-11-24) | any minute of those 3 nights |
+| Portable dump (`pg_dump`, encrypted) | R2 `quizspace-db-backups/dumps` | nightly 04:00 IST | newest 3 (30 days until 2026-11-24) | any machine, any processor |
 | The cloud's final state (encrypted) | R2 `quizspace-db-backups/cloud-final` | once, 2026-10-26 | until deleted by hand | the cloud project as it was at the move |
 
 The backup jobs (qs-wal-push, qs-db-basebackup.timer, qs-db-dump.timer, `deploy/supabase/backup/`) run on Hostinger since
