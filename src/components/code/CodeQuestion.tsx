@@ -119,7 +119,7 @@ export function CodeQuestion({
   return (
     <div className="flex flex-col lg:h-full lg:flex-row">
       {/* The question and its tests. */}
-      <section className="min-w-0 border-rule pb-16 lg:h-full lg:w-1/2 lg:overflow-y-auto lg:border-r lg:pb-0">
+      <section className="min-w-0 pb-16 lg:h-full lg:w-1/2 lg:overflow-y-auto lg:pb-0">
         <div className="px-4 py-5 sm:px-6">
           {header}
           <div role="tablist" className="-mx-4 mt-4 flex gap-6 border-b border-rule px-4 sm:-mx-6 sm:px-6">
