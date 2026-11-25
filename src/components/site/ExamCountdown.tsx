@@ -88,14 +88,14 @@ export function ExamCountdown({
       <Link
         href={href}
         aria-label={`Next exam: ${listed(names)}, ${day}. Practise ${linkLabel}`}
-        className={`group mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-full border border-rule bg-surface py-1.5 pr-4 pl-1.5 text-meta text-ink transition-colors hover:border-rule-strong ${className}`}
+        className={`group mx-auto flex w-fit max-w-full items-center justify-center gap-x-2 rounded-full border border-rule bg-surface py-1.5 pr-3 pl-1.5 text-meta text-ink transition-colors hover:border-rule-strong sm:gap-x-3 sm:pr-4 ${className}`}
       >
-        <span className="rounded-full bg-ink px-2.5 py-0.5 text-micro font-medium text-surface">Next exam</span>
-        <span>
+        <span className="shrink-0 rounded-full bg-ink px-2.5 py-0.5 text-micro font-medium text-surface">Next exam</span>
+        <span className="min-w-0 truncate">
           {listed(names)}, {day}
         </span>
-        <span className="font-medium tabular-nums text-accent">{short}</span>
-        <ArrowRight size={14} aria-hidden="true" className="text-ink-faint group-hover:text-ink" />
+        <span className="shrink-0 font-medium tabular-nums text-accent">{short}</span>
+        <ArrowRight size={14} aria-hidden="true" className="hidden shrink-0 text-ink-faint group-hover:text-ink sm:block" />
       </Link>
     )
   }

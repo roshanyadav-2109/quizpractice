@@ -5,7 +5,6 @@ import {
   useId,
   useRef,
   useState,
-  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type RefObject,
 } from 'react'
@@ -47,6 +46,7 @@ import {
   X,
 } from '@/components/ui/icons'
 import { Badge, buttonClass } from '@/components/ui/primitives'
+import { CodeEditor as CodeBox, type EditorLanguage } from '@/components/code/CodeEditor'
 
 /** A block in the editor, with a key that survives edits and reordering. */
 export interface EditorItem {
@@ -494,25 +494,6 @@ function MathEditor({ block, disabled, onChange }: { block: MathBlock; disabled:
 }
 
 function CodeEditor({ block, disabled, onChange }: { block: CodeBlock; disabled: boolean; onChange: (block: Block) => void }) {
-  const id = useId()
-  // Tab indents inside the box; Escape first lets Tab leave it, for keyboard users.
-  const escaped = useRef(false)
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Escape') {
-      escaped.current = true
-      return
-    }
-    if (event.key === 'Tab' && !event.shiftKey && !escaped.current) {
-      event.preventDefault()
-      const box = event.currentTarget
-      const { selectionStart, selectionEnd, value } = box
-      const next = `${value.slice(0, selectionStart)}    ${value.slice(selectionEnd)}`
-      onChange({ ...block, source: next })
-      requestAnimationFrame(() => box.setSelectionRange(selectionStart + 4, selectionStart + 4))
-      return
-    }
-    escaped.current = false
-  }
   const languages = CODE_LANGUAGES.includes(block.language) ? CODE_LANGUAGES : [block.language, ...CODE_LANGUAGES]
   return (
     <div className="flex flex-col gap-2">
@@ -531,23 +512,25 @@ function CodeEditor({ block, disabled, onChange }: { block: CodeBlock; disabled:
           ))}
         </select>
       </label>
-      <label htmlFor={id} className="sr-only">
-        Code
-      </label>
-      <textarea
-        id={id}
+      <CodeBox
         value={block.source}
-        disabled={disabled}
-        onKeyDown={onKeyDown}
-        onChange={(event) => onChange({ ...block, source: event.target.value })}
-        rows={Math.min(20, Math.max(4, block.source.split('\n').length + 1))}
-        spellCheck={false}
-        wrap="off"
-        className={`${INPUT} resize-y font-mono text-[0.875rem] leading-[1.6] whitespace-pre`}
+        onChange={(source) => onChange({ ...block, source })}
+        readOnly={disabled}
+        language={highlighterFor(block.language)}
+        ariaLabel="Code"
+        minRows={Math.min(20, Math.max(4, block.source.split('\n').length + 1))}
+        lineNumbers
       />
-      <p className="text-micro text-ink-faint">Tab indents. Press Escape, then Tab, to leave the box.</p>
     </div>
   )
+}
+
+/** The highlighter that suits a block's language. */
+function highlighterFor(language: string): EditorLanguage {
+  if (language === 'sql') return 'sql'
+  if (language === 'bash') return 'shell'
+  if (['java', 'c', 'cpp', 'javascript', 'typescript'].includes(language)) return 'c-like'
+  return 'python'
 }
 
 function TableEditor({ block, disabled, onChange }: { block: TableBlock; disabled: boolean; onChange: (block: Block) => void }) {
