@@ -5,6 +5,12 @@ Quiz Space, the main site, the ERP portal and the OPPE practice site: a tab per 
 (`erp data`, `main data`, `quizspace data`, `oppe data`) and `all unique`, one row per email
 with Yes/No for each site, whether it is in the announcement Google Groups, and which.
 
+**JEE NEET PYQs (jeeneetpyqs.com) is separate** (since 7 Dec 2026): its accounts have their own tab `jeeneet` and
+nothing else. They are never added to `all unique` and never reach the Google groups (`SEPARATE_SITES` in
+`Code.gs.template`). Its SQL lives in that site's own repo: `~/Downloads/jeeneetpyqs/db/sheet-sync.sql`. Its sign-in
+is the site's own (not Supabase's), so each sign-in goes through its write queue into `sign_ins`, and that row change
+posts the person to the sheet; "Last login" is the later of that and Supabase's own sign-in time.
+
 ## How it stays current
 - **Live.** Each database has triggers (`*-realtime.sql`) that post a person to the sheet's Apps Script
   web app (`doPost` in `Code.gs.template`) on sign-up, login and profile change — about a second.
@@ -19,7 +25,8 @@ with Yes/No for each site, whether it is in the announcement Google Groups, and 
 
 ## Secrets (never in git)
 Script Properties in the sheet's Apps Script: `SECRET` (the webhook's), and for each pulled site
-`<site>_URL`, `<site>_KEY` (its public anon key) and `<site>_TOKEN` (the export token). Rotate a token by
+`<site>_URL`, `<site>_KEY` (its public anon key) and `<site>_TOKEN` (the export token); JEE NEET's are
+`jeeneet_URL`, `jeeneet_KEY`, `jeeneet_TOKEN`. Rotate a token by
 inserting a new hash into `sheet_export_key` and deleting the old row; rotate the webhook secret by
 updating `sheet_hook` in all four databases and the `SECRET` property.
 
