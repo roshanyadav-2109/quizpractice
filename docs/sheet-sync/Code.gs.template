@@ -8,6 +8,9 @@
  * database in about a second (doPost); a full rebuild runs every night (syncAll)
  * and is the safety net for anything a webhook missed.
  *
+ * JEE NEET PYQs (jeeneetpyqs.com) is SEPARATE from the Unknown IITians sites: its accounts go only to its own tab
+ * ("jeeneet"), never into "all unique", and nothing about them ever reaches the Google groups (SEPARATE_SITES).
+ *
  * This file is bound to its OWN spreadsheet. It never opens or reads any other
  * spreadsheet — in particular not the purchases sheet.
  *
@@ -15,7 +18,9 @@
  */
 const SITES = ['erp', 'main', 'quizspace', 'oppe'];
 const PULL_SITES = ['main', 'quizspace', 'oppe']; // ERP's API is restricted: it pushes instead
-const TABS = { erp: 'erp data', main: 'main data', quizspace: 'quizspace data', oppe: 'oppe data' };
+/** Sites with a tab of their own only: never in "all unique", never in the groups. Pulled nightly like the others. */
+const SEPARATE_SITES = ['jeeneet'];
+const TABS = { erp: 'erp data', main: 'main data', quizspace: 'quizspace data', oppe: 'oppe data', jeeneet: 'jeeneet' };
 const ALL_TAB = 'all unique';
 const GROUPS_TAB = '_groups';
 const QUEUE_TAB = '_queue';
@@ -307,7 +312,8 @@ function groupMap() {
 /* ------------------------------------------------------------------ live events */
 
 function applyUser(site, user) {
-  if (SITES.indexOf(site) < 0) return;
+  const separate = SEPARATE_SITES.indexOf(site) >= 0;
+  if (SITES.indexOf(site) < 0 && !separate) return;
   const row = siteRow(site, user);
   if (!row[0]) return;
   const width = headFor(site).length;
@@ -319,7 +325,7 @@ function applyUser(site, user) {
   } else {
     sheet.getRange(sheet.getLastRow() + 1, 1, 1, width).setValues([settled(row)]);
   }
-  refreshAllRow(row[0]);
+  if (!separate) refreshAllRow(row[0]);
 }
 
 /** The person's "all unique" row, rebuilt from their rows on every site tab: the nightly sync's own sum (aggregate). */
@@ -357,6 +363,7 @@ function applyGroup(item) {
 
 /** A whole batch for one site at once (the ERP snapshot): the tab read and written once. */
 function applyBulk(site, users) {
+  if (SITES.indexOf(site) < 0 && SEPARATE_SITES.indexOf(site) < 0) return;
   const width = headFor(site).length;
   const sheet = siteTab(site);
   const rows = readRows(sheet, width);
@@ -451,7 +458,7 @@ function syncAll() {
   if (!lock.tryLock(60000)) throw new Error('Another sync is running. Try again in a minute.');
   const report = [];
   try {
-    for (const site of PULL_SITES) {
+    for (const site of PULL_SITES.concat(SEPARATE_SITES)) {
       try {
         const users = fetchPages(prop(site + '_URL'), prop(site + '_KEY'), 'sheet_export', { p_token: prop(site + '_TOKEN') });
         writeRows(siteTab(site), headFor(site).length, users.map((user) => settled(siteRow(site, user))));
@@ -506,7 +513,7 @@ function installTriggers() {
 
 function showStatus() {
   const lines = [];
-  for (const site of SITES) lines.push(TABS[site] + ': ' + Math.max(0, siteTab(site).getLastRow() - 1));
+  for (const site of SITES.concat(SEPARATE_SITES)) lines.push(TABS[site] + ': ' + Math.max(0, siteTab(site).getLastRow() - 1));
   lines.push(ALL_TAB + ': ' + Math.max(0, allTab().getLastRow() - 1));
   lines.push('Waiting in queue: ' + Math.max(0, queueTab().getLastRow() - 1));
   lines.push('Last full sync: ' + (prop('LAST_SYNC') || 'never'));
