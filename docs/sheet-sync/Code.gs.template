@@ -393,6 +393,9 @@ function drainQueue(limit) {
   for (const [raw] of rows) {
     try { handle(JSON.parse(raw)); } catch (error) { console.error('queued event failed: ' + error); }
   }
+  // Google refuses to delete every row under the frozen header ("not possible to delete all non-frozen rows"):
+  // keep one spare row.
+  if (sheet.getMaxRows() <= take + 1) sheet.insertRowsAfter(sheet.getMaxRows(), 1);
   sheet.deleteRows(2, take);
 }
 
