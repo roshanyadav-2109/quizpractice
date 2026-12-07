@@ -28,7 +28,8 @@ const TZ = 'Asia/Kolkata';
 const DATE_FMT = 'dd-mmm-yyyy hh:mm';
 const SITE_HEAD = ['Email', 'Name', 'Phone', 'Signed up', 'Last login', 'Login method', 'Role'];
 /**
- * The columns after SITE_HEAD on the two sites that send more (docs/sheet-sync/*-export.sql): [header, field, kind].
+ * The columns after SITE_HEAD on the sites that send more (docs/sheet-sync/*-export.sql; JEE NEET: db/sheet-sync.sql in
+ * its own repo): [header, field, kind].
  * Added at the end, so every column before them stays where it was.
  */
 const EXTRA = {
@@ -41,6 +42,17 @@ const EXTRA = {
     ['Brought in', 'brought_in', 'number'],
     ['Preparing for', 'preparing_for', 'text'],
     ['Weakest subject', 'weakest_subject', 'text'],
+  ],
+  jeeneet: [
+    ['Source', 'source', 'text'],
+    ['Landing page', 'landing', 'text'],
+    ['Last active', 'last_active', 'date'],
+    ['Days active', 'days_active', 'number'],
+    ['Papers opened', 'papers_opened', 'number'],
+    ['Tests submitted', 'tests_submitted', 'number'],
+    ['Average score %', 'avg_score', 'number'],
+    ['Brought in', 'brought_in', 'number'],
+    ['Preparing for', 'preparing_for', 'text'],
   ],
   main: [
     ['Source', 'source', 'text'],
