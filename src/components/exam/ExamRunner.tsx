@@ -28,6 +28,7 @@ import { BrandLogo } from '@/components/site/Brand'
 import { DiscussionThread, countDiscussion } from '@/components/question/DiscussionPanel'
 import { ReportButton } from '@/components/question/ReportButton'
 import { RoughWorkButton, RoughWorkPanel } from './RoughWork'
+import { InkButton, InkLayer, InkToolbar, useQuestionInk } from './QuestionInk'
 import { gradeQuestion, isAnswered } from '@/lib/scoring'
 import type { QuestionResult } from '@/lib/scoring'
 import type { LearningProgress } from '@/lib/learning-progress'
@@ -390,12 +391,14 @@ export function ExamRunner(props: ExamRunnerProps) {
     scroller.current?.scrollTo({ top: 0 })
   }
 
+  // The pen on the question, with ink of its own for each question.
+  const ink = useQuestionInk(`${setId}:${question?.id ?? ''}`)
   // On a touch screen, a sideways swipe on the question moves to the next or the previous one (not on coding questions,
   // whose editor takes the finger, nor with the rough-work board open).
   useSwipeQuestions({
     surface: scroller,
     content: questionColumn,
-    enabled: question?.type !== 'programming' && !roughOpen,
+    enabled: question?.type !== 'programming' && !roughOpen && !ink.open,
     index,
     canPrev: index > 0,
     canNext: index < questions.length - 1,
@@ -725,10 +728,12 @@ export function ExamRunner(props: ExamRunnerProps) {
           </span>
         ) : null}
 
+        <span className="ml-auto" />
+        {question.type === 'programming' ? null : <InkButton ink={ink} />}
         <button
           type="button"
           onClick={() => instructionsDialog.current?.showModal()}
-          className="ml-auto hidden items-center gap-1.5 text-meta text-ink-muted hover:text-ink md:inline-flex"
+          className="hidden items-center gap-1.5 text-meta text-ink-muted hover:text-ink md:inline-flex"
         >
           <Info size={16} aria-hidden="true" />
           Instructions
@@ -885,7 +890,9 @@ export function ExamRunner(props: ExamRunnerProps) {
             </div>
           ) : (
           <div ref={scroller} className="h-full overflow-y-auto">
-            <div ref={questionColumn} className={`mx-auto max-w-4xl px-4 py-5 sm:px-8 sm:py-6 ${revealed && learning ? 'pb-36 sm:pb-36' : ''}`}>
+            <div ref={questionColumn} className={`relative mx-auto min-h-full max-w-4xl px-4 py-5 sm:px-8 sm:py-6 ${revealed && learning ? 'pb-36 sm:pb-36' : ''}`}>
+              {/* The heading row stays above the ink, so the pen can be turned off from it. */}
+              <InkLayer key={question.id} ink={ink} />
               {graded && !attempt ? <GradedBanner graded={graded} isSignedIn={isSignedIn} /> : null}
 
               {resumeNote ? (
@@ -910,7 +917,7 @@ export function ExamRunner(props: ExamRunnerProps) {
                 </div>
               ) : null}
 
-              {questionHeader}
+              <div className="relative z-10">{questionHeader}</div>
 
               {review?.sources[question.id] ? (
                 <p className="mt-2 text-meta text-ink-faint">{review.sources[question.id]}</p>
@@ -991,6 +998,7 @@ export function ExamRunner(props: ExamRunnerProps) {
             </div>
           </div>
           )}
+          {codeSpec ? null : <InkToolbar ink={ink} small={roughOpen} />}
           {/* The study buddy, standing on the button bar in the corner (components/buddy). Learning mode only. */}
           {learning && !graded ? (
             <StudyBuddy
