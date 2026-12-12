@@ -420,6 +420,146 @@ mark {
   }
 }
 
+/* The "working out the solution" screen shown before a solution (components/question/SolvingReveal). One clock,
+   `--solve-ms` (set on the element): a rail of four segments fills in turn, the line above it names the step under
+   way and changes with the rail, and the lines of the solution are written in underneath. When it ends the screen
+   folds away and the solution unfolds in the same space. Plain ink on the site's own surfaces, no colour effects.
+   Reduced motion is handled by the global rule near the top (and the screen is shortened in the component). */
+.qs-solve {
+  --seg: calc(var(--solve-ms) / 4);
+}
+.qs-solve-rail {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.25rem;
+}
+.qs-solve-seg {
+  height: 2px;
+  border-radius: 9999px;
+  background: var(--rule);
+  overflow: hidden;
+}
+.qs-solve-seg > i {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation: qs-solve-fill var(--seg) cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation-delay: calc(var(--seg) * var(--n));
+}
+@keyframes qs-solve-fill {
+  to {
+    transform: scaleX(1);
+  }
+}
+/* The step line: all four sit in one place and each is visible only for its quarter of the time, sliding up as it
+   arrives and lifting away as it leaves. The last one stays. */
+.qs-solve-steps {
+  position: relative;
+  height: 1.5rem;
+}
+.qs-solve-step {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  opacity: 0;
+  animation: qs-solve-step var(--seg) cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation-delay: calc(var(--seg) * var(--n));
+}
+.qs-solve-step:last-child {
+  animation-name: qs-solve-step-last;
+}
+@keyframes qs-solve-step {
+  0% {
+    opacity: 0;
+    transform: translateY(0.45rem);
+  }
+  14%,
+  82% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-0.45rem);
+  }
+}
+@keyframes qs-solve-step-last {
+  0% {
+    opacity: 0;
+    transform: translateY(0.45rem);
+  }
+  14%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* A soft light travelling across the words, in the site's own greys. */
+.qs-solve-text {
+  background: linear-gradient(100deg, var(--ink-muted) 35%, var(--ink) 50%, var(--ink-muted) 65%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: qs-solve-sweep 2.2s linear infinite;
+}
+@keyframes qs-solve-sweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+/* The solution being written: each line is drawn left to right, one after another. */
+.qs-solve-line {
+  display: block;
+  height: 0.55rem;
+  border-radius: 9999px;
+  background: var(--rule);
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation: qs-solve-draw calc(var(--solve-ms) * 0.34) cubic-bezier(0.22, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--solve-ms) * 0.14 * var(--n));
+}
+@keyframes qs-solve-draw {
+  to {
+    transform: scaleX(1);
+  }
+}
+/* Hand-over: the screen folds closed while the solution unfolds in its place. Both are grid rows from 1fr to 0fr, so
+   the page below moves smoothly with them instead of jumping. */
+.qs-solve-pane {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 0.55s cubic-bezier(0.22, 0.8, 0.2, 1),
+    opacity 0.35s ease;
+}
+.qs-solve-pane > div {
+  min-height: 0;
+}
+.qs-solve-pane[data-shut='true'] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.qs-solve-pane[data-shut='true'] > div,
+.qs-solve-pane[data-clip='true'] > div {
+  overflow: hidden;
+}
+.qs-solve-pane-solution {
+  transition:
+    grid-template-rows 0.6s cubic-bezier(0.22, 0.8, 0.2, 1),
+    opacity 0.5s ease 0.1s;
+}
+.qs-solve-pane-solution[data-shut='true'] {
+  transition-delay: 0s;
+}
+
 /* ---------------------------------------------------------------------------
  * Product showcase (home page): the motion of each scene. The showcase sets
  * an animation only on the scene playing, so each element's resting style is
