@@ -21,6 +21,7 @@ import { ExamTimer } from './ExamTimer'
 import { MusicSlot } from '@/components/music/MusicSlot'
 import { useSwipeQuestions } from './useSwipeQuestions'
 import { LazySolutionPanel } from '@/components/question/LazySolutionPanel'
+import { SolvingReveal } from '@/components/question/SolvingReveal'
 import { SolutionVideoDock } from '@/components/question/SolutionVideoDock'
 import { StudyBuddy } from '@/components/buddy/StudyBuddy'
 import { BackLink } from '@/components/site/BackLink'
@@ -964,7 +965,9 @@ export function ExamRunner(props: ExamRunnerProps) {
                 <>
                   <div ref={solutionAnchor} className="mt-6 scroll-mt-6">
                     {learning ? (
-                      <LazySolutionPanel questionId={question.id} question={question} />
+                      <SolvingReveal key={question.id} questionId={question.id}>
+                        <LazySolutionPanel questionId={question.id} question={question} />
+                      </SolvingReveal>
                     ) : (
                       // Exam mode never loads solutions; point at learning mode
                       // rather than claim there are none.
