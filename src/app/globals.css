@@ -507,6 +507,9 @@ mark {
    the page below moves smoothly with them instead of jumping. */
 .qs-solve-pane {
   display: grid;
+  /* The column is the pane's own width: left to itself it grows to the widest line inside (code, a long formula) and
+     the solution runs off a phone's screen. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr;
   transition:
     grid-template-rows 0.55s cubic-bezier(0.22, 0.8, 0.2, 1),
@@ -514,6 +517,7 @@ mark {
 }
 .qs-solve-pane > div {
   min-height: 0;
+  min-width: 0;
 }
 .qs-solve-pane[data-shut='true'] {
   grid-template-rows: 0fr;
