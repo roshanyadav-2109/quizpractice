@@ -97,7 +97,7 @@ export function SolutionPanel({
           {/* Where the docked frame plays it (a tablet up), the video is left out here; a phone plays it here. */}
           {videoKind(solution) ? (
             <div
-              className={`mt-4 overflow-hidden rounded-card border border-rule bg-surface ${
+              className={`mt-4 overflow-hidden rounded-card bg-surface ${
                 !videoInline && videoKind(solution) === 'youtube' ? 'md:hidden' : ''
               }`}
             >

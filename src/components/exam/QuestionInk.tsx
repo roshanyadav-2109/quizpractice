@@ -405,7 +405,7 @@ export function InkToolbar({ ink, small = false }: { ink: Ink; small?: boolean }
               aria-pressed={picked}
               aria-label={label}
               {...naming(label, place.top + 18)}
-              className={`${KEY} ${picked ? PICKED : IDLE}`}
+              className={`${KEY} ${picked ? PICKED : Icon === Trash ? 'text-[#1d1d1f] hover:text-[#c4342b]' : IDLE}`}
               style={place}
             >
               <Icon size={19} weight={picked ? 'fill' : 'regular'} aria-hidden="true" />

@@ -1,8 +1,10 @@
 'use client'
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { SOLVE_MS, SOLVE_MS_REDUCED, SOLVE_STEPS, markSolved, wasSolved } from '@/lib/solve-reveal'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { SOLVE_MS, SOLVE_MS_REDUCED, markSolved, wasSolved } from '@/lib/solve-reveal'
 import { loadSolutions } from './LazySolutionPanel'
+import { ThinkingLine } from './ThinkingLine'
+import { typeOut } from './type-out'
 
 /**
  * A few seconds of "working out the solution" before a question's solution opens, then the solution itself.
@@ -13,8 +15,8 @@ import { loadSolutions } from './LazySolutionPanel'
  *   yet" would only be a wait.
  * - Whoever asked their device for less motion gets a short one.
  *
- * The picture is one CSS clock (`--solve-ms`, styles in globals.css); the only script here is the timer that ends it
- * and the hand-over. It says what is happening ("Working out the solution"), not who wrote the explanation:
+ * The wait is an open line (ThinkingLine, styles in globals.css): no card, no loading bars. Then the solution is typed
+ * onto the page (type-out.ts). The line It says what is happening ("Working out the solution"), not who wrote the explanation:
  * explanations are written by people as well as generated, and the label on the solution still says which.
  */
 export function SolvingReveal({ questionId, children }: { questionId: string; children: ReactNode }) {
@@ -25,6 +27,15 @@ export function SolvingReveal({ questionId, children }: { questionId: string; ch
       ? SOLVE_MS_REDUCED
       : SOLVE_MS,
   )
+
+  // A solution that has just been worked out is typed onto the page; one seen before is simply there.
+  const [waited] = useState(() => !wasSolved(questionId))
+  const solution = useRef<HTMLDivElement>(null)
+  const typing = waited && phase !== 'solving' && length === SOLVE_MS
+  useLayoutEffect(() => {
+    if (!typing || !solution.current) return
+    return typeOut(solution.current)
+  }, [typing])
 
   const open = () => {
     markSolved(questionId)
@@ -63,36 +74,7 @@ export function SolvingReveal({ questionId, children }: { questionId: string; ch
       {phase !== 'done' ? (
         <div className="qs-solve-pane" data-shut={phase === 'opening'} data-clip="true" key="solving">
           <div>
-            <div
-              role="status"
-              aria-live="polite"
-              aria-label="Working out the solution"
-              className="rounded-card border border-rule bg-surface px-5 py-5"
-            >
-              <p className="label">Solution</p>
-
-              <div className="qs-solve-steps mt-3 text-ui font-medium" aria-hidden="true">
-                {SOLVE_STEPS.map((label, index) => (
-                  <span key={label} className="qs-solve-step" style={{ '--n': index } as CSSProperties}>
-                    <span className="qs-solve-text">{label}</span>
-                  </span>
-                ))}
-              </div>
-
-              <div className="qs-solve-rail mt-4" aria-hidden="true">
-                {SOLVE_STEPS.map((label, index) => (
-                  <span key={label} className="qs-solve-seg">
-                    <i style={{ '--n': index } as CSSProperties} />
-                  </span>
-                ))}
-              </div>
-
-              <div className="mt-6 flex flex-col gap-2.5" aria-hidden="true">
-                {[94, 81, 88, 56].map((width, index) => (
-                  <span key={index} className="qs-solve-line" style={{ width: `${width}%`, '--n': index } as CSSProperties} />
-                ))}
-              </div>
-            </div>
+            <ThinkingLine />
           </div>
         </div>
       ) : null}
@@ -106,7 +88,7 @@ export function SolvingReveal({ questionId, children }: { questionId: string; ch
         inert={shut}
         aria-hidden={shut}
       >
-        <div>{children}</div>
+        <div ref={solution}>{children}</div>
       </div>
     </div>
   )

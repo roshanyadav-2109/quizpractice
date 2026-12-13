@@ -4,7 +4,7 @@
  */
 
 /** How long the solving screen runs, in milliseconds. */
-export const SOLVE_MS = 5000
+export const SOLVE_MS = 4000
 
 /** Shortened for people who asked their device for less motion: nothing to watch, so nothing to wait for. */
 export const SOLVE_MS_REDUCED = 600
@@ -12,8 +12,8 @@ export const SOLVE_MS_REDUCED = 600
 /** What the screen says it is doing, in order, spread evenly over the time. */
 export const SOLVE_STEPS = [
   'Reading the question',
-  'Checking each option',
-  'Working out the steps',
+  'Thinking',
+  'Thinking harder, stroking an imaginary beard',
   'Writing it up',
 ] as const
 

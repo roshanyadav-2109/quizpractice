@@ -420,94 +420,65 @@ mark {
   }
 }
 
-/* The "working out the solution" screen shown before a solution (components/question/SolvingReveal). One clock,
-   `--solve-ms` (set on the element): a rail of four segments fills in turn, the line above it names the step under
-   way and changes with the rail, and the lines of the solution are written in underneath. When it ends the screen
-   folds away and the solution unfolds in the same space. Plain ink on the site's own surfaces, no colour effects.
-   Reduced motion is handled by the global rule near the top (and the screen is shortened in the component). */
-.qs-solve {
-  --seg: calc(var(--solve-ms) / 4);
+/* The wait before a solution (components/question/SolvingReveal): a magnifying glass reading a sheet, then a pencil
+   writing on it, beside a line that types itself. No card around it. One clock, `--solve-ms`, set on the element.
+   Reduced motion is handled by the global rule near the top (and the wait is shortened in the component). */
+.qs-think-glass {
+  animation:
+    qs-think-read 1.6s ease-in-out infinite,
+    qs-think-leave 0.25s ease calc(var(--solve-ms) * 0.75 - 0.25s) forwards;
 }
-.qs-solve-rail {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.25rem;
-}
-.qs-solve-seg {
-  height: 2px;
-  border-radius: 9999px;
-  background: var(--rule);
-  overflow: hidden;
-}
-.qs-solve-seg > i {
-  display: block;
-  height: 100%;
-  background: var(--ink);
-  transform-origin: left center;
-  transform: scaleX(0);
-  animation: qs-solve-fill var(--seg) cubic-bezier(0.4, 0, 0.2, 1) both;
-  animation-delay: calc(var(--seg) * var(--n));
-}
-@keyframes qs-solve-fill {
-  to {
-    transform: scaleX(1);
-  }
-}
-/* The step line: all four sit in one place and each is visible only for its quarter of the time, sliding up as it
-   arrives and lifting away as it leaves. The last one stays. */
-.qs-solve-steps {
-  position: relative;
-  height: 1.5rem;
-}
-.qs-solve-step {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
+.qs-think-pencil {
   opacity: 0;
-  animation: qs-solve-step var(--seg) cubic-bezier(0.4, 0, 0.2, 1) both;
-  animation-delay: calc(var(--seg) * var(--n));
+  animation:
+    qs-think-write 0.55s ease-in-out calc(var(--solve-ms) * 0.75) infinite alternate,
+    qs-think-arrive 0.2s ease calc(var(--solve-ms) * 0.75) forwards;
 }
-.qs-solve-step:last-child {
-  animation-name: qs-solve-step-last;
-}
-@keyframes qs-solve-step {
-  0% {
-    opacity: 0;
-    transform: translateY(0.45rem);
-  }
-  14%,
-  82% {
-    opacity: 1;
-    transform: none;
-  }
+@keyframes qs-think-read {
+  0%,
   100% {
-    opacity: 0;
-    transform: translateY(-0.45rem);
+    transform: translate(0, 0) scale(1);
+  }
+  25% {
+    transform: translate(9px, 1px) scale(1.14);
+  }
+  50% {
+    transform: translate(2px, 9px) scale(1);
+  }
+  75% {
+    transform: translate(10px, 11px) scale(1.14);
   }
 }
-@keyframes qs-solve-step-last {
-  0% {
-    opacity: 0;
-    transform: translateY(0.45rem);
+@keyframes qs-think-write {
+  from {
+    transform: translate(0, 0) rotate(-4deg);
   }
-  14%,
-  100% {
+  to {
+    transform: translate(11px, 0) rotate(4deg);
+  }
+}
+@keyframes qs-think-leave {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes qs-think-arrive {
+  to {
     opacity: 1;
-    transform: none;
   }
 }
-/* A soft light travelling across the words, in the site's own greys. */
-.qs-solve-text {
-  background: linear-gradient(100deg, var(--ink-muted) 35%, var(--ink) 50%, var(--ink-muted) 65%);
+/* The words, with a soft light travelling across them, and a caret where the next one will go. */
+.qs-think-text {
+  /* Solid clay orange, with a gentle shimmer (never pale enough to wash out). */
+  background: linear-gradient(100deg, #b85433 30%, #d97757 50%, #b85433 70%);
   background-size: 250% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
-  animation: qs-solve-sweep 2.2s linear infinite;
+  animation: qs-think-sweep 2.2s linear infinite;
 }
-@keyframes qs-solve-sweep {
+@keyframes qs-think-sweep {
   from {
     background-position: 100% 0;
   }
@@ -515,22 +486,23 @@ mark {
     background-position: -100% 0;
   }
 }
-/* The solution being written: each line is drawn left to right, one after another. */
-.qs-solve-line {
-  display: block;
-  height: 0.55rem;
-  border-radius: 9999px;
-  background: var(--rule);
-  transform-origin: left center;
-  transform: scaleX(0);
-  animation: qs-solve-draw calc(var(--solve-ms) * 0.34) cubic-bezier(0.22, 0.8, 0.2, 1) both;
-  animation-delay: calc(var(--solve-ms) * 0.14 * var(--n));
+.qs-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  background: #b85433;
+  animation: qs-caret 0.8s steps(1) infinite;
 }
-@keyframes qs-solve-draw {
-  to {
-    transform: scaleX(1);
+@keyframes qs-caret {
+  50% {
+    opacity: 0;
   }
 }
+/* The part of a solution not yet typed (type-out.ts). */
+::highlight(qs-untyped) {
+  color: transparent;
+}
+
 /* Hand-over: the screen folds closed while the solution unfolds in its place. Both are grid rows from 1fr to 0fr, so
    the page below moves smoothly with them instead of jumping. */
 .qs-solve-pane {

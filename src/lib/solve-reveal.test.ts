@@ -12,8 +12,8 @@ import {
 describe('solve reveal timing', () => {
   beforeEach(() => resetSolvedForTests())
 
-  it('runs five seconds', () => {
-    assert.equal(SOLVE_MS, 5000)
+  it('runs four seconds', () => {
+    assert.equal(SOLVE_MS, 4000)
   })
 
   it('has four steps, the last one about writing up', () => {
