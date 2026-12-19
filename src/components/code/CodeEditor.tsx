@@ -218,7 +218,7 @@ function highlight(code: string, language: EditorLanguage): string {
   return body + '\n'
 }
 
-const boxClass = 'px-4 py-3 font-mono leading-relaxed [tab-size:4]'
+const boxClass = 'px-4 py-3 font-mono [line-height:inherit] [tab-size:4]'
 
 /**
  * Monospace code editor built on a textarea, with real editor behaviour:
@@ -280,11 +280,10 @@ export function CodeEditor({
       pendingSelection.current = null
     }
     // The coloured layer follows the box after every change (an undo or a paste can move it without a scroll event).
-    if (ref.current && preRef.current) {
-      preRef.current.scrollTop = ref.current.scrollTop
-      preRef.current.scrollLeft = ref.current.scrollLeft
-      if (numbersRef.current) numbersRef.current.style.transform = `translateY(${-ref.current.scrollTop}px)`
-    }
+    syncScroll()
+    // Chrome can scroll the caret into view after the controlled edit commits.
+    const frame = requestAnimationFrame(syncScroll)
+    return () => cancelAnimationFrame(frame)
   })
 
   const lineCount = value.split('\n').length
@@ -293,8 +292,9 @@ export function CodeEditor({
 
   function syncScroll() {
     if (ref.current && preRef.current) {
-      preRef.current.scrollTop = ref.current.scrollTop
-      preRef.current.scrollLeft = ref.current.scrollLeft
+      // Only the textarea owns scrollbars. A second scrollport would clamp earlier
+      // on Windows because it has more usable space than the textarea.
+      preRef.current.style.transform = `translate(${-ref.current.scrollLeft}px, ${-ref.current.scrollTop}px)`
       if (numbersRef.current) numbersRef.current.style.transform = `translateY(${-ref.current.scrollTop}px)`
     }
   }
@@ -537,23 +537,25 @@ export function CodeEditor({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-control bg-surface-2 ${fill ? 'h-full' : ''} ${className ?? ''}`}
-      style={{ fontSize: `${fontSize}px` }}
+      className={`relative overflow-hidden rounded-control bg-surface-2 font-mono ${fill ? 'h-full' : ''} ${className ?? ''}`}
+      style={{ fontSize, lineHeight: `${Math.round(fontSize * 1.625)}px`, fontVariantLigatures: 'none' }}
     >
       {lineNumbers ? (
         <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 overflow-hidden border-r border-rule text-right text-ink-faint select-none" style={{ width: `${gutter - 0.75}ch` }}>
-          <div ref={numbersRef} className="font-mono leading-relaxed whitespace-pre py-3 pr-2">
+          <div ref={numbersRef} className="font-mono whitespace-pre py-3 pr-2">
             {Array.from({ length: lineCount }, (_, i) => i + 1).join('\n')}
           </div>
         </div>
       ) : null}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" style={lineNumbers ? { clipPath: `inset(0 0 0 ${gutter - 0.75}ch)` } : undefined}>
       <pre
         ref={preRef}
         aria-hidden
         style={lineNumbers ? { paddingLeft: `${gutter}ch` } : undefined}
-        className={`pointer-events-none absolute inset-0 m-0 overflow-hidden whitespace-pre text-ink ${boxClass}`}
+        className={`m-0 w-max whitespace-pre text-ink ${boxClass}`}
         dangerouslySetInnerHTML={{ __html: html }}
       />
+      </div>
       <textarea
         ref={ref}
         value={value}
