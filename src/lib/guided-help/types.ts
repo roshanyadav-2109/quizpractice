@@ -32,11 +32,22 @@ const step = z.discriminatedUnion('kind', [
 export type GuideStep = z.infer<typeof step>
 export type GuideOption = z.infer<typeof option>
 
+/** The idea of the question in plain words, all at once and without code: the one part a student may read in full. */
+const concept = z.object({ kind: z.literal('concept'), paragraphs: z.array(z.string()).min(1) })
+
 /** What the database holds is checked on the way out: a malformed step is dropped, not sent. */
-export function parseGuideSteps(raw: unknown): GuideStep[] {
-  if (!Array.isArray(raw)) return []
-  return raw.flatMap((item) => {
+export function parseGuide(raw: unknown): { concept: string[] | null; steps: GuideStep[] } {
+  if (!Array.isArray(raw)) return { concept: null, steps: [] }
+  let explained: string[] | null = null
+  const steps: GuideStep[] = []
+  for (const item of raw) {
+    const c = concept.safeParse(item)
+    if (c.success) {
+      explained = c.data.paragraphs
+      continue
+    }
     const parsed = step.safeParse(item)
-    return parsed.success ? [parsed.data] : []
-  })
+    if (parsed.success) steps.push(parsed.data)
+  }
+  return { concept: explained, steps }
 }

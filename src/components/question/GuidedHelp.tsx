@@ -7,7 +7,7 @@ import { TwoWorlds } from './guide/TwoWorlds'
 
 const STORE = 'qs-guide-v1:'
 
-type Loaded = { total: number; steps: GuideStep[] }
+type Loaded = { total: number; concept: string[] | null; steps: GuideStep[] }
 const asked = new Map<string, Promise<Loaded | null>>()
 
 /** The help's steps up to `upto`, from the server. A failure is remembered briefly so a redraw does not ask again. */
@@ -66,6 +66,8 @@ export function GuidedHelp({ questionId }: { questionId: string }) {
   const [reached, setReached] = useState<number | null>(null)
   const [steps, setSteps] = useState<GuideStep[]>([])
   const [total, setTotal] = useState(0)
+  const [concept, setConcept] = useState<string[] | null>(null)
+  const [showConcept, setShowConcept] = useState(false)
   const [failed, setFailed] = useState(false)
   const key = STORE + questionId
 
@@ -82,6 +84,7 @@ export function GuidedHelp({ questionId }: { questionId: string }) {
         if (!live) return
         if (!g) return setFailed(true)
         setTotal(g.total)
+        setConcept(g.concept)
         setSteps(g.steps)
         setReached(Math.min(saved, g.total))
       })
@@ -119,6 +122,21 @@ export function GuidedHelp({ questionId }: { questionId: string }) {
   const left = total - reached - 1
   return (
     <section aria-label="Step by step help" className="flex flex-col">
+      {concept ? (
+        <div className="mb-5 border-b border-rule pb-5">
+          <button type="button" onClick={() => setShowConcept((v) => !v)} aria-expanded={showConcept} className="text-ui text-accent hover:underline">
+            {showConcept ? 'Hide the idea' : 'Explain the idea'}
+          </button>
+          {showConcept ? (
+            <div className="mt-3 flex flex-col gap-2.5 text-ui text-ink">
+              {concept.map((para, i) => (
+                <p key={i}><Text>{para}</Text></p>
+              ))}
+              <p className="text-meta text-ink-faint">The code is not here. Try the steps below, or open the Solution tab.</p>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       <ol className="flex flex-col">
         {steps.slice(0, Math.min(reached + 1, total)).map((step, i) => (
           <li key={step.id} className="border-t border-rule py-5 first:border-t-0 first:pt-0">

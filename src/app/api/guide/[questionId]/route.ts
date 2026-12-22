@@ -3,11 +3,11 @@ import { z } from 'zod'
 import { getCurrentProfile } from '@/lib/supabase/server'
 import { mayReadQuestion } from '@/lib/access'
 import { contentClient } from '@/lib/supabase/content'
-import { parseGuideSteps } from '@/lib/guided-help/types'
+import { parseGuide } from '@/lib/guided-help/types'
 
 /**
  * A question's step-by-step help, handed out a few steps at a time: `?upto=n` returns steps 0 to n and says how many
- * there are in all, so the page never holds a step the student has not reached. The same access rule as the
+ * there are in all, so the page never holds a step the student has not reached. The idea in plain words (`concept`) comes whole: it holds no code and no final answer. The same access rule as the
  * explanations: signed in, and the question's paper opened (may_read_question).
  */
 export async function GET(request: Request, { params }: { params: Promise<{ questionId: string }> }) {
@@ -25,6 +25,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ ques
 
   const { data, error } = await contentClient().from('question_guides').select('steps').eq('question_id', questionId).maybeSingle()
   if (error) return NextResponse.json({ error: 'Could not load the help.' }, { status: 502 })
-  const steps = data ? parseGuideSteps(data.steps) : []
-  return NextResponse.json({ total: steps.length, steps: steps.slice(0, upto + 1) }, { headers: { 'Cache-Control': 'private, max-age=60' } })
+  const { concept, steps } = data ? parseGuide(data.steps) : { concept: null, steps: [] }
+  return NextResponse.json({ total: steps.length, concept, steps: steps.slice(0, upto + 1) }, { headers: { 'Cache-Control': 'private, max-age=60' } })
 }
