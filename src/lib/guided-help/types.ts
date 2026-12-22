@@ -1,0 +1,42 @@
+import { z } from 'zod'
+
+/**
+ * Step-by-step help for one question (components/question/GuidedHelp). The student meets one step at a time and a step
+ * opens only when the one before it is done: there is no "show everything" and the full answer is never in this help.
+ * The written content is prepared ahead of time, so nothing here runs an AI model. Text may hold `code` in backticks.
+ */
+const option = z.object({
+  text: z.string(),
+  right: z.boolean().optional(),
+  /** Shown when this option is picked: for a wrong one, why it does not work; for the right one, why it does. */
+  why: z.string(),
+})
+
+const step = z.discriminatedUnion('kind', [
+  /** A short question to think about. A wrong pick explains itself and stays; only the right one opens the next step. */
+  z.object({ id: z.string(), kind: z.literal('ask'), title: z.string(), prompt: z.string(), options: z.array(option).min(2) }),
+  /** A worked example, one frame per press, with the values as they stand: the idea on real numbers, without the code. */
+  z.object({
+    id: z.string(),
+    kind: z.literal('walk'),
+    title: z.string(),
+    prompt: z.string(),
+    frames: z.array(z.object({ say: z.string(), values: z.array(z.tuple([z.string(), z.string()])).optional() })).min(1),
+  }),
+  /** A small picture to work with. It opens the next step once the student has really used it. */
+  z.object({ id: z.string(), kind: z.literal('widget'), title: z.string(), prompt: z.string(), widget: z.enum(['try-roads', 'two-worlds']) }),
+  /** Hints that come one by one, each after a short wait, never the whole answer. */
+  z.object({ id: z.string(), kind: z.literal('hints'), title: z.string(), prompt: z.string(), hints: z.array(z.string()).min(1), waitSeconds: z.number().int().min(0).max(120) }),
+])
+
+export type GuideStep = z.infer<typeof step>
+export type GuideOption = z.infer<typeof option>
+
+/** What the database holds is checked on the way out: a malformed step is dropped, not sent. */
+export function parseGuideSteps(raw: unknown): GuideStep[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((item) => {
+    const parsed = step.safeParse(item)
+    return parsed.success ? [parsed.data] : []
+  })
+}

@@ -1,5 +1,6 @@
 'use client'
 
+import { GuidedHelp, useHasGuide } from '@/components/question/GuidedHelp'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { CodeEditor } from '@/components/code/CodeEditor'
 import { SchemaDiagram } from '@/components/code/SchemaDiagram'
@@ -42,6 +43,7 @@ export function CodeQuestion({
   onChange,
   onSubmitted,
   solution,
+  helpFor,
   onNeedSignIn,
 }: {
   /** The question's number, marks and instructions link, as for every question. */
@@ -55,6 +57,8 @@ export function CodeQuestion({
   onSubmitted: (result: { passed: number; total: number }) => void
   /** Learning mode: the question's solution, on its own tab beside the test cases. */
   solution?: ReactNode
+  /** Learning mode, signed in: the question's id, for its step-by-step help, which gets a tab when the question has any. */
+  helpFor?: string
   /** Signed out: Run and Submit open the sign-in card instead of running anything. */
   onNeedSignIn?: () => void
 }) {
@@ -65,7 +69,8 @@ export function CodeQuestion({
   const shell = useShellRunner(spec.timeLimitMs)
   const java = useJavaRunner(spec.timeLimitMs)
   const sql = useSqlRunner()
-  const [tab, setTab] = useState<'question' | 'tests' | 'solution'>('question')
+  const [tab, setTab] = useState<'question' | 'tests' | 'help' | 'solution'>('question')
+  const hasHelp = useHasGuide(helpFor ?? null)
   const [busy, setBusy] = useState<'run' | 'submit' | null>(null)
   const [result, setResult] = useState<{ scope: 'visible' | 'all'; check: CheckResult } | null>(null)
   // On a touch screen the text is at least 16 px: below that, iPhone Safari zooms the whole page in when the box is tapped,
@@ -129,6 +134,11 @@ export function CodeQuestion({
             <Tab active={tab === 'tests'} onClick={() => setTab('tests')}>
               Test cases
             </Tab>
+            {hasHelp ? (
+              <Tab active={tab === 'help'} onClick={() => setTab('help')}>
+                Help
+              </Tab>
+            ) : null}
             {solution ? (
               <Tab active={tab === 'solution'} onClick={() => setTab('solution')}>
                 Solution
@@ -142,6 +152,8 @@ export function CodeQuestion({
               {body}
               {spec.tables.length ? <SchemaDiagram tables={spec.tables} label={spec.databaseLabel} /> : null}
             </div>
+          ) : tab === 'help' && hasHelp && helpFor ? (
+            <div className="mt-5"><GuidedHelp questionId={helpFor} /></div>
           ) : tab === 'solution' && solution ? (
             <div className="mt-5">{solution}</div>
           ) : (

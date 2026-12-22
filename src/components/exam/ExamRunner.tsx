@@ -881,6 +881,7 @@ export function ExamRunner(props: ExamRunnerProps) {
                   ) : undefined
                 }
                 disabled={revealed}
+                helpFor={learning && isSignedIn ? question.id : undefined}
                 onNeedSignIn={isSignedIn ? undefined : () => askToSignIn(question.number)}
                 onChange={(code) => setResponse(question.id, { code, passed: 0, total: 0 })}
                 onSubmitted={({ passed, total }) => {
