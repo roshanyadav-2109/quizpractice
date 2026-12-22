@@ -32,7 +32,7 @@ export function TwoWorlds({ current, onDone }: { current: boolean; onDone: () =>
 
   return (
     <div>
-      <svg viewBox="0 0 520 470" className="w-full rounded-card border border-rule bg-bg" role="img" aria-label="Two copies of the same map, one above the other">
+      <svg viewBox="0 0 520 470" className="w-full rounded-card bg-surface-2" role="img" aria-label="Two copies of the same map, one above the other">
         {[0, 1].map((w) => (
           <g key={w}>
             <rect x={10} y={14 + w * DY} width={500} height={205} rx={8} style={{ fill: w ? 'var(--surface)' : 'var(--accent-soft)', stroke: 'var(--rule)' }} />
@@ -93,11 +93,11 @@ export function TwoWorlds({ current, onDone }: { current: boolean; onDone: () =>
       <p className="mt-2 min-h-[3.5rem] text-ui text-ink">{line}</p>
       {current ? (
         <div className="mt-2 flex gap-2">
-          <button type="button" onClick={() => setAt((a) => Math.max(-1, a - 1))} disabled={at_ < 0} className="rounded-control border border-rule px-3 py-1.5 text-ui text-ink hover:bg-surface disabled:opacity-30">Back</button>
+          <button type="button" onClick={() => setAt((a) => Math.max(-1, a - 1))} disabled={at_ < 0} className="rounded-control bg-surface-2 px-4 py-2 text-ui text-ink hover:bg-surface-3 disabled:opacity-30">Back</button>
           {!finished ? (
-            <button type="button" onClick={() => setAt((a) => a + 1)} className="rounded-control bg-primary px-4 py-1.5 text-ui text-primary-ink">Next</button>
+            <button type="button" onClick={() => setAt((a) => a + 1)} className="rounded-control bg-primary px-5 py-2 text-ui font-medium text-primary-ink">Next</button>
           ) : (
-            <button type="button" onClick={onDone} className="rounded-control bg-primary px-4 py-1.5 text-ui text-primary-ink">Continue</button>
+            <button type="button" onClick={onDone} className="rounded-control bg-primary px-5 py-2 text-ui font-medium text-primary-ink">Continue</button>
           )}
         </div>
       ) : null}

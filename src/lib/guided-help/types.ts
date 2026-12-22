@@ -25,8 +25,8 @@ const step = z.discriminatedUnion('kind', [
   }),
   /** A small picture to work with. It opens the next step once the student has really used it. */
   z.object({ id: z.string(), kind: z.literal('widget'), title: z.string(), prompt: z.string(), widget: z.enum(['try-roads', 'two-worlds']) }),
-  /** Hints that come one by one, each after a short wait, never the whole answer. */
-  z.object({ id: z.string(), kind: z.literal('hints'), title: z.string(), prompt: z.string(), hints: z.array(z.string()).min(1), waitSeconds: z.number().int().min(0).max(120) }),
+  /** Hints that come one at a time, each when asked for, never the whole answer. (`waitSeconds` in older rows is not used.) */
+  z.object({ id: z.string(), kind: z.literal('hints'), title: z.string(), prompt: z.string(), hints: z.array(z.string()).min(1), waitSeconds: z.number().optional() }),
 ])
 
 export type GuideStep = z.infer<typeof step>

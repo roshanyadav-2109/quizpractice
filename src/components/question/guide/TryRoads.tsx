@@ -36,7 +36,7 @@ export function TryRoads({ current, onDone }: { current: boolean; onDone: () => 
 
   return (
     <div>
-      <svg viewBox="0 0 500 262" className="w-full rounded-card border border-rule bg-bg" role="img" aria-label="A map of six cities joined by eight roads">
+      <svg viewBox="0 0 500 262" className="w-full rounded-card bg-surface-2" role="img" aria-label="A map of six cities joined by eight roads">
         {edges.map(([u, v, w], i) => {
           const [x1, y1] = pos[u], [x2, y2] = pos[v]
           const isFree = i === free
@@ -72,7 +72,7 @@ export function TryRoads({ current, onDone }: { current: boolean; onDone: () => 
       </dl>
       <p className="mt-2 text-ui text-ink-muted">{note}</p>
       {current ? (
-        <button type="button" onClick={onDone} disabled={!enough} className="mt-3 rounded-control bg-primary px-4 py-1.5 text-ui text-primary-ink disabled:opacity-30">
+        <button type="button" onClick={onDone} disabled={!enough} className="mt-3 rounded-control bg-primary px-5 py-2 text-ui font-medium text-primary-ink disabled:opacity-30">
           {enough ? 'Continue' : `Try ${NEED - tried.size} more ${NEED - tried.size === 1 ? 'road' : 'roads'}`}
         </button>
       ) : null}
