@@ -1,6 +1,7 @@
 'use client'
 
 import { GuidedHelp, useHasGuide } from '@/components/question/GuidedHelp'
+import { DetailedSolution } from '@/components/question/DetailedSolution'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { CodeEditor } from '@/components/code/CodeEditor'
 import { SchemaDiagram } from '@/components/code/SchemaDiagram'
@@ -155,7 +156,10 @@ export function CodeQuestion({
           ) : tab === 'help' && hasHelp && helpFor ? (
             <div className="mt-5"><GuidedHelp questionId={helpFor} /></div>
           ) : tab === 'solution' && solution ? (
-            <div className="mt-5">{solution}</div>
+            <div className="mt-5">
+              {solution}
+              {helpFor ? <DetailedSolution questionId={helpFor} /> : null}
+            </div>
           ) : (
             <Tests spec={spec} result={result} outcomeOf={outcomeOf} busy={busy === 'run' || busy === 'submit'} />
           )}

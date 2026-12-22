@@ -35,10 +35,23 @@ export type GuideOption = z.infer<typeof option>
 /** The idea of the question in plain words, all at once and without code: the one part a student may read in full. */
 const concept = z.object({ kind: z.literal('concept'), paragraphs: z.array(z.string()).min(1) })
 
+/**
+ * The long explanation shown under a solution's code (components/question/DetailedSolution): the ideas behind it, the code
+ * piece by piece, and the usual mistakes. It belongs to the Solution tab, so it is only ever served with the solution.
+ */
+const detail = z.object({
+  kind: z.literal('detail'),
+  concepts: z.array(z.object({ title: z.string(), text: z.string(), example: z.string().optional() })),
+  lines: z.array(z.object({ code: z.string(), say: z.string() })).min(1),
+  mistakes: z.array(z.string()),
+})
+export type SolutionDetail = Omit<z.infer<typeof detail>, 'kind'>
+
 /** What the database holds is checked on the way out: a malformed step is dropped, not sent. */
-export function parseGuide(raw: unknown): { concept: string[] | null; steps: GuideStep[] } {
-  if (!Array.isArray(raw)) return { concept: null, steps: [] }
+export function parseGuide(raw: unknown): { concept: string[] | null; detail: SolutionDetail | null; steps: GuideStep[] } {
+  if (!Array.isArray(raw)) return { concept: null, detail: null, steps: [] }
   let explained: string[] | null = null
+  let longer: SolutionDetail | null = null
   const steps: GuideStep[] = []
   for (const item of raw) {
     const c = concept.safeParse(item)
@@ -46,8 +59,13 @@ export function parseGuide(raw: unknown): { concept: string[] | null; steps: Gui
       explained = c.data.paragraphs
       continue
     }
+    const d = detail.safeParse(item)
+    if (d.success) {
+      longer = { concepts: d.data.concepts, lines: d.data.lines, mistakes: d.data.mistakes }
+      continue
+    }
     const parsed = step.safeParse(item)
     if (parsed.success) steps.push(parsed.data)
   }
-  return { concept: explained, steps }
+  return { concept: explained, detail: longer, steps }
 }

@@ -15,6 +15,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ ques
   if (!z.string().uuid().safeParse(questionId).success) {
     return NextResponse.json({ error: 'Not a question id.' }, { status: 400 })
   }
+  const params2 = new URL(request.url).searchParams
+  const wantsDetail = params2.get('detail') === '1'
   const upto = z.coerce.number().int().min(0).max(60).catch(0).parse(new URL(request.url).searchParams.get('upto') ?? 0)
 
   const profile = await getCurrentProfile()
@@ -25,6 +27,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ ques
 
   const { data, error } = await contentClient().from('question_guides').select('steps').eq('question_id', questionId).maybeSingle()
   if (error) return NextResponse.json({ error: 'Could not load the help.' }, { status: 502 })
-  const { concept, steps } = data ? parseGuide(data.steps) : { concept: null, steps: [] }
+  const { concept, detail, steps } = data ? parseGuide(data.steps) : { concept: null, detail: null, steps: [] }
+  // The long explanation goes with the solution, not with the help: it is its own request, made from the Solution tab.
+  if (wantsDetail) return NextResponse.json({ detail }, { headers: { 'Cache-Control': 'private, max-age=60' } })
   return NextResponse.json({ total: steps.length, concept, steps: steps.slice(0, upto + 1) }, { headers: { 'Cache-Control': 'private, max-age=60' } })
 }
