@@ -237,6 +237,19 @@ backend.quizspacee.com {
 			root * /srv/qs-monitor/www
 			file_server
 		}
+		# Jarvis's live page (what it is working on): read-only, on Oracle through the private tunnel. Its key stays in a file here.
+		redir /jarvis /jarvis/ 308
+		handle_path /jarvis/* {
+			reverse_proxy 10.66.0.2:3120 {
+				header_up X-Live-Key {file./etc/caddy/jarvis-live.key}
+				header_up -Cookie
+				header_up -Cf-Access-Jwt-Assertion
+				transport http {
+					dial_timeout 3s
+					response_header_timeout 25s
+				}
+			}
+		}
 		handle {
 			reverse_proxy 127.0.0.1:3010 {
 				transport http {
