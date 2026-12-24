@@ -10,9 +10,6 @@ It shows 24 hours of history and refreshes every 30 s, at **backend.quizspacee.c
 Hostinger on 127.0.0.1:3010 since the database moved there (2026-11-07; before, on Oracle through `qs-studio-tunnel.service`, now
 stopped and disabled), so only Caddy reaches it, never the internet. Without the address: `ssh -L 3010:127.0.0.1:3010 root@62.72.29.5`.
 
-At **backend.quizspacee.com/jarvis** is the owner's assistant's live page (what it is working on). It runs on Oracle; Caddy passes it on through
-the private tunnel (10.66.0.2:3120) and adds the key in `/etc/caddy/jarvis-live.key`. Its code is in the `jarvis` repo.
-
 **Only `desk@unknowniitians.com`** gets in. Cloudflare Access asks for a sign-in (a one-time code by email) before anything reaches
 the server. Caddy then lets a request through only if `access-check.mjs` finds Cloudflare's signed pass on it: the team's key, this
 application's AUD tag, not expired, that email. The server answers only Cloudflare (the same origin lock as the site). Until Access
