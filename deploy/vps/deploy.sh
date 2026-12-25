@@ -77,7 +77,12 @@ if [ "$BUILT" = 0 ]; then
   # no download); only a change of packages runs npm ci. Build tools' caches inside it are dropped so they never write into the
   # running release's files.
   INSTALL='P=$(readlink -f /srv/quizspace/current 2>/dev/null); if [ -n "$P" ] && [ -d "$P/node_modules" ] && cmp -s "$P/package-lock.json" package-lock.json; then cp -al "$P/node_modules" node_modules && rm -rf node_modules/.cache && echo "packages: unchanged since $(basename "$P"), reused"; else npm ci --no-audit --no-fund --loglevel=error; fi'
-  ssh_ "systemd-run --wait --collect --pipe --unit=quizspace-build-$RELEASE -p User=quiz -p MemoryMax=6G -p CPUQuota=300% -p Nice=19 -p WorkingDirectory=/srv/quizspace/releases/$RELEASE -p Environment=HOME=/srv/quizspace -p Environment=NODE_OPTIONS=--max-old-space-size=2560 /bin/bash -c '$INSTALL && npm run build && touch .built'"
+  # The machine is shared and nearly full (on 2026-12-26 a build took its last memory and other sites' processes were killed): the build
+  # starts only with room to spare, uses two page workers (CIRCLE_NODE_TOTAL, read by Next.js) and no swap, and is the first thing the
+  # kernel ends if memory runs out all the same.
+  FREE=$(ssh_ "awk '/MemAvailable/ {print int(\$2/1024)}' /proc/meminfo")
+  [ "$FREE" -ge 7000 ] || { echo "only $FREE MB of memory free on the server, the build needs 7000: nothing was changed"; exit 1; }
+  ssh_ "systemd-run --wait --collect --pipe --unit=quizspace-build-$RELEASE -p User=quiz -p MemoryMax=4500M -p MemorySwapMax=0 -p OOMScoreAdjust=1000 -p Environment=CIRCLE_NODE_TOTAL=3 -p CPUQuota=300% -p Nice=19 -p WorkingDirectory=/srv/quizspace/releases/$RELEASE -p Environment=HOME=/srv/quizspace -p Environment=NODE_OPTIONS=--max-old-space-size=2560 /bin/bash -c '$INSTALL && npm run build && touch .built'"
 fi
 
 # The hashed script and style files of this release join the pool Caddy serves them from, beside those of earlier releases (see
