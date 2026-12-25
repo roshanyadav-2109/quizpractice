@@ -103,6 +103,9 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: SESSION_SCRIPT }} />
         {/* For AI agents: the site described in plain text (llmstxt.org). */}
         <link rel="describedby" type="text/plain" href="/llms.txt" />
+        {/* Proves to Google AdSense that this site is ours (with public/ads.txt). It loads nothing and sets no cookie: the ad
+            script itself must not be added while the privacy policy says the site uses no advertising cookies. */}
+        <meta name="google-adsense-account" content="ca-pub-9388973572671154" />
         {/* Google Analytics 4, on production only: in the head, where Google's tag check looks for it. */}
         <GoogleAnalytics />
       </head>
