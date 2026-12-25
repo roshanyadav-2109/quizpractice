@@ -10,6 +10,7 @@ import { AuthProvider } from '@/components/site/AuthDialog'
 import { OfflineBanner } from '@/components/site/OfflineBanner'
 import { RouteProgress } from '@/components/site/RouteProgress'
 import { GoogleAnalytics } from '@/components/site/GoogleAnalytics'
+import { AdSenseSettings } from '@/components/site/AdSense'
 import { ViewerProvider } from '@/components/site/Viewer'
 import { DeviceBeacon } from '@/components/site/DeviceBeacon'
 import { ShareTracker } from '@/components/site/ShareTracker'
@@ -103,9 +104,8 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: SESSION_SCRIPT }} />
         {/* For AI agents: the site described in plain text (llmstxt.org). */}
         <link rel="describedby" type="text/plain" href="/llms.txt" />
-        {/* Proves to Google AdSense that this site is ours (with public/ads.txt). It loads nothing and sets no cookie: the ad
-            script itself must not be added while the privacy policy says the site uses no advertising cookies. */}
-        <meta name="google-adsense-account" content="ca-pub-9388973572671154" />
+        {/* Google AdSense: proof that the site is ours, and non-personalised ads for everyone. Loads nothing by itself. */}
+        <AdSenseSettings />
         {/* Google Analytics 4, on production only: in the head, where Google's tag check looks for it. */}
         <GoogleAnalytics />
       </head>
