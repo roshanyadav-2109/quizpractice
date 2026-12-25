@@ -11,7 +11,7 @@
  * browser history events", on by default), so nothing here tracks navigation by hand.
  *
  * GA sets cookies; the privacy policy says so (sections 1.2 and 6). Keep Google signals and ad personalisation off in
- * the GA property: the policy promises no advertising use.
+ * the GA property: the policy promises that ads are never chosen by what a student does here.
  */
 // quizspacee.com's own property (made for the move, 2026-10-18) first; the old address's property (G-Q76DGZSFTS) is still
 // sent the same page views, so its history carries on without a gap. Drop it once the new property is all you read.
