@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false, googleBot: { index: false, follow: false } },
 }
 
-const UPDATED = '1 November 2026'
+const UPDATED = '26 December 2026'
 
 export default function YtPrivacyPage() {
   return (
@@ -86,7 +86,12 @@ export default function YtPrivacyPage() {
           <Clause n="5.1">
             When a User plays a video, the embedded YouTube player may collect information and set cookies or similar
             technologies on the User&rsquo;s device, in accordance with the Google Privacy Policy and beyond the control of
-            the Company. The Company does not place advertising cookies.
+            the Company. The advertisements shown elsewhere upon the Service, and their cookies, are described in section 7
+            of the{' '}
+            <Link href="/privacy" className={LINK}>
+              Privacy policy
+            </Link>
+            .
           </Clause>
 
           <Heading id="revoke">6. Revoking Access</Heading>
