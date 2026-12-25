@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     'The manner in which Quiz Space by Unknown IITians collects, uses, discloses, retains and safeguards personal data, and the rights of the Data Principal under the laws of India.',
 }
 
-const UPDATED = '12 October 2026'
+const UPDATED = '26 December 2026'
 
 /** The privacy policy, in formal terms. Linked from the footer of every page. */
 export default function PrivacyPage() {
@@ -98,8 +98,9 @@ export default function PrivacyPage() {
             Service after notice of the purposes stated in this Policy, and upon such other grounds for processing without
             consent as the Data Protection Law expressly permits, including compliance with law and the establishment,
             exercise or defence of legal claims. The Company processes only such Personal Data as is necessary for those
-            purposes. It does not process Personal Data for advertising, does not engage in targeted advertising, and does
-            not sell or let on hire any Personal Data.
+            purposes. It does not sell or let on hire any Personal Data, does not disclose to any advertiser the name, the
+            contact details, the answers or the results of a User, and does not engage in targeted advertising. The
+            advertisements shown upon the Service, and the cookies which accompany them, are described in section 7.
           </Clause>
 
           <Heading>5. Consent and Withdrawal</Heading>
@@ -141,7 +142,28 @@ export default function PrivacyPage() {
           <Clause n="7.2">
             Where the Service displays content supplied by a third party, such as a video, that party may collect information
             and set cookies when the User interacts with that content, in accordance with its own policy and beyond the
-            control of the Company. The Company does not employ advertising cookies.
+            control of the Company.
+          </Clause>
+          <Clause n="7.3">
+            Certain public pages of the Service may display advertisements supplied by Google through its AdSense programme.
+            Third-party vendors, including Google, use cookies and similar technologies, and receive information such as the
+            address of the page, the internet protocol address and the type of the device and browser, in order to serve
+            advertisements, to limit how often the same advertisement is shown, to measure its performance and to prevent
+            fraud. Google processes such information in its own right and in accordance with its own policy, as explained at{' '}
+            <a href="https://policies.google.com/technologies/partner-sites" className={LINK} target="_blank" rel="noopener noreferrer">
+              How Google uses information from sites that use its services
+            </a>
+            .
+          </Clause>
+          <Clause n="7.4">
+            Google&rsquo;s advertising cookies are capable of enabling advertisements based upon a person&rsquo;s earlier
+            visits to this and other websites. The Company has instructed Google not to do so upon the Service, and requests
+            only non-personalised advertisements, which are selected by reference to the content of the page and the general
+            location of the User. The User may review or switch off personalised advertising by Google at{' '}
+            <a href="https://adssettings.google.com" className={LINK} target="_blank" rel="noopener noreferrer">
+              Ads Settings
+            </a>{' '}
+            and may block the cookies through the settings of the browser.
           </Clause>
 
           <Heading id="delete">8. Retention and Erasure</Heading>
