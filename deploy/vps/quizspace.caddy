@@ -172,6 +172,15 @@ quizspacee.com {
 	import qs_visitor
 	import qs_headers
 	import qs_cache
+	# Google AdSense reads this file to see that the site is ours. The same line as public/ads.txt, answered here so that it needs no
+	# new release of the app.
+	handle /ads.txt {
+		header Content-Type "text/plain; charset=utf-8"
+		header Cache-Control "public, max-age=3600"
+		respond "google.com, pub-9388973572671154, DIRECT, f08c47fec0942fa0
+"
+	}
+
 	import qs_app
 }
 
