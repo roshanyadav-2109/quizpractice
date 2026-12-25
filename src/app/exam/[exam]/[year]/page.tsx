@@ -18,6 +18,7 @@ import { Faq, type FaqItem } from '@/components/seo/Faq'
 import { SeoArticle, SeoHeading, SeoIntro } from '@/components/catalogue/SeoArticle'
 import { ExamPaperBrowser } from '@/components/catalogue/ExamPaperBrowser'
 import { browserData } from '@/components/catalogue/browser-data'
+import { AdSenseScript } from '@/components/site/AdSense'
 import { Breadcrumb, SHELL, TitleCard } from '@/components/site/Page'
 import { Art } from '@/components/ui/Art'
 
@@ -105,6 +106,7 @@ export default async function ExamYearPage({ params }: { params: Params }) {
 
   return (
     <div className={`${SHELL} py-6`}>
+      <AdSenseScript />
       <JsonLd
         data={collectionPage({
           path,
