@@ -13,6 +13,7 @@ import { examFact } from '@/lib/seo/exam-facts'
 import { paths } from '@/lib/seo/paths'
 import { SITE } from '@/lib/seo/site'
 import { SetupNotice } from '@/components/site/SetupNotice'
+import { AdSenseScript } from '@/components/site/AdSense'
 import { SHELL, Trail } from '@/components/site/Page'
 import { BrandInline, ProductBy } from '@/components/site/Brand'
 import { PreparingFor, type Branch } from '@/components/home/PreparingFor'
@@ -220,6 +221,7 @@ export default async function HomePage() {
 
   return (
     <>
+      <AdSenseScript />
       <JsonLd
         data={webPage({
           path: '/',
