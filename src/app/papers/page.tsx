@@ -14,6 +14,7 @@ import {
 import { getCurrentProfile } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/env'
 import { SetupNotice } from '@/components/site/SetupNotice'
+import { AdSenseScript } from '@/components/site/AdSense'
 import { buttonClass } from '@/components/ui/primitives'
 import { PaperCard } from '@/components/site/PaperCard'
 import { SHELL, TitleCard } from '@/components/site/Page'
@@ -209,6 +210,7 @@ export default async function PapersPage({ searchParams }: { searchParams: Searc
 
   return (
     <div className={`${SHELL} py-6`}>
+      <AdSenseScript />
       <TitleCard title="All papers" share />
 
       <FilterRow>
