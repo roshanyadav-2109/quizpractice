@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import Link from 'next/link'
+import { useOffline } from '@/components/site/useOffline'
 import { SHELL } from '@/components/site/Page'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { buttonClass } from '@/components/ui/primitives'
@@ -15,7 +16,7 @@ export default function ErrorPage({ error, retry }: { error: Error & { digest?: 
     console.error(error)
   }, [error])
 
-  const offline = typeof navigator !== 'undefined' && !navigator.onLine
+  const offline = useOffline()
 
   return (
     <div className={`${SHELL} py-12`}>
