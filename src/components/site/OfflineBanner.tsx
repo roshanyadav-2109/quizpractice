@@ -1,24 +1,15 @@
 'use client'
 
-import { useSyncExternalStore } from 'react'
 import { WelcomeAudio } from '@/components/site/WelcomeAudio'
-
-function subscribe(onChange: () => void) {
-  window.addEventListener('online', onChange)
-  window.addEventListener('offline', onChange)
-  return () => {
-    window.removeEventListener('online', onChange)
-    window.removeEventListener('offline', onChange)
-  }
-}
+import { useOffline } from '@/components/site/useOffline'
 
 /**
  * A quiet notice while the connection is down. It matters most mid-paper:
  * answers keep saving on the device, and only submitting needs the network.
  */
 export function OfflineBanner() {
-  const online = useSyncExternalStore(subscribe, () => navigator.onLine, () => true)
-  if (online) return <WelcomeAudio />
+  const offline = useOffline()
+  if (!offline) return <WelcomeAudio />
   return (
     <>
       <WelcomeAudio />
