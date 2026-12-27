@@ -14,6 +14,7 @@ import { isSupabaseConfigured } from '@/lib/env'
 import { artFor } from '@/lib/art'
 import { termsOf } from '@/lib/terms'
 import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
+import { getPyqWeeks, pyqPath } from '@/lib/weekwise-pyq'
 import { getOppeExtra, oppeExtraPaths } from '@/lib/oppe-extra'
 import { getImportant, importantPaths, type ImportantEntry } from '@/lib/important'
 import { QUALIFIER_WEEKS } from '@/lib/subject-finder'
@@ -54,6 +55,13 @@ export async function SiteHeader() {
   // What can be done with a subject, beyond its page: its PYQs with each exam it has, its Week-wise questions with each week.
   // A new way of practising is one more entry here and shows in every subject that has it.
   const weekwise = new Map((isSupabaseConfigured ? await getWeekwise() : []).map((entry) => [entry.subject.slug, entry.weeks]))
+  const pyqWeeks = isSupabaseConfigured ? await getPyqWeeks().catch(() => new Map<string, number[]>()) : new Map<string, number[]>()
+  const pyqDetail = (slug: string, branch: string, only?: number): MenuDetail[] => {
+    const weeks = (pyqWeeks.get(slug) ?? []).filter((weekNo) => only === undefined || weekNo <= only)
+    return weeks.length
+      ? [{ heading: 'Week-wise PYQ', href: through(pyqPath(slug), slug, branch), links: weeks.map((weekNo) => ({ href: through(pyqPath(slug, { week: weekNo }), slug, branch), title: `Week ${weekNo}`, icon: `/weekwise/week-${weekNo}.png` })) }]
+      : []
+  }
   const important = new Map((isSupabaseConfigured ? await getImportant() : []).map((entry) => [entry.subject.slug, entry.exams]))
   const importantDetail = (slug: string, branch: string, exams: ImportantEntry[]): MenuDetail[] =>
     exams.length
@@ -77,8 +85,9 @@ export async function SiteHeader() {
         ? [{ heading: 'PYQs', href: courseHref(sharedSlugs, branch, levelSlug, subject.slug), links: exams.map((exam) => ({ href: through(paths.subjectExam(subject.slug, exam.slug), subject.slug, branch), title: exam.name, icon: artFor('exams', exam.slug) })) }]
         : []),
       ...(weeks.length
-        ? [{ heading: 'Week-wise questions', href: through(weekwisePaths.hub(subject.slug), subject.slug, branch), links: weeks.map((week) => ({ href: through(weekwisePaths.week(subject.slug, week.weekNo), subject.slug, branch), title: `Week ${week.weekNo}`, icon: `/weekwise/week-${week.weekNo}.png` })) }]
+        ? [{ heading: 'Week-wise Practice Questions', href: through(weekwisePaths.hub(subject.slug), subject.slug, branch), links: weeks.map((week) => ({ href: through(weekwisePaths.week(subject.slug, week.weekNo), subject.slug, branch), title: `Week ${week.weekNo}`, icon: `/weekwise/week-${week.weekNo}.png` })) }]
         : []),
+      ...pyqDetail(subject.slug, branch),
       ...importantDetail(subject.slug, branch, (important.get(subject.slug) ?? []).filter((entry) => entry.exam !== 'qualifier')),
       ...extraDetail(subject.slug, branch),
     ]
@@ -90,8 +99,9 @@ export async function SiteHeader() {
     return [
       { heading: 'PYQs', href: through(paths.subjectExam(subject.slug, 'qualifier'), subject.slug, branch), links: [{ href: through(paths.subjectExam(subject.slug, 'qualifier'), subject.slug, branch), title: 'Qualifier', icon: artFor('exams', 'qualifier') }] },
       ...(weeks.length
-        ? [{ heading: 'Week-wise questions', href: through(weekwisePaths.hub(subject.slug), subject.slug, branch), links: weeks.map((week) => ({ href: through(weekwisePaths.week(subject.slug, week.weekNo), subject.slug, branch), title: `Week ${week.weekNo}`, icon: `/weekwise/week-${week.weekNo}.png` })) }]
+        ? [{ heading: 'Week-wise Practice Questions', href: through(weekwisePaths.hub(subject.slug), subject.slug, branch), links: weeks.map((week) => ({ href: through(weekwisePaths.week(subject.slug, week.weekNo), subject.slug, branch), title: `Week ${week.weekNo}`, icon: `/weekwise/week-${week.weekNo}.png` })) }]
         : []),
+      ...pyqDetail(subject.slug, branch, QUALIFIER_WEEKS),
       ...importantDetail(subject.slug, branch, (important.get(subject.slug) ?? []).filter((entry) => entry.exam === 'qualifier')),
     ]
   }

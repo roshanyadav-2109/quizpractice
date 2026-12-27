@@ -462,9 +462,15 @@ export function MobileMenu({ items }: { items: MenuItem[] }) {
               </li>
             ))}
             <li className="mt-2 border-t border-rule pt-2">
+              <Link href="/weekwise/past-papers" className={`${row} justify-start text-ink`}>
+                <NavIcon slug="weekwise" icon={Stack} />
+                Week-wise PYQ
+              </Link>
+            </li>
+            <li>
               <Link href="/weekwise" className={`${row} justify-start text-ink`}>
                 <NavIcon slug="weekwise" icon={Stack} />
-                Week-wise questions
+                Week-wise Practice Questions
               </Link>
             </li>
             <li>

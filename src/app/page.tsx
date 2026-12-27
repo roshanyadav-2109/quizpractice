@@ -25,6 +25,7 @@ import { getWeekwise, weekwisePaths } from '@/lib/weekwise'
 import { getOppeExtra, oppeExtraPaths } from '@/lib/oppe-extra'
 import { QUALIFIER_WEEKS } from '@/lib/subject-finder'
 import { WeekwiseShowcase } from '@/components/home/WeekwiseShowcase'
+import { getPyqCourses, pyqIndexPath, pyqPath } from '@/lib/weekwise-pyq'
 import { WhyPractise } from '@/components/home/WhyPractise'
 import { ProductShowcase } from '@/components/home/ProductShowcase'
 import { RotatingWords } from '@/components/home/RotatingWords'
@@ -86,6 +87,9 @@ export default async function HomePage() {
 
   // The ways of practising a subject, for the panel that opens on a tap (a subject with Week-wise questions offers both).
   const weekwise = await getWeekwise()
+  // The Foundation courses first (the ones that also have Week-wise practice questions), the rest on the page of all courses.
+  const pyqCourses = await getPyqCourses().catch(() => [])
+  const pyqHome = pyqCourses.filter((course) => weekwise.some((entry) => entry.subject.slug === course.subject.slug))
   const oppeExtra = await getOppeExtra()
   const weeksOf = new Map(weekwise.map((entry) => [entry.subject.slug, entry.weeks]))
   const modesOf = (slug: string, qualifier = false) => {
@@ -313,6 +317,12 @@ export default async function HomePage() {
       </Section>
 
       {/* ------------------------------------------------------------ Branches */}
+      {pyqHome.length > 0 ? (
+        <Section title="Week-wise PYQ" link={{ href: pyqIndexPath, label: 'All courses' }}>
+          <WeekwiseShowcase subjects={pyqHome} hrefOf={(slug) => pyqPath(slug)} />
+        </Section>
+      ) : null}
+
       <Section title="Choose your branch">
         {/* The same cards as the exams above: each branch's own page, with its levels and courses. */}
         <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -333,7 +343,7 @@ export default async function HomePage() {
 
       {/* ------------------------------------------- Week-wise important questions */}
       {weekwise.length > 0 ? (
-        <Section title="Week-wise important questions" link={{ href: '/weekwise', label: 'All courses' }}>
+        <Section title="Week-wise Practice Questions" link={{ href: '/weekwise', label: 'All courses' }}>
           <WeekwiseShowcase subjects={weekwise} />
         </Section>
       ) : null}

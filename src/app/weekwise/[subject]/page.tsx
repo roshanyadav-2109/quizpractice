@@ -52,6 +52,17 @@ export default async function WeekwiseHub({ params }: { params: Params }) {
         share
       />
 
+      <Link
+        href={`/weekwise/${subject.slug}/past-papers`}
+        className="mt-6 flex items-center justify-between gap-4 rounded-card border border-rule bg-surface px-4 py-4 transition-colors hover:border-rule-strong"
+      >
+        <span className="min-w-0">
+          <span className="block text-ui font-medium text-ink">Past paper questions by week</span>
+          <span className="block text-meta text-ink-muted">Real {short} questions from past exams, grouped by the week they test</span>
+        </span>
+        <CaretRight size={16} aria-hidden="true" className="shrink-0 text-ink-faint" />
+      </Link>
+
       <ol className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
         {weeks.map((week) => (
           <li key={week.weekNo}>
