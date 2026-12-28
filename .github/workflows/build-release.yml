@@ -1,0 +1,60 @@
+# Builds the site on GitHub's machines and keeps the finished release as a download, so the shared server does not have to build it (it
+# needs 7 GB the server often does not have free). Started by hand only (Actions > Build release > Run workflow).
+#
+# Then, on a machine that holds the deploy key:   gh run download <run id> -n release -D /tmp/rel
+#                                                  QS_PREBUILT=/tmp/rel/release.tgz deploy/vps/deploy.sh
+# (deploy/vps/deploy.sh must be run from a checkout of the very commit that was built.)
+#
+# Needs one repository secret: QS_BUILD_ENV_B64, a .env file as one line of base64 holding only what the build reads: the public
+# NEXT_PUBLIC_* settings and SUPABASE_SERVICE_ROLE_KEY (the pages read published questions while they are built). No key to the server
+# is given to GitHub.
+name: Build release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Build settings
+        env:
+          QS_BUILD_ENV_B64: ${{ secrets.QS_BUILD_ENV_B64 }}
+        run: |
+          if [ -z "$QS_BUILD_ENV_B64" ]; then echo "::error::The repository secret QS_BUILD_ENV_B64 is missing."; exit 1; fi
+          printf '%s' "$QS_BUILD_ENV_B64" | base64 -d > .env.local
+
+      - name: Install packages
+        run: npm ci --no-audit --no-fund --loglevel=error
+
+      - name: Build
+        run: npm run build
+        env:
+          NODE_OPTIONS: --max-old-space-size=5120
+
+      - name: Pack the release (the files of this commit and the finished build)
+        run: |
+          test -f .next/BUILD_ID
+          rm -rf .next/cache/webpack .next/cache/swc
+          git ls-files -z > /tmp/files.lst
+          tar --null -T /tmp/files.lst -czf /tmp/release.tgz .next
+          ls -l /tmp/release.tgz
+          mkdir -p out && mv /tmp/release.tgz out/release.tgz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: out/release.tgz
+          retention-days: 2
+          compression-level: 0

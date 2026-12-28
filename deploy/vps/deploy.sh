@@ -4,6 +4,8 @@
 #   deploy/vps/deploy.sh            deploy HEAD
 #   deploy/vps/deploy.sh prepare    build HEAD and copy it to Oracle, without switching to it (before a move: the switch is then quick)
 #   deploy/vps/deploy.sh rollback   go back to the previous release on the same database
+#   QS_PREBUILT=<file.tgz> deploy/vps/deploy.sh   deploy a release built elsewhere (GitHub: .github/workflows/build-release.yml): the server
+#                                   unpacks it and installs packages only, so it needs little memory instead of the build's 7 GB
 #   deploy/vps/deploy.sh rollback --switch-backend   go back to the previous release on the other one (only to undo a database move)
 #
 # The new release is built beside the running one, in a cgroup capped at 3 of the 8 CPUs and 6 GB so the other site
@@ -64,7 +66,13 @@ echo "deploying $RELEASE: $(git log -1 --format=%s)"
 
 ssh_ "[ -f /srv/quizspace/releases/$RELEASE/.built ]" 2>/dev/null && BUILT=1 || BUILT=0
 if [ "$BUILT" = 0 ]; then
+  if [ -n "${QS_PREBUILT:-}" ]; then
+    # Built on GitHub from this same commit: the source and the finished .next, as one archive.
+    [ -f "$QS_PREBUILT" ] || { echo "QS_PREBUILT=$QS_PREBUILT does not exist"; exit 1; }
+    ssh_ "set -e; REL=/srv/quizspace/releases/$RELEASE; rm -rf \$REL; mkdir -p \$REL; tar -xz -C \$REL; [ -f \$REL/.next/BUILD_ID ] || { echo 'the archive has no build in it'; exit 1; }; ln -sf /srv/quizspace/shared/$ENV_FILE \$REL/.env.local; chown -R quiz:quiz \$REL" < "$QS_PREBUILT"
+  else
   git archive --format=tar HEAD | ssh_ "set -e; REL=/srv/quizspace/releases/$RELEASE; rm -rf \$REL; mkdir -p \$REL; tar -x -C \$REL; ln -sf /srv/quizspace/shared/$ENV_FILE \$REL/.env.local; chown -R quiz:quiz \$REL"
+  fi
   # The song catalogue for the study-music search (src/lib/music/catalogue.json) is built by a script and kept out of git. A copy
   # on this machine is sent to the server (and kept in shared/ for deploys from other machines); a release without any copy gets an
   # empty one, so the build never fails for want of it and the search simply finds nothing until a catalogue is sent.
@@ -81,8 +89,14 @@ if [ "$BUILT" = 0 ]; then
   # starts only with room to spare, uses two page workers (CIRCLE_NODE_TOTAL, read by Next.js) and no swap, and is the first thing the
   # kernel ends if memory runs out all the same.
   FREE=$(ssh_ "awk '/MemAvailable/ {print int(\$2/1024)}' /proc/meminfo")
+  if [ -n "${QS_PREBUILT:-}" ]; then
+    # Nothing is built here: only the packages are put in place (reused from the running release when package-lock.json is the same).
+    [ "$FREE" -ge 2000 ] || { echo "only $FREE MB of memory free on the server, installing a prebuilt release needs 2000: nothing was changed"; exit 1; }
+    ssh_ "systemd-run --wait --collect --pipe --unit=quizspace-install-$RELEASE -p User=quiz -p MemoryMax=1800M -p MemorySwapMax=0 -p OOMScoreAdjust=1000 -p CPUQuota=200% -p Nice=19 -p WorkingDirectory=/srv/quizspace/releases/$RELEASE -p Environment=HOME=/srv/quizspace /bin/bash -c '$INSTALL && touch .built'"
+  else
   [ "$FREE" -ge 7000 ] || { echo "only $FREE MB of memory free on the server, the build needs 7000: nothing was changed"; exit 1; }
   ssh_ "systemd-run --wait --collect --pipe --unit=quizspace-build-$RELEASE -p User=quiz -p MemoryMax=4500M -p MemorySwapMax=0 -p OOMScoreAdjust=1000 -p Environment=CIRCLE_NODE_TOTAL=3 -p CPUQuota=300% -p Nice=19 -p WorkingDirectory=/srv/quizspace/releases/$RELEASE -p Environment=HOME=/srv/quizspace -p Environment=NODE_OPTIONS=--max-old-space-size=2560 /bin/bash -c '$INSTALL && npm run build && touch .built'"
+  fi
 fi
 
 # The hashed script and style files of this release join the pool Caddy serves them from, beside those of earlier releases (see
