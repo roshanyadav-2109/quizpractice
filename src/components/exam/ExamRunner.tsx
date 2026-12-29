@@ -82,6 +82,8 @@ export interface ExamRunnerProps {
   }
   /** Study resources for this paper (Admin > Resources), in the left rail. */
   resources?: ResourceItem[]
+  /** Our advertisers' spaces on a paper (SponsorSlot.tsx): beside the question on a computer, under it on a phone in learning mode. */
+  sponsors?: { side: React.ReactNode; under: React.ReactNode[] }
   isSignedIn: boolean
   /**
    * A signed-out preview: only the paper's first questions are here. `total`
@@ -157,7 +159,7 @@ const TYPE_LABEL: Record<QuestionWithOptions['type'], string> = {
  * nobody has to scroll past the question to find it.
  */
 export function ExamRunner(props: ExamRunnerProps) {
-  const { setId, mode, questions, meta, isSignedIn, startAt, review, locked, attempt, saved, resources = [] } = props
+  const { setId, mode, questions, meta, isSignedIn, startAt, review, locked, attempt, saved, resources = [], sponsors } = props
   // Picking and typing answers is open to all; seeing an answer and submitting ask for a Google sign-in.
   const { openSignIn } = useSignIn()
   const router = useRouter()
@@ -641,6 +643,7 @@ export function ExamRunner(props: ExamRunnerProps) {
       activeId={question.id}
       onJump={jumpTo}
       musicRef={setSideSlot}
+      sponsor={sponsors?.side}
       discussion={
         showAnswers
           ? {
@@ -999,6 +1002,11 @@ export function ExamRunner(props: ExamRunnerProps) {
                   ) : null}
                 </>
               ) : null}
+
+              {/* Well below the answers, so it is never pressed by mistake. A computer has the one beside the question instead. */}
+              {learning && !attempt && sponsors?.under.length ? (
+                <div className="relative z-10 mt-12 lg:hidden">{sponsors.under[index % sponsors.under.length]}</div>
+              ) : null}
             </div>
           </div>
           )}
@@ -1193,7 +1201,7 @@ export function ExamRunner(props: ExamRunnerProps) {
                 <X size={20} />
               </button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto">{cloneElement(palettePane, { musicRef: undefined })}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto">{cloneElement(palettePane, { musicRef: undefined, sponsor: undefined })}</div>
           </div>
         </div>
       ) : null}
@@ -1387,6 +1395,7 @@ function PalettePane({
   footer,
   list,
   musicRef,
+  sponsor,
 }: {
   questions: { id: string; number: number }[]
   stateFor: (id: string) => PaletteState
@@ -1398,6 +1407,7 @@ function PalettePane({
   footer: React.ReactNode
   /** The place the study music's small card is drawn in (the left section of an OPPE paper); nothing shows while it is empty. */
   musicRef?: (element: HTMLDivElement | null) => void
+  sponsor?: React.ReactNode
   /** OPPE papers: the questions by section, with their titles, as the OPPE screen lists them. */
   list?: { name: string | null; note?: string | null; items: { id: string; number: number; title: string }[] }[]
 }) {
@@ -1429,6 +1439,8 @@ function PalettePane({
       </div>
 
       {musicRef ? <div ref={musicRef} className="shrink-0 px-3 pb-3 empty:hidden" /> : null}
+
+      {sponsor ? <div className="shrink-0 px-3 pb-3 [@media(max-height:639px)]:hidden">{sponsor}</div> : null}
 
       {/* Pinned under the palette, so neither has to be scrolled to: the
           legend, folded to its two main counts and opening upward, and the
