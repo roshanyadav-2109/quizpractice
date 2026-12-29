@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import type { Metadata } from 'next'
 import { getSeoCatalogue } from '@/lib/seo/catalogue'
 import { pageMetadata } from '@/lib/seo/metadata'
@@ -15,6 +16,8 @@ import { getCurrentProfile } from '@/lib/supabase/server'
 import { isSupabaseConfigured } from '@/lib/env'
 import { SetupNotice } from '@/components/site/SetupNotice'
 import { AdSenseScript } from '@/components/site/AdSense'
+import { SponsorBanner, SponsorCard } from '@/components/site/SponsorSlot'
+import { sponsorsFor } from '@/lib/sponsors'
 import { buttonClass } from '@/components/ui/primitives'
 import { PaperCard } from '@/components/site/PaperCard'
 import { SHELL, TitleCard } from '@/components/site/Page'
@@ -59,6 +62,8 @@ type SearchParams = Promise<{
 }>
 
 const PAGE_SIZE = 24
+/** How many papers come before the sponsor's card. */
+const SPONSOR_AT = 4
 
 /**
  * Every published sitting across every subject, Foundation papers first and then the higher levels, newest first within each — the page to
@@ -191,9 +196,12 @@ export default async function PapersPage({ searchParams }: { searchParams: Searc
         (subjectRank.get(a.paper.subject_id) ?? 99) - (subjectRank.get(b.paper.subject_id) ?? 99),
     )
 
-  const pages = Math.max(1, Math.ceil(cards.length / PAGE_SIZE))
+  // A sponsor's card takes the place of one paper, so the rows stay full.
+  const sponsor = sponsorsFor('papers-card')[0]
+  const perPage = sponsor ? PAGE_SIZE - 1 : PAGE_SIZE
+  const pages = Math.max(1, Math.ceil(cards.length / perPage))
   const page = Math.min(pages, Math.max(1, Number(query.page) || 1))
-  const shown = cards.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  const shown = cards.slice((page - 1) * perPage, page * perPage)
 
   function pageHref(target: number) {
     const search = new URLSearchParams()
@@ -212,6 +220,7 @@ export default async function PapersPage({ searchParams }: { searchParams: Searc
     <div className={`${SHELL} py-6`}>
       <AdSenseScript />
       <TitleCard title="All papers" share />
+      <SponsorBanner place="papers-top" className="mt-3 mb-4" />
 
       <FilterRow>
         <FilterSelect
@@ -272,23 +281,26 @@ export default async function PapersPage({ searchParams }: { searchParams: Searc
 
       {shown.length > 0 ? (
         <ul className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {shown.map(({ paper, set }) => {
+          {shown.map(({ paper, set }, index) => {
             const duration = paper.duration_minutes ?? paper.exam_type.default_duration_minutes
             return (
-              <li key={set.id}>
-                <PaperCard
-                  setId={set.id}
-                  href={catalogue.paperBySetId.get(set.id)?.path}
-                  title={paper.subject.name}
-                  tags={[paper.exam_type.name, ...(paper.sets.length > 1 ? [`Set ${set.set_code}`] : [])]}
-                  date={formatSession(paper.session_date)}
-                  facts={[
-                    paper.total_marks ? `${Number(paper.total_marks)} marks` : '',
-                    duration ? `${duration} min` : '',
-                  ].filter(Boolean)}
-                  best={bySet.get(set.id) ?? null}
-                />
-              </li>
+              <Fragment key={set.id}>
+                {sponsor && index === SPONSOR_AT ? <SponsorCard sponsor={sponsor} /> : null}
+                <li>
+                  <PaperCard
+                    setId={set.id}
+                    href={catalogue.paperBySetId.get(set.id)?.path}
+                    title={paper.subject.name}
+                    tags={[paper.exam_type.name, ...(paper.sets.length > 1 ? [`Set ${set.set_code}`] : [])]}
+                    date={formatSession(paper.session_date)}
+                    facts={[
+                      paper.total_marks ? `${Number(paper.total_marks)} marks` : '',
+                      duration ? `${duration} min` : '',
+                    ].filter(Boolean)}
+                    best={bySet.get(set.id) ?? null}
+                  />
+                </li>
+              </Fragment>
             )
           })}
         </ul>
