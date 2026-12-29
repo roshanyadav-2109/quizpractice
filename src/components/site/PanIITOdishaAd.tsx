@@ -193,15 +193,15 @@ function Top() {
     <>
       <TurningWheel className="-top-28 left-[34%] h-[34rem] w-[34rem] max-lg:hidden" />
       <span className="ad-wheel absolute inset-0 -z-10">
-        <Wheel className="-right-20 bottom-[-6.5rem] w-[16rem] sm:w-[24rem] lg:right-[-17rem] lg:bottom-[-8.75rem] lg:w-[40rem] xl:right-[-4rem]" />
+        <Wheel className="-right-20 bottom-[-6.5rem] w-[16rem] sm:w-[24rem] lg:right-auto lg:bottom-[-2.5rem] lg:left-[56%] lg:w-[19rem] lg:-translate-x-1/2 xl:bottom-[-3rem] xl:w-[29rem]" />
       </span>
       <span className="absolute top-3.5 left-4 sm:top-6 sm:left-9">
         <Sponsored className="text-meta sm:text-ui" />
       </span>
-      <Questions className="inset-x-4 top-[3.25rem] text-[1.625rem] leading-[1.18] sm:inset-x-9 sm:top-[5.25rem] sm:max-w-[21ch] sm:text-[2.25rem] sm:leading-[1.14] lg:text-[2.875rem]" />
+      <Questions className="inset-x-4 top-[3.25rem] text-[1.625rem] leading-[1.18] sm:inset-x-9 sm:top-[5.25rem] sm:max-w-[21ch] sm:text-[2.25rem] sm:leading-[1.14] lg:text-[2.5rem]" />
       <TopOnPhone />
-      <span className="hidden h-full items-center gap-14 px-9 pt-13 pb-6 lg:flex">
-        <span className="block min-w-0">
+      <span className="hidden h-full items-center justify-between px-9 pt-6 pb-6 lg:flex">
+        <span className="block min-w-0 pt-7">
           <Reveal at={6}>
             <Logo className="h-13" />
           </Reveal>
