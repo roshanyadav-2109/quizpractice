@@ -405,13 +405,19 @@ mark {
 
 /* An ad that opens with a question or two and then settles on its offer (PanIITOdishaAd). Plays once, opacity and
    transform only. With less motion asked for, the questions are left out and the offer is simply there. */
-.ad-line {
+.ad-line,
+.ad-shine {
   display: none;
 }
 @media (prefers-reduced-motion: no-preference) {
   .ad-line {
     display: block;
     animation: ad-leave 0.3s ease-in var(--until) forwards;
+  }
+  .ad-shine {
+    display: block;
+    background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.75), transparent);
+    animation: ad-shine 1.1s ease-in-out 0.8s both;
   }
   .ad-word,
   .ad-reveal {
@@ -420,11 +426,11 @@ mark {
 }
 /* Waits until the ad is on the screen; one that has already played shows its offer at once (SponsorStage). */
 @media (scripting: enabled) {
-  .ad-stage:not([data-seen]) :is(.ad-line, .ad-word, .ad-reveal, .ad-wheel) {
+  .ad-stage:not([data-seen]) :is(.ad-line, .ad-shine, .ad-word, .ad-reveal, .ad-wheel) {
     animation-play-state: paused;
   }
 }
-.ad-stage[data-done] .ad-line {
+.ad-stage[data-done] :is(.ad-line, .ad-shine) {
   display: none;
 }
 .ad-stage[data-done] :is(.ad-word, .ad-reveal, .ad-wheel) {
@@ -439,6 +445,14 @@ mark {
 @keyframes ad-sink {
   from {
     transform: translateY(-3rem);
+  }
+}
+@keyframes ad-shine {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(20rem);
   }
 }
 @keyframes ad-arrive {
