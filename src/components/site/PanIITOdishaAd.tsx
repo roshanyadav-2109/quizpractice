@@ -32,7 +32,7 @@ function daysToGo(): string {
 }
 
 const HEIGHT: Record<AdSize, string> = {
-  top: 'h-[12.75rem] sm:h-[16.5rem]',
+  top: 'h-[12.75rem] sm:h-[15rem] lg:h-[16.5rem]',
   large: 'sm:h-[27rem]',
   strip: 'h-[8.5rem] sm:h-28',
   card: 'h-full min-h-[9.5rem] sm:min-h-[8.5rem]',
@@ -191,16 +191,16 @@ function Reveal({ at, className = '', children }: { at: number; className?: stri
 function Top() {
   return (
     <>
-      <TurningWheel className="-top-28 left-[34%] h-[34rem] w-[34rem] max-sm:hidden" />
+      <TurningWheel className="-top-28 left-[34%] h-[34rem] w-[34rem] max-lg:hidden" />
       <span className="ad-wheel absolute inset-0 -z-10">
-        <Wheel className="-right-20 bottom-[-6.5rem] w-[16rem] sm:right-[-4rem] sm:bottom-[-8.75rem] sm:w-[40rem]" />
+        <Wheel className="-right-20 bottom-[-6.5rem] w-[16rem] sm:w-[24rem] lg:right-[-17rem] lg:bottom-[-8.75rem] lg:w-[40rem] xl:right-[-4rem]" />
       </span>
       <span className="absolute top-3.5 left-4 sm:top-6 sm:left-9">
         <Sponsored className="text-meta sm:text-ui" />
       </span>
-      <Questions className="inset-x-4 top-[3.25rem] text-[1.625rem] leading-[1.18] sm:inset-x-9 sm:top-[5.25rem] sm:max-w-[21ch] sm:text-[2.875rem] sm:leading-[1.14]" />
+      <Questions className="inset-x-4 top-[3.25rem] text-[1.625rem] leading-[1.18] sm:inset-x-9 sm:top-[5.25rem] sm:max-w-[21ch] sm:text-[2.25rem] sm:leading-[1.14] lg:text-[2.875rem]" />
       <TopOnPhone />
-      <span className="hidden h-full items-center gap-14 px-9 pt-13 pb-6 sm:flex">
+      <span className="hidden h-full items-center gap-14 px-9 pt-13 pb-6 lg:flex">
         <span className="block min-w-0">
           <Reveal at={6}>
             <Logo className="h-13" />
@@ -235,12 +235,12 @@ function Top() {
 /** The same offer in half the height. The words follow the width of the phone, so no line ever wraps. */
 function TopOnPhone() {
   return (
-    <span className="flex h-full flex-col px-4 pt-12 pb-4 sm:hidden">
+    <span className="flex h-full flex-col px-4 pt-12 pb-4 sm:px-9 sm:pt-16 sm:pb-6 lg:hidden">
       <Reveal at={6}>
         <Logo className="h-9" />
       </Reveal>
       <Reveal at={6.9} className="mt-2">
-        <span className="block text-[min(1.375rem,6.1cqw)] leading-tight font-bold whitespace-nowrap">Special price from {PRICE}</span>
+        <span className="block text-[min(1.375rem,6.1cqw)] leading-tight font-bold whitespace-nowrap sm:text-[1.75rem]">Special price from {PRICE}</span>
         <span className="block text-[min(0.875rem,3.7cqw)] font-medium whitespace-nowrap" style={{ color: SKY }}>
           {WHO}
         </span>
