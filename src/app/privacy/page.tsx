@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     'The manner in which Quiz Space by Unknown IITians collects, uses, discloses, retains and safeguards personal data, and the rights of the Data Principal under the laws of India.',
 }
 
-const UPDATED = '26 December 2026'
+const UPDATED = '29 December 2026'
 
 /** The privacy policy, in formal terms. Linked from the footer of every page. */
 export default function PrivacyPage() {
@@ -164,6 +164,12 @@ export default function PrivacyPage() {
               Ads Settings
             </a>{' '}
             and may block the cookies through the settings of the browser.
+          </Clause>
+          <Clause n="7.5">
+            The Service may also display, upon any of its pages, advertisements which the Company has itself arranged with an
+            advertiser or a sponsor. Every such advertisement is marked &ldquo;Sponsored&rdquo;, is served by the Company
+            itself, and neither sets a cookie nor discloses any Personal Data to the advertiser. Where the User follows such
+            an advertisement, the website so reached is governed by the policy of its own operator.
           </Clause>
 
           <Heading id="delete">8. Retention and Erasure</Heading>
