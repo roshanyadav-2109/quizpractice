@@ -19,7 +19,7 @@ const ORANGE = '#d9500f'
 
 /** What attendees who register from Quiz Space pay, as the organisers agreed it with us. */
 const PRICE = '₹1,000'
-const WHO = 'For attendees who register from Quiz Space'
+const WHO = 'For attendees who register from Quizspacee'
 const MEALS = 'Lunch and dinner at Mayfair included'
 
 const EVENT_DAY = Date.UTC(2027, 0, 9)
@@ -292,7 +292,7 @@ function Large() {
             </Reveal>
             <Reveal at={6.4} className="mt-3">
               <span className="block max-w-[34ch] text-ui font-medium text-white/85 sm:text-body">
-                For attendees who register from Quiz Space. One day with the IIT alumni network, open to all.
+                For attendees who register from Quizspacee. One day with the IIT alumni network, open to all.
               </span>
             </Reveal>
             <Reveal at={7.2} className="mt-4">
