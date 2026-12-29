@@ -34,6 +34,8 @@ export {
   Keyboard,
   EnvelopeSimple,
   LockSimple,
+  MapPin,
+  ForkKnife,
 
   // theme
   Sun,
