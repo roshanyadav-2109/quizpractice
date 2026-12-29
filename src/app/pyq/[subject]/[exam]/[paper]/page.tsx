@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import Link from 'next/link'
 import { notFound, permanentRedirect } from 'next/navigation'
 import type { Metadata } from 'next'
@@ -28,6 +29,7 @@ import { Breadcrumb, SHELL, TitleCard } from '@/components/site/Page'
 import { BranchBreadcrumb } from '@/components/site/BranchBreadcrumb'
 import { branchCrumbs, branchWords, subjectFrames } from '@/lib/branches'
 import { BranchText } from '@/components/site/BranchText'
+import { SponsorBanner } from '@/components/site/SponsorSlot'
 import { SeoArticle, SeoHeading, SeoIntro } from '@/components/catalogue/SeoArticle'
 import { SubjectPaperFinder } from '@/components/catalogue/SubjectPaperFinder'
 import { toFinderPapers } from '@/components/catalogue/finder-papers'
@@ -320,11 +322,15 @@ export default async function PaperPage({ params }: { params: Params }) {
               </ul>
             ) : null}
           </div>
+          <SponsorBanner place="paper-side" className="hidden border-t border-rule p-4 lg:block" />
         </aside>
 
         <div className="flex min-w-0 flex-col gap-4">
-          {preview.map((question) => (
-            <PaperQuestion key={question.id} question={question} copies={copyLinks(question.id)} />
+          {preview.map((question, index) => (
+            <Fragment key={question.id}>
+              {index === 2 ? <SponsorBanner place="paper-between" /> : null}
+              <PaperQuestion question={question} copies={copyLinks(question.id)} />
+            </Fragment>
           ))}
           <OpenDiscussion
             questions={preview.map((question) => ({ number: question.number, comments: discussion.get(question.id) ?? [] }))}
