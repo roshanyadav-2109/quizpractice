@@ -92,14 +92,22 @@ function TurningWheel({ className }: { className: string }) {
   )
 }
 
-/** Whose ad it is, said plainly: a solid tag, then the name. */
-function Sponsored({ className = '' }: { className?: string }) {
+/** Whose ad it is, on a gold plate: "Sponsored", then the name. A soft shine passes over it once (.ad-shine, globals.css). */
+function Sponsored({ className }: { className: string }) {
   return (
-    <span className={`flex items-center gap-2 text-meta leading-none font-bold whitespace-nowrap ${className}`}>
-      <span className="rounded-[5px] bg-white px-1.5 py-1" style={{ color: NAVY }}>
+    <span
+      className={`relative inline-flex w-fit items-stretch overflow-hidden rounded-[7px] leading-none font-bold whitespace-nowrap shadow-[0_2px_10px_rgb(0_0_0/0.35)] ${className}`}
+    >
+      <span
+        className="flex items-center px-2 py-[0.45em] tracking-[0.01em]"
+        style={{ color: '#1d1503', background: 'linear-gradient(180deg, #ffe9ad 0%, #f6c95a 48%, #dfa032 100%)' }}
+      >
         Sponsored
       </span>
-      PanIIT Alumni India
+      <span className="flex items-center rounded-r-[7px] border border-l-0 border-[#f0c258] bg-[#011b48] px-2 text-[#ffe7ab]">
+        PanIIT Alumni India
+      </span>
+      <span aria-hidden="true" className="ad-shine absolute inset-y-0 left-0 w-10" />
     </span>
   )
 }
@@ -187,7 +195,9 @@ function Top() {
       <span className="ad-wheel absolute inset-0 -z-10">
         <Wheel className="-right-20 bottom-[-6.5rem] w-[16rem] sm:right-[-4rem] sm:bottom-[-8.75rem] sm:w-[40rem]" />
       </span>
-      <Sponsored className="absolute top-4 left-4 sm:top-7 sm:left-9" />
+      <span className="absolute top-3.5 left-4 sm:top-6 sm:left-9">
+        <Sponsored className="text-meta sm:text-ui" />
+      </span>
       <Questions className="inset-x-4 top-[3.25rem] text-[1.625rem] leading-[1.18] sm:inset-x-9 sm:top-[5.25rem] sm:max-w-[21ch] sm:text-[2.875rem] sm:leading-[1.14]" />
       <TopOnPhone />
       <span className="hidden h-full items-center gap-14 px-9 pt-13 pb-6 sm:flex">
@@ -272,7 +282,7 @@ function Large() {
           className="block h-auto w-full sm:h-full sm:w-auto"
         />
         <span className="flex min-w-0 flex-1 flex-col items-start justify-center p-5 sm:border-l sm:border-white/15 sm:p-10 lg:p-14">
-          <Sponsored />
+          <Sponsored className="text-meta sm:text-ui" />
           <span className="relative mt-2 block w-full">
             <Questions className="inset-x-0 top-0 max-w-[21ch] text-[1.75rem] leading-[1.15] sm:text-[2.375rem]" />
             <Reveal at={6}>
@@ -306,11 +316,11 @@ function Strip() {
     <>
       <Wheel className="right-[-6rem] bottom-[-6rem] w-[17rem] @2xl:right-28 @2xl:bottom-[-7.5rem] @2xl:w-[18rem] @max-4xl:opacity-30" />
       <span className="flex h-full flex-col justify-center gap-2 px-4 @2xl:px-6">
-        <Sponsored className="@2xl:hidden" />
+        <Sponsored className="text-meta @2xl:!hidden" />
         <span className="flex items-start gap-4 @2xl:items-center @2xl:gap-6">
           <Logo className="h-10 shrink-0 @2xl:h-14" />
           <span className="block min-w-0 flex-1">
-            <Sponsored className="mb-1.5 @max-2xl:hidden" />
+            <Sponsored className="mb-1.5 text-meta @max-2xl:!hidden" />
             <span className="relative block @max-2xl:min-h-[3.75em] @max-2xl:text-ui">
               <Questions className="inset-x-0 top-0 text-ui leading-[1.25] @2xl:text-[1.375rem]" />
               <Reveal at={6}>
@@ -337,7 +347,7 @@ function Card() {
     <>
       <Wheel className="right-[-5.5rem] bottom-[-5rem] w-[18rem]" />
       <span className="flex h-full min-h-[inherit] flex-col items-start p-4">
-        <Sponsored />
+        <Sponsored className="text-[0.8125rem]" />
         <Logo className="mt-2 h-9" />
         <span className="relative mt-2 mb-2 block min-h-[2.4em] w-full text-ui">
           <Questions className="inset-x-0 top-0 leading-[1.2]" />
@@ -356,7 +366,7 @@ function Box() {
     <>
       <Wheel className="right-[-5rem] bottom-[-5.5rem] w-[22rem]" />
       <span className="flex h-full flex-col items-start p-4">
-        <Sponsored className="flex-col !items-start" />
+        <Sponsored className="text-[0.8125rem]" />
         <Logo className="mt-3 h-11" />
         <span className="relative mt-3 block w-full">
           <Questions className="inset-x-0 top-0 text-[1.1875rem] leading-[1.2]" />
