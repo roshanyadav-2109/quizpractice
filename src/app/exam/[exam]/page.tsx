@@ -18,6 +18,7 @@ import { ArticleTable, SeoArticle, SeoHeading, SeoIntro } from '@/components/cat
 import { ExamPaperBrowser } from '@/components/catalogue/ExamPaperBrowser'
 import { browserData } from '@/components/catalogue/browser-data'
 import { AdSenseScript } from '@/components/site/AdSense'
+import { SponsorBanner } from '@/components/site/SponsorSlot'
 import { Breadcrumb, SHELL, TitleCard } from '@/components/site/Page'
 import { Art } from '@/components/ui/Art'
 
@@ -171,6 +172,8 @@ export default async function ExamHub({ params }: { params: Params }) {
         title={titles.examHeading(examType)}
         share
       />
+
+      <SponsorBanner place="exam-top" className="mt-4" />
 
       <ExamPaperBrowser
         base={{ exam: examType.slug }}
