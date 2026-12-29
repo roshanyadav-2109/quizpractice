@@ -270,59 +270,61 @@ export default async function PaperPage({ params }: { params: Params }) {
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
         {/* The paper in figures, the two ways in and the question palette: above the paper on a phone, beside it on a wide screen. */}
-        <aside className="rounded-card border border-rule bg-surface lg:sticky lg:top-20 lg:order-last">
-          <dl className={`grid divide-x divide-rule border-b border-rule text-center ${facts.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-            {facts.map((fact) => (
-              <div key={fact.label} className="px-2 py-3">
-                <dt className="text-micro text-ink-faint">{fact.label}</dt>
-                <dd className="mt-0.5 text-[1.125rem] text-ink tabular-nums">{fact.value}</dd>
-              </div>
-            ))}
-          </dl>
-
-          <div className="flex flex-col gap-2 p-4">
-            <Link href={`/paper/${paper.setId}`} prefetch={false} className={buttonClass('primary', 'lg', 'w-full justify-center')}>
-              <Clock size={18} aria-hidden="true" />
-              Take as mock test
-            </Link>
-            <Link href={paths.practice(paper.setId, 'learning')} prefetch={false} className={buttonClass('outline', 'lg', 'w-full justify-center')}>
-              Practise with answers
-            </Link>
-            <BestScore setId={paper.setId} className="mt-1 self-center" />
-          </div>
-
-          <div className="hidden border-t border-rule p-4 lg:block">
-            <h2 className="text-ui font-medium text-ink">Questions</h2>
-            <ol className="mt-3 grid grid-cols-7 gap-1.5">
-              {questions.map((question) => (
-                <li key={question.id}>
-                  <a
-                    href={open.has(question.number) ? `#q${question.number}` : '#paper-locked'}
-                    className={`flex h-8 items-center justify-center rounded-md text-meta tabular-nums transition-colors ${
-                      open.has(question.number)
-                        ? 'border border-ink bg-surface text-ink hover:bg-ink hover:text-surface'
-                        : 'bg-surface-2 text-ink-faint hover:bg-surface-3 hover:text-ink'
-                    }`}
-                  >
-                    {question.number}
-                  </a>
-                </li>
+        <aside className="lg:sticky lg:top-20 lg:order-last">
+          <div className="rounded-card border border-rule bg-surface">
+            <dl className={`grid divide-x divide-rule border-b border-rule text-center ${facts.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+              {facts.map((fact) => (
+                <div key={fact.label} className="px-2 py-3">
+                  <dt className="text-micro text-ink-faint">{fact.label}</dt>
+                  <dd className="mt-0.5 text-[1.125rem] text-ink tabular-nums">{fact.value}</dd>
+                </div>
               ))}
-            </ol>
-            {questions.length > preview.length ? (
-              <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-micro text-ink-muted">
-                <li className="flex items-center gap-1.5">
-                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-[3px] border border-ink" />
-                  Open to read
-                </li>
-                <li className="flex items-center gap-1.5">
-                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-[3px] bg-surface-3" />
-                  After a free sign-in
-                </li>
-              </ul>
-            ) : null}
+            </dl>
+
+            <div className="flex flex-col gap-2 p-4">
+              <Link href={`/paper/${paper.setId}`} prefetch={false} className={buttonClass('primary', 'lg', 'w-full justify-center')}>
+                <Clock size={18} aria-hidden="true" />
+                Take as mock test
+              </Link>
+              <Link href={paths.practice(paper.setId, 'learning')} prefetch={false} className={buttonClass('outline', 'lg', 'w-full justify-center')}>
+                Practise with answers
+              </Link>
+              <BestScore setId={paper.setId} className="mt-1 self-center" />
+            </div>
+
+            <div className="hidden border-t border-rule p-4 lg:block">
+              <h2 className="text-ui font-medium text-ink">Questions</h2>
+              <ol className="mt-3 grid grid-cols-7 gap-1.5">
+                {questions.map((question) => (
+                  <li key={question.id}>
+                    <a
+                      href={open.has(question.number) ? `#q${question.number}` : '#paper-locked'}
+                      className={`flex h-8 items-center justify-center rounded-md text-meta tabular-nums transition-colors ${
+                        open.has(question.number)
+                          ? 'border border-ink bg-surface text-ink hover:bg-ink hover:text-surface'
+                          : 'bg-surface-2 text-ink-faint hover:bg-surface-3 hover:text-ink'
+                      }`}
+                    >
+                      {question.number}
+                    </a>
+                  </li>
+                ))}
+              </ol>
+              {questions.length > preview.length ? (
+                <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-micro text-ink-muted">
+                  <li className="flex items-center gap-1.5">
+                    <span aria-hidden="true" className="h-2.5 w-2.5 rounded-[3px] border border-ink" />
+                    Open to read
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <span aria-hidden="true" className="h-2.5 w-2.5 rounded-[3px] bg-surface-3" />
+                    After a free sign-in
+                  </li>
+                </ul>
+              ) : null}
+            </div>
           </div>
-          <SponsorBanner place="paper-side" className="hidden border-t border-rule p-4 lg:block" />
+          <SponsorBanner place="paper-side" className="mt-4 hidden lg:block" />
         </aside>
 
         <div className="flex min-w-0 flex-col gap-4">
