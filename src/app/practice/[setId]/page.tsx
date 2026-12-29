@@ -14,6 +14,7 @@ import { buttonClass } from '@/components/ui/primitives'
 import { leadIn, openSet, recordSignal, refusal } from '@/lib/access'
 import { watermark } from '@/lib/watermark'
 import { ExamRunner } from '@/components/exam/ExamRunner'
+import { solvingSponsors } from '@/components/site/SponsorSlot'
 import { resourcesForPaper } from '@/lib/resources'
 import { getCodeSections, getCodeSpecs, getCodeTitles } from '@/lib/code/queries'
 import { PaperBeacon } from '@/components/exam/PaperBeacon'
@@ -142,6 +143,7 @@ export default async function PracticePage({
         }
         isSignedIn={Boolean(profile)}
         resources={resources}
+        sponsors={solvingSponsors()}
         startAt={q ? Number(q) : undefined}
         saved={saved}
         meta={{
