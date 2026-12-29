@@ -14,6 +14,7 @@ import { paths } from '@/lib/seo/paths'
 import { SITE } from '@/lib/seo/site'
 import { SetupNotice } from '@/components/site/SetupNotice'
 import { AdSenseScript } from '@/components/site/AdSense'
+import { SponsorBanner, SponsorRow } from '@/components/site/SponsorSlot'
 import { SHELL, Trail } from '@/components/site/Page'
 import { BrandInline, ProductBy } from '@/components/site/Brand'
 import { PreparingFor, type Branch } from '@/components/home/PreparingFor'
@@ -238,6 +239,8 @@ export default async function HomePage() {
       {/* What is new, held under the header. */}
       <AnnouncementBar items={announcements} />
 
+      <SponsorBanner place="home-top" className={`${SHELL} pt-5`} />
+
       {/* ------------------------------------------------------------ Search */}
       {/* On a phone the lines stack in a column, so "A product by Unknown IITians" can come first, above the countdown. */}
       <section className={`${SHELL} pt-12 pb-10 text-center max-sm:flex max-sm:flex-col max-sm:items-center lg:pt-16`}>
@@ -341,6 +344,9 @@ export default async function HomePage() {
         </ul>
       </Section>
 
+      {/* -------------------------------------------------------- Sponsors */}
+      <SponsorBanner place="home-large" className="max-sm:hidden" />
+
       {/* ------------------------------------------- Week-wise important questions */}
       {weekwise.length > 0 ? (
         <Section title="Week-wise Practice Questions" link={{ href: '/weekwise', label: 'All courses' }}>
@@ -399,6 +405,8 @@ export default async function HomePage() {
       >
         <WhyPractise subjects={subjects.length} since={Math.min(...allYears)} />
       </Section>
+
+      <SponsorRow className={`${SHELL} pb-14`} />
 
       <div className={`${SHELL} pb-14`}>
         <Faq items={faq} variant="accordion" />
