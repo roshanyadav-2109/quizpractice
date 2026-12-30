@@ -1,7 +1,8 @@
 'use client'
 
-import { useCallback, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react'
 import { X } from '@/components/ui/icons'
+import { noteClick, noteClose, noteView } from '@/lib/sponsor/track'
 
 /** Ads that have played since the page was opened: moving to the next question must not start one again. */
 const played = new Set<string>()
@@ -27,19 +28,23 @@ function subscribe(notify: () => void) {
 
 /**
  * Holds one ad. Its opening waits until the ad is on the screen and plays once (.ad-stage, globals.css). Inside a paper
- * it can also be closed, and then stays away until the tab is closed.
+ * it can also be closed, and then stays away until the tab is closed. Views, clicks and closes are recorded
+ * (src/lib/sponsor/track.ts) for /admin/sponsors.
  */
 export function SponsorStage({
-  id,
+  sponsor,
+  place,
   closable = false,
   className = '',
   children,
 }: {
-  id: string
+  sponsor: string
+  place: string
   closable?: boolean
   className?: string
   children: ReactNode
 }) {
+  const id = `${place}:${sponsor}`
   const stage = useRef<HTMLElement>(null)
   const closed = useSyncExternalStore(
     subscribe,
@@ -67,9 +72,41 @@ export function SponsorStage({
     return () => observer.disconnect()
   }, [id, closed])
 
+  // Seen: half of it on the screen, in a tab being looked at, for a second without a break.
+  useEffect(() => {
+    const element = stage.current
+    if (!element) return
+    let timer: ReturnType<typeof setInterval> | undefined
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        clearInterval(timer)
+        if (!entry?.isIntersecting) return
+        timer = setInterval(() => {
+          if (document.visibilityState !== 'visible') return
+          clearInterval(timer)
+          observer.disconnect()
+          noteView(sponsor, place)
+        }, 1_000)
+      },
+      { threshold: 0.5 },
+    )
+    observer.observe(element)
+    return () => {
+      clearInterval(timer)
+      observer.disconnect()
+    }
+  }, [sponsor, place, closed])
+
   if (closed) return null
 
+  /** The link itself, pressed with a finger, a key, or either mouse button that opens it. */
+  function pressed(event: MouseEvent) {
+    if (event.type === 'auxclick' && event.button !== 1) return
+    if ((event.target as Element).closest('a[href]')) noteClick(sponsor, place)
+  }
+
   function close() {
+    noteClose(sponsor, place)
     closedNow.add(id)
     try {
       sessionStorage.setItem(CLOSED + id, '1')
@@ -84,6 +121,8 @@ export function SponsorStage({
       ref={stage}
       aria-label="Sponsored"
       data-nosnippet=""
+      onClick={pressed}
+      onAuxClick={pressed}
       data-closable={closable ? '' : undefined}
       className={`ad-stage ${className}`}
     >
