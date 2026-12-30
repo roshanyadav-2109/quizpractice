@@ -345,7 +345,7 @@ export default async function HomePage() {
       </Section>
 
       {/* -------------------------------------------------------- Sponsors */}
-      <SponsorBanner place="home-large" className="max-sm:hidden" />
+      <SponsorBanner place="home-large" className={`${SHELL} pb-14 max-sm:hidden`} />
 
       {/* ------------------------------------------- Week-wise important questions */}
       {weekwise.length > 0 ? (

@@ -29,7 +29,7 @@ const SHAPE: Record<BannerPlace, string> = {
 
 const SIZE: Record<BannerPlace, AdSize> = {
   'home-top': 'top',
-  'home-large': 'large',
+  'home-large': 'strip',
   'papers-top': 'strip',
   'exam-top': 'strip',
   'paper-side': 'box',
