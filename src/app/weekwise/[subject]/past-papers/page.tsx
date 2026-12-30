@@ -4,6 +4,8 @@ import type { Metadata } from 'next'
 import { getPyq, getPyqQuestions, pyqPath, viewOf, type PyqFilters } from '@/lib/weekwise-pyq'
 import { FilterRow, FilterSelect } from '@/components/site/FilterSelect'
 import { weekwisePaths } from '@/lib/weekwise'
+import { paths } from '@/lib/seo/paths'
+import { buttonClass } from '@/components/ui/primitives'
 import { pageMetadata } from '@/lib/seo/metadata'
 import { shortName } from '@/lib/seo/names'
 import { artFor } from '@/lib/art'
@@ -100,6 +102,10 @@ export default async function WeekwisePyq({ params, searchParams }: { params: Pa
                 {row.year ? ` ${row.year}` : ''}
               </p>
               <PaperQuestion question={question} copies={[]} hideMarks />
+              {/* The answer, the worked solution, the educator's video and whiteboard are on the practice screen, at this question. */}
+              <Link href={`${paths.practice(row.setId, 'learning')}&q=${row.number}`} prefetch={false} className={buttonClass('outline', 'md', 'w-fit')}>
+                Open with solution
+              </Link>
             </div>
           )
         })}
