@@ -753,11 +753,10 @@ export function ExamRunner(props: ExamRunnerProps) {
     // with a page scrollbar. Fixed inset-0 always fills the real viewport.
     <div className="fixed inset-0 flex min-h-0 flex-col overscroll-none bg-surface">
       {/* Header: the paper, the logo, the mode, and the clock. On a wide screen it is three columns, so the logo sits
-          in the very middle and a long paper name is cut short before it, never under it. */}
-      <header
-        className={`relative flex h-16 shrink-0 items-center gap-3 border-b border-rule px-3 sm:px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] ${learning && !attempt ? 'max-md:gap-1.5' : ''}`}
-      >
-        <div className={`flex min-w-0 flex-1 items-center gap-3 ${learning && !attempt ? 'max-md:gap-1' : ''}`}>
+          in the very middle and a long paper name is cut short before it, never under it. Learning mode on a phone has no
+          paper name: back and music on the left, the logo in the middle, instructions and questions on the right. */}
+      <header className="relative flex h-16 shrink-0 items-center gap-3 border-b border-rule px-3 sm:px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
           <BackLink
             href={review?.backHref ?? `/paper/${setId}`}
             aria-label={review ? (review.backLabel ?? 'Back to the mistake bank') : 'Leave the paper'}
@@ -766,7 +765,7 @@ export function ExamRunner(props: ExamRunnerProps) {
           >
             <ArrowLeft size={20} />
           </BackLink>
-          <div className={`min-w-0 flex-1 ${learning && !attempt ? 'max-[359px]:hidden' : ''}`}>
+          <div className={`min-w-0 flex-1 ${learning && !attempt ? 'max-md:sr-only' : ''}`}>
             {review ? (
               <>
                 <p className="truncate text-ui font-medium text-ink">{review.title}</p>
@@ -801,18 +800,20 @@ export function ExamRunner(props: ExamRunnerProps) {
           <BrandLogo />
         </div>
 
-        <div className={`flex shrink-0 items-center gap-3 lg:justify-self-end ${learning && !attempt ? 'max-md:gap-0.5' : ''}`}>
+        <div className={`flex shrink-0 items-center gap-3 lg:justify-self-end ${learning && !attempt ? 'max-md:gap-0' : ''}`}>
           {review || attempt ? null : <ModeSwitch setId={setId} mode={mode} isSignedIn={isSignedIn} className="hidden md:flex" />}
 
           {/* Optional study music: closed and silent until the student opens it. */}
           {/* It and the discussion take the same place at the right: opening one closes the other. */}
-          <MusicSlot
-            hint={learning}
-            slot={oppeList ? sideSlot : stripRoom ? stripSlot : null}
-            slotLayout={oppeList ? 'row' : 'strip'}
-            otherOpen={showAnswers && discussionOpen}
-            onOpen={() => setDiscussionOpen(false)}
-          />
+          <span className={learning && !attempt ? 'md:contents max-md:absolute max-md:left-14' : 'contents'}>
+            <MusicSlot
+              hint={learning}
+              slot={oppeList ? sideSlot : stripRoom ? stripSlot : null}
+              slotLayout={oppeList ? 'row' : 'strip'}
+              otherOpen={showAnswers && discussionOpen}
+              onOpen={() => setDiscussionOpen(false)}
+            />
+          </span>
 
           {/* A scientific calculator, in every paper, closed until asked for. On a phone its button is in the bottom bar, beside
               the flag (below), clear of the study buddy and the options; an OPPE paper, with no such bar, keeps the corner one. */}
@@ -822,9 +823,9 @@ export function ExamRunner(props: ExamRunnerProps) {
             attempt ? (
               <span className="rounded-control bg-surface-2 px-3 py-2 text-meta text-ink-muted">Your answers</span>
             ) : (
-              // A phone has no room for the logo in the middle, so it stands here. Shown only, as there.
-              <span className="shrink-0 md:hidden">
-                <BrandLogo small />
+              // The phone's logo, in the very middle of the bar. Shown only, as on a computer.
+              <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 md:hidden">
+                <BrandLogo />
               </span>
             )
           ) : (
