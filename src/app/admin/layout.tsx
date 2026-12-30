@@ -23,6 +23,7 @@ const SECTIONS: { href: string; label: string; adminOnly?: boolean }[] = [
   { href: '/admin/discussions', label: 'Discussions' },
   { href: '/admin/protection', label: 'Protection', adminOnly: true },
   { href: '/admin/shares', label: 'Shares', adminOnly: true },
+  { href: '/admin/sponsors', label: 'Sponsors', adminOnly: true },
   { href: '/admin/pdfs', label: 'PDF downloads', adminOnly: true },
   { href: '/admin/pdf-links', label: 'PDF links', adminOnly: true },
   { href: '/admin/resources', label: 'Resources', adminOnly: true },
