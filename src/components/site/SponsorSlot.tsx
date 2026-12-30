@@ -12,7 +12,7 @@ import { SponsorStage } from './SponsorStage'
  * Built so that search ranking is not touched: links are rel="sponsored nofollow", the words are kept out of Google's
  * snippets (data-nosnippet) and are never headings, and every space has its height before the picture arrives. All
  * movement is CSS, and stops for anyone who asked their device for less of it. The only script (SponsorStage.tsx) starts
- * an ad when it comes into view, and closes the ones inside a paper.
+ * an ad when it comes into view, closes the ones inside a paper, and records who saw, pressed or closed it.
  */
 
 type BannerPlace = 'home-top' | 'home-large' | 'papers-top' | 'exam-top' | 'paper-side' | 'paper-between'
@@ -85,7 +85,7 @@ export function SponsorBanner({ place, className = '' }: { place: BannerPlace; c
   const sponsor = sponsorsFor(place)[0]
   if (!sponsor) return null
   return (
-    <SponsorStage id={`${place}:${sponsor.name}`} closable={place === 'paper-side' || place === 'paper-between'} className={className}>
+    <SponsorStage sponsor={sponsor.id} place={place} closable={place === 'paper-side' || place === 'paper-between'} className={className}>
       {sponsor.design ? (
         <PanIITOdishaAd size={SIZE[place]} href={sponsor.href} />
       ) : sponsor.banner ? (
@@ -186,7 +186,7 @@ function Box({ sponsor }: { sponsor: Sponsor }) {
 
 /** The size of a paper's card in a list. */
 function Card({ sponsor, place, className = '' }: { sponsor: Sponsor; place: 'papers-card' | 'solve-side'; className?: string }) {
-  const stage = { id: `${place}:${sponsor.name}`, closable: place === 'solve-side', className: 'h-full' }
+  const stage = { sponsor: sponsor.id, place, closable: place === 'solve-side', className: 'h-full' }
   if (sponsor.design) {
     return (
       <SponsorStage {...stage}>
@@ -226,7 +226,7 @@ export function solvingSponsors(): SolvingSponsors {
   return {
     side: side ? <Card sponsor={side} place="solve-side" className="sm:!min-h-[10rem]" /> : null,
     under: sponsorsFor('solve-under').map((sponsor) => (
-      <SponsorStage key={sponsor.name} id={`solve-under:${sponsor.name}`} closable>
+      <SponsorStage key={sponsor.id} sponsor={sponsor.id} place="solve-under" closable>
         {sponsor.design ? <PanIITOdishaAd size="strip" href={sponsor.href} /> : <Strip sponsor={sponsor} />}
       </SponsorStage>
     )),
