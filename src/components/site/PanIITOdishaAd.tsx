@@ -9,7 +9,7 @@ import { ArrowRight, ForkKnife, MapPin } from '@/components/ui/icons'
  * stretched, as they ask. The link, the places and the last day are in src/lib/sponsors.ts.
  */
 
-const poppins = Poppins({ subsets: ['latin', 'latin-ext'], weight: ['500', '700'], display: 'swap', preload: false })
+const poppins = Poppins({ subsets: ['latin', 'latin-ext'], weight: ['400', '500', '700'], display: 'swap', preload: false })
 
 export type AdSize = 'top' | 'large' | 'strip' | 'card' | 'box'
 
@@ -20,6 +20,8 @@ const ORANGE = '#d9500f'
 /** What attendees who register from Quiz Space pay, as the organisers agreed it with us. */
 const PRICE = '₹1,000'
 const WHO = 'For attendees who register from Quizspacee'
+/** The organisers' code for these attendees, shown as plain regular text, never as a title. */
+const CODE = 'STARTUP1000'
 const MEALS = 'Lunch and dinner at Mayfair included'
 
 const EVENT_DAY = Date.UTC(2027, 0, 9)
@@ -210,6 +212,7 @@ function Top() {
             <span className="mt-1.5 block text-ui font-medium" style={{ color: SKY }}>
               {WHO}
             </span>
+            <span className="mt-1 block text-ui font-normal text-white/90">Use code {CODE}</span>
           </Reveal>
         </span>
         <span className="flex h-full flex-col items-start">
@@ -244,6 +247,7 @@ function TopOnPhone() {
         <span className="block text-[min(0.875rem,3.7cqw)] font-medium whitespace-nowrap" style={{ color: SKY }}>
           {WHO}
         </span>
+        <span className="block text-[min(0.875rem,3.7cqw)] font-normal whitespace-nowrap text-white/90">Use code {CODE}</span>
       </Reveal>
       <span className="mt-auto flex items-end justify-between gap-2">
         <span className="block text-[min(0.875rem,3.7cqw)] leading-snug font-bold whitespace-nowrap">
@@ -294,6 +298,7 @@ function Large() {
               <span className="block max-w-[34ch] text-ui font-medium text-white/85 sm:text-body">
                 For attendees who register from Quizspacee. One day with the IIT alumni network, open to all.
               </span>
+              <span className="mt-1 block text-ui font-normal text-white/90 sm:text-body">Use code {CODE}</span>
             </Reveal>
             <Reveal at={7.2} className="mt-4">
               <Meals className="text-ui sm:text-body" />
@@ -332,6 +337,7 @@ function Strip() {
                   <span className="@2xl:hidden">From </span>
                   {PRICE}, lunch and dinner included
                 </span>
+                <span className="block text-meta font-normal text-white/90 @max-2xl:hidden">Use code {CODE}</span>
               </Reveal>
             </span>
           </span>
@@ -378,6 +384,7 @@ function Box() {
             <span className="block text-meta font-medium" style={{ color: SKY }}>
               Lunch and dinner included
             </span>
+            <span className="mt-1 block text-meta font-normal text-white/90">Use code {CODE}</span>
           </Reveal>
         </span>
         <Register className="mt-auto h-9 px-3.5 text-meta" label={`Register from ${PRICE}`} />
