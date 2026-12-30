@@ -13,7 +13,8 @@ import { RESUME_FOR_MS, RESUME_KEY, type Resume } from '@/lib/music/resume'
 import './music.css'
 import { HELLO_KEY, MusicHello } from './MusicHello'
 
-const reddit = Reddit_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], display: 'swap' })
+// Reddit Sans is a variable font: one file holds every weight (a list of five separate weights fails the production build).
+const reddit = Reddit_Sans({ subsets: ['latin'], display: 'swap' })
 
 /**
  * Optional study music for the practice screens: a button in the header opens a panel at the side.
