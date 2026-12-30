@@ -10,6 +10,7 @@ import { cloudinaryOriginUrl, cloudinaryUrl } from '@/lib/cloudinary'
 import { publicEnv } from '@/lib/env'
 import { FigureImg } from './FigureImage'
 import { joinBrokenRows } from '@/lib/blocks/join-rows'
+import { rowBullets } from '@/lib/blocks/row-bullets'
 import { restoreEscapedInlineMath } from '@/lib/blocks/math-markdown'
 import type { BlockContext } from './BlockRenderer'
 
@@ -64,7 +65,7 @@ export function TextBlockView({
   const size = context === 'question' ? 'paper' : 'paper-sm'
   // Pictures that belong inside the prose are written into it here, and only here (see inline-figures.ts).
   // Stored figure places count the characters of the prose as written, so its rows are joined only when there are none.
-  const source = block.inline_figures?.length ? block.md : joinBrokenRows(block.md)
+  const source = block.inline_figures?.length ? block.md : joinBrokenRows(rowBullets(block.md))
   const { md: placedMarkdown, placed } = placeInlineFigures(source, block.inline_figures)
   const md = restoreEscapedInlineMath(placedMarkdown)
 
