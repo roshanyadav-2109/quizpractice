@@ -3,9 +3,9 @@ import Image from 'next/image'
 /**
  * The Quiz Space wordmark. The magnifier over a quiz sheet stands in for the
  * Q — its ring is the bowl, its handle the tail — and the rest of the name
- * follows it in the site's type.
+ * follows it in the site's type. `small` is for a phone's bar that has other things in it.
  */
-export function BrandLogo() {
+export function BrandLogo({ small = false }: { small?: boolean }) {
   return (
     <span className="flex items-center">
       {/* The name as text, for search engines and screen readers: drawn, it is a
@@ -19,14 +19,14 @@ export function BrandLogo() {
         height={34}
         unoptimized
         priority
-        className="h-[2.125rem] w-[2.125rem] shrink-0"
+        className={`shrink-0 ${small ? 'h-7 w-7' : 'h-[2.125rem] w-[2.125rem]'}`}
       />
       {/* The u set right against the mark, so the two read as one word. Drawn
           by CSS, so the page's text says "QuizSpace" once, not "QuizSpace uizSpace". */}
       <span
         aria-hidden="true"
         data-text="uizSpace"
-        className="ml-0 -translate-y-[1px] text-[1.3125rem] leading-none font-semibold tracking-[-0.015em] text-ink before:content-[attr(data-text)]"
+        className={`ml-0 -translate-y-[1px] leading-none font-semibold tracking-[-0.015em] text-ink before:content-[attr(data-text)] ${small ? 'text-[1.0625rem]' : 'text-[1.3125rem]'}`}
       />
     </span>
   )
