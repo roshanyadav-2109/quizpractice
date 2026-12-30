@@ -10,6 +10,9 @@ import { pageMetadata } from '@/lib/seo/metadata'
 import { shortName } from '@/lib/seo/names'
 import { artFor } from '@/lib/art'
 import { PaperQuestion } from '@/components/seo/PaperQuestion'
+import { PyqLocked, type LockedPyq } from '@/components/seo/PyqLocked'
+import { LEAD_IN, leadIn } from '@/lib/access'
+import { titleText } from '@/lib/seo/question-view'
 import { SHELL, TitleCard } from '@/components/site/Page'
 import { BranchBreadcrumb } from '@/components/site/BranchBreadcrumb'
 import { branchCrumbs, subjectFrames } from '@/lib/branches'
@@ -48,6 +51,21 @@ export async function generateMetadata({ params, searchParams }: { params: Param
   }
 }
 
+/** A question's title for the list of locked questions: formulas written as TeX are shortened to something readable. */
+function readable(text: string): string {
+  return text
+    .replace(/\\begin\{[a-z]*matrix\}[\s\S]*?\\end\{[a-z]*matrix\}/g, '(matrix)')
+    .replace(/\\(?:dfrac|frac)\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '$1/$2')
+    .replace(/\\(?:le|leq)\b/g, '<=')
+    .replace(/\\(?:ge|geq)\b/g, '>=')
+    .replace(/\b(?:aligned|array)\b/g, '')
+    .replace(/\\[a-zA-Z]+/g, '')
+    .replace(/\\/g, ', ')
+    .replace(/[{}^]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 export default async function WeekwisePyq({ params, searchParams }: { params: Params; searchParams: Search }) {
   const slug = (await params).subject
   const data = await getPyq(slug)
@@ -58,6 +76,21 @@ export default async function WeekwisePyq({ params, searchParams }: { params: Pa
   const current = Math.min(page, pages)
   const slice = view.list.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
   const questions = await getPyqQuestions(slice.map((row) => row.questionId))
+
+  const lockedItems: LockedPyq[] = slice.flatMap((row, index) => {
+    if (current === 1 && index < LEAD_IN) return []
+    const question = questions.get(row.questionId)
+    return [
+      {
+        key: row.questionId,
+        href: `${paths.practice(row.setId, 'learning')}&q=${row.number}`,
+        number: row.number,
+        title: question ? readable(titleText(question, 140)).slice(0, 90) : '',
+        source: `${row.examName}${row.year ? ` ${row.year}` : ''}, Week ${row.weekNo}`,
+        marks: row.marks || null,
+      },
+    ]
+  })
 
   const short = shortName(data.subject)
   const art = artFor('subjects', data.subject.slug)
@@ -92,23 +125,25 @@ export default async function WeekwisePyq({ params, searchParams }: { params: Pa
       </FilterRow>
 
       <div className="mt-6 flex flex-col gap-4">
-        {slice.map((row) => {
+        {/* The same rule as a paper's page: the first questions are free to read, without answers; every other one opens in its own paper after a sign-in. */}
+        {slice.map((row, index) => {
           const question = questions.get(row.questionId)
-          if (!question) return null
+          if (!question || !(current === 1 && index < LEAD_IN)) return null
+          const [shown] = leadIn([question])
           return (
             <div key={row.questionId} className="flex flex-col gap-2">
               <p className="text-meta text-ink-faint">
                 {row.examName}
                 {row.year ? ` ${row.year}` : ''}
               </p>
-              <PaperQuestion question={question} copies={[]} hideMarks />
-              {/* The answer, the worked solution, the educator's video and whiteboard are on the practice screen, at this question. */}
+              <PaperQuestion question={shown} copies={[]} hideMarks />
               <Link href={`${paths.practice(row.setId, 'learning')}&q=${row.number}`} prefetch={false} className={buttonClass('outline', 'md', 'w-fit')}>
                 Open with solution
               </Link>
             </div>
           )
         })}
+        <PyqLocked items={lockedItems} />
         {!slice.length ? <p className="text-ui text-ink-muted">No questions match these filters.</p> : null}
       </div>
 
