@@ -14,7 +14,6 @@ import { AdSenseSettings } from '@/components/site/AdSense'
 import { ViewerProvider } from '@/components/site/Viewer'
 import { DeviceBeacon } from '@/components/site/DeviceBeacon'
 import { ShareTracker } from '@/components/site/ShareTracker'
-import { MusicPromo } from '@/components/site/MusicPromo'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { ORIGIN, SITE } from '@/lib/seo/site'
 import { siteGraph } from '@/lib/seo/jsonld'
@@ -140,8 +139,6 @@ export default function RootLayout({
           </ViewerProvider>
         </AuthProvider>
         <OfflineBanner />
-        {/* A one-time announcement of the study music, on public pages only. */}
-        <MusicPromo />
         {/* The study music, once for the whole site: a song plays on from one paper to the next. */}
         <MusicRoot />
       </body>
