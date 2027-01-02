@@ -21,7 +21,6 @@ import { QUALIFIER_WEEKS } from '@/lib/subject-finder'
 import { courseHref, inBranch, sharedCourseSlugs } from '@/lib/branches'
 import { SHELL } from '@/components/site/Page'
 import { BrandLogo } from '@/components/site/Brand'
-import { MagnifyingGlass } from '@/components/ui/icons'
 import type { ExamType } from '@/types/db'
 import { MegaNav, MobileMenu, type MenuDetail, type MenuItem } from './MegaNav'
 import { AccountSlot } from './AccountSlot'
@@ -32,7 +31,7 @@ import { SITE } from '@/lib/seo/site'
 /**
  * The navigation: the logo, each programme as a menu that opens onto its
  * levels and subjects, the exams as a menu that opens onto the branches and
- * terms each was sat in, then search and the account.
+ * terms each was sat in, then the account.
  *
  * The menus only offer what has papers, and a programme or exam with none is
  * left out altogether — a menu full of dead ends is worse than a short one.
@@ -172,14 +171,6 @@ export async function SiteHeader() {
         <MegaNav items={items} />
 
         <div className="ml-auto flex items-center gap-2">
-          <Link
-            href="/search"
-            aria-label="Search questions"
-            className="hidden h-10 w-10 items-center justify-center rounded-full bg-surface-2 text-ink transition-colors hover:bg-surface-3 sm:flex"
-          >
-            <MagnifyingGlass size={18} aria-hidden="true" />
-            <span className="sr-only">Search questions</span>
-          </Link>
           <ThemeToggle />
           {/* Filled in by the browser: the page itself is the same for everyone. */}
           <AccountSlot />
